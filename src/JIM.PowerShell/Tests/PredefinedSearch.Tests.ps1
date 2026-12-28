@@ -142,6 +142,60 @@ Describe 'New-JIMPredefinedSearch' {
         Should -Invoke -ModuleName JIM Invoke-JIMApi -Times 0 -Exactly
     }
 
+    It 'Sends criteria groups nested as given, resolving attributes by name' {
+        New-JIMPredefinedSearch -Name 'S' -Uri 's' -ObjectTypeId 1 -ColumnAttributeId 8 -Confirm:$false -CriteriaGroup @(
+            @{
+                Type        = 'Any'
+                Criteria    = @(
+                    @{ MetaverseAttributeName = 'Department'; ComparisonType = 'Equals'; StringValue = 'Finance'; CaseSensitive = $false }
+                )
+                ChildGroups = @(
+                    @{ Criteria = @{ MetaverseAttributeId = 8; ComparisonType = 'LessThan'; RelativeCount = 7; RelativeUnit = 'Days'; RelativeDirection = 'Ago' } }
+                )
+            }
+        )
+
+        Should -Invoke -ModuleName JIM Invoke-JIMApi -Times 1 -Exactly -ParameterFilter {
+            $group = $Body.criteriaGroups[0]
+            $child = $group.childGroups[0]
+            $Body.criteriaGroups -is [array] -and $group.type -eq 'Any' -and
+                $group.criteria[0].metaverseAttributeId -eq 9 -and $group.criteria[0].stringValue -eq 'Finance' -and
+                $group.criteria[0].caseSensitive -eq $false -and -not $group.criteria[0].ContainsKey('metaverseAttributeName') -and
+                $child.type -eq 'All' -and $child.criteria -is [array] -and $child.criteria[0].metaverseAttributeId -eq 8 -and
+                $child.criteria[0].valueMode -eq 'Relative' -and $child.criteria[0].relativeCount -eq 7
+        }
+    }
+
+    It 'Accepts a group given as an object, and sends a date in ISO 8601' {
+        $group = [pscustomobject]@{ Type = 'All'; Criteria = @([pscustomobject]@{ MetaverseAttributeId = 8; ComparisonType = 'GreaterThan'; DateTimeValue = [datetime]::new(2030, 1, 2, 0, 0, 0, [System.DateTimeKind]::Utc) }) }
+
+        New-JIMPredefinedSearch -Name 'S' -Uri 's' -ObjectTypeId 1 -ColumnAttributeId 8 -CriteriaGroup $group -Confirm:$false
+
+        Should -Invoke -ModuleName JIM Invoke-JIMApi -Times 1 -Exactly -ParameterFilter {
+            $Body.criteriaGroups[0].criteria[0].dateTimeValue -eq '2030-01-02T00:00:00.0000000Z'
+        }
+    }
+
+    It 'Refuses <Case>, and creates nothing' -ForEach @(
+        @{ Case = 'a misspelt key'; Group = @{ Criteria = @{ MetaverseAttributeId = 8; ComparisonType = 'Equals'; StringVal = 'x' } } }
+        @{ Case = 'a criterion with no attribute'; Group = @{ Criteria = @{ ComparisonType = 'HasValue' } } }
+        @{ Case = 'a criterion with no comparison'; Group = @{ Criteria = @{ MetaverseAttributeId = 8 } } }
+    ) {
+        New-JIMPredefinedSearch -Name 'S' -Uri 's' -ObjectTypeId 1 -ColumnAttributeId 8 -CriteriaGroup $Group `
+            -ErrorVariable failure -ErrorAction SilentlyContinue -Confirm:$false
+
+        $failure | Should -Not -BeNullOrEmpty
+        Should -Invoke -ModuleName JIM Invoke-JIMApi -Times 0 -Exactly
+    }
+
+    It 'Sends whether the search is the default for its type only when asked' {
+        New-JIMPredefinedSearch -Name 'S' -Uri 's' -ObjectTypeId 1 -ColumnAttributeId 8 -IsDefaultForMetaverseObjectType $true -Confirm:$false
+        New-JIMPredefinedSearch -Name 'T' -Uri 't' -ObjectTypeId 1 -ColumnAttributeId 8 -Confirm:$false
+
+        Should -Invoke -ModuleName JIM Invoke-JIMApi -Times 1 -Exactly -ParameterFilter { $Body.name -eq 'S' -and $Body.isDefaultForMetaverseObjectType -eq $true }
+        Should -Invoke -ModuleName JIM Invoke-JIMApi -Times 1 -Exactly -ParameterFilter { $Body.name -eq 'T' -and -not $Body.ContainsKey('isDefaultForMetaverseObjectType') -and -not $Body.ContainsKey('criteriaGroups') }
+    }
+
     It 'Refuses two kinds of default sort' {
         New-JIMPredefinedSearch -Name 'S' -Uri 's' -ObjectTypeId 1 -ColumnAttributeId 8 -DefaultSortAttributeId 8 -DefaultSortProperty Created `
             -ErrorVariable failure -ErrorAction SilentlyContinue -Confirm:$false
@@ -179,6 +233,14 @@ Describe 'Set-JIMPredefinedSearch name, URI and columns' {
 
         Should -Invoke -ModuleName JIM Invoke-JIMApi -Times 1 -Exactly -ParameterFilter {
             $Body.columnAttributeIds -is [array] -and ($Body.columnAttributeIds -join ',') -eq '9' -and -not $Body.ContainsKey('name')
+        }
+    }
+
+    It 'Sends whether the search is the default for its type, including $false' {
+        Set-JIMPredefinedSearch -Id 3 -IsDefaultForMetaverseObjectType $false -Confirm:$false
+
+        Should -Invoke -ModuleName JIM Invoke-JIMApi -Times 1 -Exactly -ParameterFilter {
+            $Method -eq 'PATCH' -and $Body.isDefaultForMetaverseObjectType -eq $false -and $Body.Count -eq 1
         }
     }
 
@@ -230,5 +292,28 @@ Describe 'Remove-JIMPredefinedSearch' {
         $attribute = (Get-Command Remove-JIMPredefinedSearch).ScriptBlock.Attributes.Where({ $_ -is [System.Management.Automation.CmdletBindingAttribute] })
 
         $attribute.ConfirmImpact | Should -Be 'High'
+    }
+}
+
+Describe 'Invoke-JIMApi request bodies' {
+
+    BeforeAll {
+        InModuleScope JIM { $script:JIMConnection = @{ Url = 'https://jim.example.com'; AuthMethod = 'ApiKey'; ApiKey = 'jim_test' } }
+    }
+
+    AfterAll {
+        InModuleScope JIM { $script:JIMConnection = $null }
+    }
+
+    It 'Sends a deeply nested body whole' {
+        Mock -ModuleName JIM Invoke-RestMethod { $Body }
+
+        $sent = InModuleScope JIM {
+            $body = @{ value = 'bottom' }
+            foreach ($i in 1..24) { $body = @{ childGroups = @($body) } }
+            Invoke-JIMApi -Endpoint '/api/v1/anything' -Method 'POST' -Body $body
+        }
+
+        $sent | Should -Match '"value":\s*"bottom"'
     }
 }

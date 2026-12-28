@@ -42,6 +42,12 @@ public class PredefinedSearch : IAuditable
     /// </summary>
     public const string UriPattern = @"^[a-z0-9]+(-[a-z0-9]+)*\z";
 
+    /// <summary>
+    /// URIs no search can be given, compared ignoring case: the portal uses them for pages of its own, so a search
+    /// with one could not be opened there.
+    /// </summary>
+    public static readonly IReadOnlySet<string> ReservedUris = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "new" };
+
     public int Id { get; set; }
 
     /// <summary>

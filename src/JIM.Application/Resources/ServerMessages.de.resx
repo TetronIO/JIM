@@ -465,4 +465,28 @@
   <data name="SearchBuiltInFixed" xml:space="preserve">
     <value>Die vordefinierte Suche „{0}“ ist integriert: Name und URI können nicht geändert werden.</value>
   </data>
+  <data name="SearchUriReserved" xml:space="preserve">
+    <value>Der URI „{0}“ ist reserviert und kann nicht verwendet werden. Wählen Sie einen anderen.</value>
+  </data>
+  <data name="SearchGroupTypeInvalid" xml:space="preserve">
+    <value>Ungültiger Gruppentyp „{0}“. Verwenden Sie „All“ oder „Any“.</value>
+  </data>
+  <data name="SearchCriterionAttributeNotFound" xml:space="preserve">
+    <value>Es gibt kein Metaverse-Attribut mit der ID {0}.</value>
+  </data>
+  <data name="SearchCriterionAttributeNotBound" xml:space="preserve">
+    <value>Das Metaverse-Attribut „{0}“ gehört nicht zum Metaverse-Objekttyp „{1}“.</value>
+  </data>
+  <data name="SearchCriterionCannotBeSaved" xml:space="preserve">
+    <value>Das Kriterium für „{0}“ kann nicht gespeichert werden: {1}</value>
+  </data>
+  <data name="SearchDefaultBuiltInType" xml:space="preserve">
+    <value>Der Metaverse-Objekttyp „{0}“ ist integriert. Daher kann nicht geändert werden, welche vordefinierte Suche seine Standardsuche ist.</value>
+  </data>
+  <data name="SearchDefaultBuiltInSearch" xml:space="preserve">
+    <value>Die vordefinierte Suche „{0}“ ist integriert: Ob sie die Standardsuche ihres Metaverse-Objekttyps ist, kann nicht geändert werden.</value>
+  </data>
+  <data name="SearchDefaultTaken" xml:space="preserve">
+    <value>Eine andere vordefinierte Suche wurde gleichzeitig zur Standardsuche des Metaverse-Objekttyps „{0}“. Versuchen Sie es erneut.</value>
+  </data>
 </root>

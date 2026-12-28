@@ -12,7 +12,7 @@ A **predefined search** is a named, reusable search over [Metaverse Objects](met
 ```jim-diagram
 archetype: anatomy
 title: What a predefined search defines
-desc: "A predefined search ties together a target Metaverse Object Type, whose objects it returns; a set of attributes, shown as the result list's columns in display order; criteria in groups, each group All or Any, with an object matching when it matches any one top-level group; and a stable URI slug such as leaving-soon, which consumers call it by. Each Metaverse Object Type may have one default search; disabling a search hides it from end users; and a built-in search cannot be deleted."
+desc: "A predefined search ties together a target Metaverse Object Type, whose objects it returns; a set of attributes, shown as the result list's columns in display order; criteria in groups, each group All or Any, with an object matching when it matches any one top-level group; and a stable URI slug such as leaving-soon, which consumers call it by. Each Metaverse Object Type may have one default search, which lists its objects; disabling a search hides it from end users; and a built-in search cannot be deleted."
 subject:
   kind: object
   label: Predefined search
@@ -77,16 +77,38 @@ Days run from midnight to midnight UTC.
 
 ## :material-plus-circle-outline: Create, change and delete {#create-change-delete}
 
-Create your own searches with [`New-JIMPredefinedSearch`](../powershell/predefined-searches.md#new-jimpredefinedsearch) or the REST API. A search needs:
+Create your own searches in the portal, with [`New-JIMPredefinedSearch`](../powershell/predefined-searches.md#new-jimpredefinedsearch), or with the REST API. A search needs:
 
 - **A name**<br /> Unique among Predefined Searches, ignoring case and leading or trailing spaces; at most 200 characters.
-- **A URI**<br /> Lower case letters and digits, in words joined by single hyphens (such as `all-managers`); unique, ignoring case; at most 200 characters.
+- **A URI**<br /> Lower case letters and digits, in words joined by single hyphens (such as `all-managers`); unique, ignoring case; at most 200 characters. `new` is reserved.
 - **A Metaverse Object Type**<br /> The type of object the search returns. It cannot be changed later.
 - **At least one column**<br /> Metaverse Attributes assigned to that type, in the order they are shown. Binary attributes cannot be columns.
 
-It can also have a [default sort](#default-sort), and can start disabled. Add [criteria](#filtering-with-criteria) once it exists; until then it returns every object of its type. A search you create is never the default for its Object Type.
+It can also have [criteria](#filtering-with-criteria) and a [default sort](#default-sort), start disabled, and, for a Metaverse Object Type of your own, be the [default for that type](#default-for-object-type).
 
-When you change a search's columns you give the whole list, in order. If the new list leaves out the attribute the search is sorted by, give a new default sort, or clear it, in the same change. Changing a URI stops anything that runs the search by the old one from finding it.
+Give the criteria when you create the search: they are saved with it as one change, and are checked first, so a criterion that cannot be used creates nothing. A search created without criteria returns every object of its type, and is live at once unless you create it disabled. You can change the criteria later.
+
+### Create a search in the portal
+
+1. Go to **Administration** > **Predefined Searches** and select **New Predefined Search**.
+2. Enter a **Name**. The **URI** fills in from it until you edit the URI yourself.
+3. Choose the **Object Type**. Changing it after choosing criteria or columns resets them; you are asked first.
+4. For an Object Type of your own, tick **Use as the default list for** the type if this search should be its list.
+5. Under **Criteria**, select **Add Criteria** or **Add Criteria Group**.
+6. Under **Columns and sort**, use **Add a column**, put the columns in order by dragging them or with the arrow buttons, and choose the **Default sort** and **Direction**.
+7. Select **Create Predefined Search**, and give a reason for the change if you want one recorded.
+
+### Change a search
+
+In the portal, open the search and select **Edit**, make your changes, then select **Save Changes**. A built-in search offers only its columns and default sort. Criteria are changed on the search's own page, where [each change is saved at once](#editing-criteria).
+
+Removing the column the list is sorted by moves the sort to Display Name if that is still a column, otherwise to the first column that can be sorted by, otherwise to Created. With PowerShell or the REST API you give the whole list of columns, in order; if it leaves out the attribute the search is sorted by, give a new default sort, or clear it, in the same change.
+
+Changing a URI stops anything that uses the old one from finding the search, links and bookmarks included.
+
+### Delete a search
+
+In the portal, open the search and select **Delete**. Built-in searches do not offer it. The objects the search listed are not affected.
 
 Deleting a search removes its columns and criteria, and cannot be undone; [disable](#enabled-flag) it instead if you may want it again. A factory reset deletes the searches you created. A built-in search whose columns were all attributes of your own is left with no columns, because the reset deletes those attributes; give it new ones.
 
@@ -103,14 +125,20 @@ The built-in joiner and leaver searches come sorted by their date:
 | Left but Still Enabled | Employee End Date, longest gone first |
 | Have Left | Employee End Date, most recent leaver first |
 
-You can change the sort of any search, built-in ones included, with [`Set-JIMPredefinedSearch`](../powershell/predefined-searches.md#set-jimpredefinedsearch) or the REST API.
+You can change the sort of any search, built-in ones included, by selecting **Edit** on its page in the portal, with [`Set-JIMPredefinedSearch`](../powershell/predefined-searches.md#set-jimpredefinedsearch), or with the REST API. Anyone reading the list can still sort it another way.
 
 !!! note
     The default sort applies to the portal. Results from the REST API and `Search-JIMMetaverseObject` keep their own order unless you ask for one with `sortBy` and `sortDirection` (`-SortBy` and `-SortDirection`).
 
-## :material-bookmark-outline: Default for object type
+## :material-bookmark-outline: Default for object type {#default-for-object-type}
 
-Each Metaverse Object Type may have one default predefined search. The default is what the portal uses when navigating to that object type without a specific search selection.
+The default Predefined Search of a Metaverse Object Type is that type's list: what the portal shows when you go to the type's objects without choosing a search. Each type has at most one.
+
+Built-in types (User, Group and Workload) keep their built-in default. A Metaverse Object Type you created has none, and so no list, until you make one of its searches the default, when you create the search or later:
+
+- **One per type**<br /> Making another search the default takes it from the one that had it. Both changes are saved together, and each appears in its search's change history.
+- **Disabled searches**<br /> A disabled search can be the default, but the type has no list until it is enabled.
+- **Removing it**<br /> Removing the default, or deleting the default search, leaves the type without a list.
 
 ## :material-toggle-switch-outline: Enabled flag {#enabled-flag}
 
@@ -186,9 +214,11 @@ Each group has a **logic type**:
 
 **Nested groups** let you express mixed logic. For example, "in Finance or Sales, and active" is a top-level **All** group containing the `IsActive = true` criterion and a child **Any** group containing `Department = Finance` and `Department = Sales`, giving `(Department = Finance OR Department = Sales) AND IsActive = true`. A child group can hold child groups of its own, to any depth, for logic that needs more than one level of brackets.
 
-### Editing criteria
+### Editing criteria {#editing-criteria}
 
-On the Predefined Search detail page in the portal, the **Criteria** panel lets you add a criteria group, then add criteria to it, each with the attribute, operator and value controls above. Within any group, at any depth, you can also add a nested child group (with its own All / Any logic). Removing a group removes everything within it. The same operations are available through the [PowerShell cmdlets](../powershell/predefined-searches.md) and the REST API.
+Criteria given when a search is created follow the same rules as those added later. Over the REST API they go in `criteriaGroups`, each group with a `type`, its `criteria` and its `childGroups`; in PowerShell, in [`-CriteriaGroup`](../powershell/predefined-searches.md#new-jimpredefinedsearch).
+
+On the Predefined Search detail page in the portal, the **Criteria** panel lets you add a criteria group, then add criteria to it, each with the attribute, operator and value controls above. Each change is saved at once. Within any group, at any depth, you can also add a nested child group (with its own All / Any logic). Removing a group removes everything within it. The same operations are available through the [PowerShell cmdlets](../powershell/predefined-searches.md) and the REST API.
 
 ## :material-history: Change history
 

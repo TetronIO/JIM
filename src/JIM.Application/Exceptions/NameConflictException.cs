@@ -120,6 +120,15 @@ public class NameConflictException : InvalidOperationException, IJimMessageCarri
             innerException, isUri: true);
 
     /// <summary>
+    /// Another Predefined Search became the default for a Metaverse Object Type while this one was being saved as it
+    /// (#3401).
+    /// </summary>
+    public static NameConflictException PredefinedSearchDefault(string objectTypeName, Exception? innerException = null) =>
+        new(objectTypeName, objectTypeName,
+            ServerMessage.Create(nameof(Resources.ServerMessages.SearchDefaultTaken), objectTypeName),
+            innerException);
+
+    /// <summary>
     /// A Data Generation Template name another Data Generation Template already has (#3298).
     /// </summary>
     public static NameConflictException ExampleDataTemplate(string requestedName, string existingName, Exception? innerException = null) =>

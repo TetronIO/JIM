@@ -122,23 +122,23 @@ Get-JIMPredefinedSearch | Where-Object { -not $_.IsEnabled }
 
 ## :material-plus-circle-outline: New-JIMPredefinedSearch
 
-Creates a Predefined Search with its columns. Add criteria to it afterwards. See [Create, change and delete](../configuration/predefined-searches.md#create-change-delete) for the rules a search must meet.
+Creates a Predefined Search with its columns and criteria, as one change. Without criteria it returns every object of its type, and unless you create it disabled it is live at once. See [Create, change and delete](../configuration/predefined-searches.md#create-change-delete) for the rules a search must meet.
 
 <!-- BEGIN GENERATED: New-JIMPredefinedSearch -->
 ### Syntax
 
 ```powershell
 # ByTypeIdColumnId (default)
-New-JIMPredefinedSearch -Name <string> -Uri <string> -ObjectTypeId <int> -ColumnAttributeId <int[]> [-DefaultSortAttributeId <int>] [-DefaultSortAttributeName <string>] [-DefaultSortProperty <string>] [-DefaultSortDirection <string>] [-IsEnabled <bool>] [-ChangeReason <string>] [-WhatIf] [-Confirm]
+New-JIMPredefinedSearch -Name <string> -Uri <string> -ObjectTypeId <int> -ColumnAttributeId <int[]> [-DefaultSortAttributeId <int>] [-DefaultSortAttributeName <string>] [-DefaultSortProperty <string>] [-DefaultSortDirection <string>] [-CriteriaGroup <object[]>] [-IsDefaultForMetaverseObjectType <bool>] [-IsEnabled <bool>] [-ChangeReason <string>] [-WhatIf] [-Confirm]
 
 # ByTypeIdColumnName
-New-JIMPredefinedSearch -Name <string> -Uri <string> -ObjectTypeId <int> -ColumnAttributeName <string[]> [-DefaultSortAttributeId <int>] [-DefaultSortAttributeName <string>] [-DefaultSortProperty <string>] [-DefaultSortDirection <string>] [-IsEnabled <bool>] [-ChangeReason <string>] [-WhatIf] [-Confirm]
+New-JIMPredefinedSearch -Name <string> -Uri <string> -ObjectTypeId <int> -ColumnAttributeName <string[]> [-DefaultSortAttributeId <int>] [-DefaultSortAttributeName <string>] [-DefaultSortProperty <string>] [-DefaultSortDirection <string>] [-CriteriaGroup <object[]>] [-IsDefaultForMetaverseObjectType <bool>] [-IsEnabled <bool>] [-ChangeReason <string>] [-WhatIf] [-Confirm]
 
 # ByTypeNameColumnName
-New-JIMPredefinedSearch -Name <string> -Uri <string> -ObjectTypeName <string> -ColumnAttributeName <string[]> [-DefaultSortAttributeId <int>] [-DefaultSortAttributeName <string>] [-DefaultSortProperty <string>] [-DefaultSortDirection <string>] [-IsEnabled <bool>] [-ChangeReason <string>] [-WhatIf] [-Confirm]
+New-JIMPredefinedSearch -Name <string> -Uri <string> -ObjectTypeName <string> -ColumnAttributeName <string[]> [-DefaultSortAttributeId <int>] [-DefaultSortAttributeName <string>] [-DefaultSortProperty <string>] [-DefaultSortDirection <string>] [-CriteriaGroup <object[]>] [-IsDefaultForMetaverseObjectType <bool>] [-IsEnabled <bool>] [-ChangeReason <string>] [-WhatIf] [-Confirm]
 
 # ByTypeNameColumnId
-New-JIMPredefinedSearch -Name <string> -Uri <string> -ObjectTypeName <string> -ColumnAttributeId <int[]> [-DefaultSortAttributeId <int>] [-DefaultSortAttributeName <string>] [-DefaultSortProperty <string>] [-DefaultSortDirection <string>] [-IsEnabled <bool>] [-ChangeReason <string>] [-WhatIf] [-Confirm]
+New-JIMPredefinedSearch -Name <string> -Uri <string> -ObjectTypeName <string> -ColumnAttributeId <int[]> [-DefaultSortAttributeId <int>] [-DefaultSortAttributeName <string>] [-DefaultSortProperty <string>] [-DefaultSortDirection <string>] [-CriteriaGroup <object[]>] [-IsDefaultForMetaverseObjectType <bool>] [-IsEnabled <bool>] [-ChangeReason <string>] [-WhatIf] [-Confirm]
 ```
 
 ### Parameters
@@ -155,6 +155,8 @@ New-JIMPredefinedSearch -Name <string> -Uri <string> -ObjectTypeName <string> -C
 | `DefaultSortAttributeName` | `string` | No |  | The name of the Metaverse Attribute to sort by, instead of its ID. |
 | `DefaultSortProperty` | `string` | No |  | Sorts by a date of the Metaverse Object itself instead of an attribute: Created. One of `Created`. |
 | `DefaultSortDirection` | `string` | No | `'asc'` | The direction of the default sort given by one of the three parameters above: asc, which is the default, or desc. Without a default sort, the list opens by Display Name, ascending. One of `asc` or `desc`. |
+| `CriteriaGroup` | `object[]` | No |  | The criteria the search filters by, as one or more groups, each a hashtable or object. Top-level groups are combined with OR. A group has the keys Type ('All', meaning every criterion must match, which is the default, or 'Any'), Criteria, and ChildGroups for groups nested within it. A criterion has MetaverseAttributeName or MetaverseAttributeId, ComparisonType, and the value key for the attribute's data type (StringValue, IntValue, LongValue, DecimalValue, DateTimeValue, BoolValue or GuidValue), with the meanings of the parameters of the same names on `New-JIMPredefinedSearchCriterion`. CaseSensitive applies to Text. A relative date is given by RelativeCount, RelativeUnit and RelativeDirection. |
+| `IsDefaultForMetaverseObjectType` | `bool` | No |  | `$true` makes this search the list of its Metaverse Object Type. Only for a type that is not built in. Whichever search was the type's default stops being it. A disabled search gives the type no list until it is enabled. |
 | `IsEnabled` | `bool` | No |  | Whether end users can see and run the search. `$true` when omitted. |
 | `ChangeReason` | `string` | No |  | Why the search was created, recorded on the audit Activity and shown in the search's Configuration Change History. |
 
@@ -176,6 +178,27 @@ New-JIMPredefinedSearch -Name 'Starters' -Uri 'starters' -ObjectTypeName 'User' 
 New-JIMPredefinedSearch -Name 'Leavers by date' -Uri 'leavers-by-date' -ObjectTypeName 'User' `
     -ColumnAttributeName 'Display Name', 'Employee End Date' `
     -DefaultSortAttributeName 'Employee End Date' -DefaultSortDirection desc -IsEnabled $false
+```
+
+```powershell title="Create a search together with its criteria, nested groups included"
+New-JIMPredefinedSearch -Name 'Finance or Sales starters' -Uri 'finance-or-sales-starters' -ObjectTypeName 'User' `
+    -ColumnAttributeName 'Display Name', 'Department' `
+    -CriteriaGroup @{
+        Type        = 'All'
+        Criteria    = @{ MetaverseAttributeName = 'Employee Start Date'; ComparisonType = 'GreaterThan'; RelativeCount = 30; RelativeUnit = 'Days'; RelativeDirection = 'Ago' }
+        ChildGroups = @{
+            Type     = 'Any'
+            Criteria = @(
+                @{ MetaverseAttributeName = 'Department'; ComparisonType = 'Equals'; StringValue = 'Finance' }
+                @{ MetaverseAttributeName = 'Department'; ComparisonType = 'Equals'; StringValue = 'Sales' }
+            )
+        }
+    }
+```
+
+```powershell title="Give a custom Metaverse Object Type its list"
+New-JIMPredefinedSearch -Name 'All Devices' -Uri 'all-devices' -ObjectTypeName 'Device' `
+    -ColumnAttributeName 'Display Name' -IsDefaultForMetaverseObjectType $true
 ```
 
 ---
@@ -226,7 +249,7 @@ Applies a partial update to a Predefined Search. Only parameters explicitly prov
 ### Syntax
 
 ```powershell
-Set-JIMPredefinedSearch -Id <int> [-Name <string>] [-Uri <string>] [-ColumnAttributeId <int[]>] [-ColumnAttributeName <string[]>] [-IsEnabled <bool>] [-DefaultSortAttributeId <int>] [-DefaultSortAttributeName <string>] [-DefaultSortProperty <string>] [-DefaultSortDirection <string>] [-ClearDefaultSort] [-ChangeReason <string>] [-PassThru] [-WhatIf] [-Confirm]
+Set-JIMPredefinedSearch -Id <int> [-Name <string>] [-Uri <string>] [-ColumnAttributeId <int[]>] [-ColumnAttributeName <string[]>] [-IsDefaultForMetaverseObjectType <bool>] [-IsEnabled <bool>] [-DefaultSortAttributeId <int>] [-DefaultSortAttributeName <string>] [-DefaultSortProperty <string>] [-DefaultSortDirection <string>] [-ClearDefaultSort] [-ChangeReason <string>] [-PassThru] [-WhatIf] [-Confirm]
 ```
 
 ### Parameters
@@ -238,6 +261,7 @@ Set-JIMPredefinedSearch -Id <int> [-Name <string>] [-Uri <string>] [-ColumnAttri
 | `Uri` | `string` | No |  | A new URI: lower case letters and digits, in words joined by single hyphens, unique among Predefined Searches. Anything that runs the search by its old URI stops finding it. |
 | `ColumnAttributeId` | `int[]` | No |  | The IDs of the Metaverse Attributes to show as columns, in display order, replacing all of the search's columns. If the list leaves out the attribute the search is sorted by, give a new default sort, or `-ClearDefaultSort`, in the same call. |
 | `ColumnAttributeName` | `string[]` | No |  | The names of the Metaverse Attributes to show as columns, instead of their IDs. |
+| `IsDefaultForMetaverseObjectType` | `bool` | No |  | `$true` makes this search the list of its Metaverse Object Type, taking over from whichever search was; `$false` leaves the type without one. Only for a type that is not built in, and not for a built-in search. A disabled search gives the type no list until it is enabled. Left as it is when omitted. |
 | `IsEnabled` | `bool` | No |  | Whether end users can see and run the search: `$true` to enable it, `$false` to disable it. Left as it is when omitted. |
 | `DefaultSortAttributeId` | `int` | No |  | Sorts the search's list in the portal by this Metaverse Attribute when it opens. It must be one of the search's columns, and single-valued Text, Number, LongNumber, Decimal, DateTime, Boolean or Guid. |
 | `DefaultSortAttributeName` | `string` | No |  | The name of the Metaverse Attribute to sort by, instead of its ID. |
@@ -256,6 +280,10 @@ Properties as under [Get-JIMPredefinedSearch](#get-jimpredefinedsearch).
 
 ### Examples
 
+```powershell title="Make a search the list of its custom Metaverse Object Type"
+Set-JIMPredefinedSearch -Id 12 -IsDefaultForMetaverseObjectType $true
+```
+
 ```powershell title="Disable a Predefined Search by ID"
 Set-JIMPredefinedSearch -Id 3 -IsEnabled $false
 ```
@@ -264,7 +292,7 @@ Set-JIMPredefinedSearch -Id 3 -IsEnabled $false
 Get-JIMPredefinedSearch -Uri 'distribution-groups' | Set-JIMPredefinedSearch -IsEnabled $false
 ```
 
-```powershell title="Enable and return the updated header"
+```powershell title="Enable a search and return it as updated"
 Set-JIMPredefinedSearch -Id 3 -IsEnabled $true -PassThru
 ```
 

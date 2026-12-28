@@ -181,6 +181,280 @@ public class PredefinedSearchAuthoringDatabaseTests
             () => CreateAsync("A", "a", [columns[0]], s => s.DefaultSortAttributeId = columns[1]));
     }
 
+    // -- Reserved URI ------------------------------------------------------------------------------------------------
+
+    [Test]
+    public async Task ReservedUri_IsRefusedOnCreateAndUpdateAsync()
+    {
+        var displayName = await AttributeIdsAsync(DisplayName);
+        var custom = await CreateAsync("Starters", "starters-1", displayName);
+
+        await AssertCreateRefusedAsync<ArgumentException>("'new' is reserved", () => CreateAsync("A", "new", displayName));
+        Assert.That(async () => await UpdateAsync(custom.Id, s => s.Uri = "new"),
+            Throws.InstanceOf<ArgumentException>().With.Message.Contain("'new' is reserved"));
+    }
+
+    // -- Create with criteria ----------------------------------------------------------------------------------------
+
+    [TestCase(QueryTrackingBehavior.NoTracking)]
+    [TestCase(QueryTrackingBehavior.TrackAll)]
+    public async Task CreatePredefinedSearchAsync_NestedCriteria_AreSavedWithTheSearchAsOneChangeAsync(QueryTrackingBehavior tracking)
+    {
+        var ids = await AttributeIdsAsync(DisplayName, Department, StartDate);
+
+        var created = await CreateAsync("Starters", "starters-1", [ids[0]], s =>
+        {
+            var first = Group(SearchGroupType.All,
+                new PredefinedSearchCriteria { MetaverseAttributeId = ids[1], ComparisonType = SearchComparisonType.Equals, StringValue = "Finance", CaseSensitive = false, IntValue = 4 },
+                new PredefinedSearchCriteria { MetaverseAttributeId = ids[2], ComparisonType = SearchComparisonType.GreaterThan, ValueMode = DateCriteriaValueMode.Relative, RelativeCount = 7, RelativeUnit = RelativeDateUnit.Days, RelativeDirection = RelativeDateDirection.Ago });
+            first.ChildGroups.Add(Group(SearchGroupType.Any,
+                new PredefinedSearchCriteria { MetaverseAttributeId = ids[0], ComparisonType = SearchComparisonType.HasValue, StringValue = "stale" }));
+            s.CriteriaGroups.Add(first);
+            s.CriteriaGroups.Add(Group(SearchGroupType.Any,
+                new PredefinedSearchCriteria { MetaverseAttributeId = ids[2], ComparisonType = SearchComparisonType.LessThan, DateTimeValue = new DateTime(2030, 1, 2, 3, 4, 5, DateTimeKind.Unspecified) }));
+        }, tracking);
+
+        using var jim = NewJim();
+        var stored = await jim.Search.GetPredefinedSearchAsync(created.Id);
+        var activity = await SingleActivityAsync(ActivityTargetOperationType.Create, created.Id);
+        Assert.That(stored!.CriteriaGroups, Has.Count.EqualTo(2));
+        var all = stored.CriteriaGroups[0];
+        var any = stored.CriteriaGroups[1];
+        Assert.That(all.Criteria, Has.Count.EqualTo(2));
+        Assert.That(all.ChildGroups, Has.Count.EqualTo(1));
+        var text = all.Criteria[0];
+        var relative = all.Criteria[1];
+        var nested = all.ChildGroups[0];
+        var absolute = any.Criteria.Single();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That((all.Type, all.Position, any.Type, any.Position), Is.EqualTo((SearchGroupType.All, 0, SearchGroupType.Any, 1)));
+            Assert.That((nested.Type, nested.Position), Is.EqualTo((SearchGroupType.Any, 0)));
+            Assert.That((text.MetaverseAttributeId, text.ComparisonType, text.StringValue, text.CaseSensitive, text.IntValue, text.ValueMode),
+                Is.EqualTo((ids[1], SearchComparisonType.Equals, "Finance", false, (int?)null, DateCriteriaValueMode.Absolute)));
+            Assert.That((relative.MetaverseAttributeId, relative.ComparisonType, relative.ValueMode, relative.RelativeCount, relative.RelativeUnit, relative.RelativeDirection, relative.DateTimeValue),
+                Is.EqualTo((ids[2], SearchComparisonType.GreaterThan, DateCriteriaValueMode.Relative, (int?)7, (RelativeDateUnit?)RelativeDateUnit.Days, (RelativeDateDirection?)RelativeDateDirection.Ago, (DateTime?)null)));
+            Assert.That((nested.Criteria.Single().MetaverseAttributeId, nested.Criteria.Single().ComparisonType, nested.Criteria.Single().StringValue),
+                Is.EqualTo((ids[0], SearchComparisonType.HasValue, (string?)null)));
+            Assert.That(absolute.DateTimeValue, Is.EqualTo(new DateTime(2030, 1, 2, 3, 4, 5, DateTimeKind.Utc)));
+            Assert.That(activity.ConfigurationChangeVersion, Is.EqualTo(1));
+            Assert.That(activity.ConfigurationChangeSnapshot, Does.Contain("Finance").And.Contain("relativeCount"));
+        }
+
+        await using var ctx = NewContext();
+        Assert.That(await ctx.Activities.CountAsync(a => a.PredefinedSearchId == created.Id), Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task CreatePredefinedSearchAsync_UnusableCriteria_AreRefusedAndWriteNothingAsync()
+    {
+        var ids = await AttributeIdsAsync(DisplayName, StartDate);
+        var unbound = await AddAttributeAsync("Unbound Thing", AttributeDataType.Text, bindToUser: false);
+
+        var cases = new (string Expected, PredefinedSearchCriteria Criterion)[]
+        {
+            ("is not part of the 'User' Metaverse Object Type", new() { MetaverseAttributeId = unbound, ComparisonType = SearchComparisonType.Equals, StringValue = "x" }),
+            ("not found", new() { MetaverseAttributeId = int.MaxValue, ComparisonType = SearchComparisonType.Equals, StringValue = "x" }),
+            ("is not valid for the Text attribute", new() { MetaverseAttributeId = ids[0], ComparisonType = SearchComparisonType.LessThan, StringValue = "x" }),
+            ("Invalid comparison type", new() { MetaverseAttributeId = ids[0], StringValue = "x" }),
+            ("StringValue is required", new() { MetaverseAttributeId = ids[0], ComparisonType = SearchComparisonType.Equals }),
+            ("relative date can only be compared", new() { MetaverseAttributeId = ids[0], ComparisonType = SearchComparisonType.Equals, ValueMode = DateCriteriaValueMode.Relative, RelativeCount = 1, RelativeUnit = RelativeDateUnit.Days, RelativeDirection = RelativeDateDirection.Ago }),
+            ("zero or positive", new() { MetaverseAttributeId = ids[1], ComparisonType = SearchComparisonType.LessThan, ValueMode = DateCriteriaValueMode.Relative, RelativeCount = -1, RelativeUnit = RelativeDateUnit.Days, RelativeDirection = RelativeDateDirection.Ago }),
+            ("not both", new() { MetaverseAttributeId = ids[1], ComparisonType = SearchComparisonType.LessThan, ValueMode = DateCriteriaValueMode.Relative, RelativeCount = 1, RelativeUnit = RelativeDateUnit.Days, RelativeDirection = RelativeDateDirection.Ago, DateTimeValue = DateTime.UtcNow }),
+        };
+
+        foreach (var (expected, criterion) in cases)
+        {
+            // Buried in a child group, to show that the whole tree is checked.
+            await AssertCreateRefusedAsync<ArgumentException>(expected, () => CreateAsync("A", "a", [ids[0]], s =>
+            {
+                var top = Group(SearchGroupType.All);
+                top.ChildGroups.Add(Group(SearchGroupType.All, criterion));
+                s.CriteriaGroups.Add(top);
+            }));
+        }
+
+        await AssertCreateRefusedAsync<ArgumentException>("group type", () => CreateAsync("A", "a", [ids[0]],
+            s => s.CriteriaGroups.Add(Group((SearchGroupType)99))));
+    }
+
+    // -- Default for a Metaverse Object Type -------------------------------------------------------------------------
+
+    [TestCase(QueryTrackingBehavior.NoTracking)]
+    [TestCase(QueryTrackingBehavior.TrackAll)]
+    public async Task CreatePredefinedSearchAsync_AsDefault_TakesItFromTheSearchThatHadItAsync(QueryTrackingBehavior tracking)
+    {
+        var (typeId, column) = await AddWidgetTypeAsync();
+        var first = await CreateForTypeAsync(typeId, "First", "first", [column], s => s.IsDefaultForMetaverseObjectType = true);
+
+        var second = await CreateForTypeAsync(typeId, "Second", "second", [column], s => s.IsDefaultForMetaverseObjectType = true, tracking, "moving it");
+
+        var created = await SingleActivityAsync(ActivityTargetOperationType.Create, second.Id);
+        var lost = await SingleActivityAsync(ActivityTargetOperationType.Update, first.Id);
+        using var jim = NewJim();
+        var displaced = await jim.Search.GetPredefinedSearchAsync(first.Id);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(await DefaultIdsAsync(typeId), Is.EqualTo(new[] { second.Id }));
+            Assert.That(displaced!.LastUpdated, Is.Not.Null);
+            Assert.That(lost.ParentActivityId, Is.EqualTo(created.Id));
+            Assert.That(lost.ConfigurationChangeVersion, Is.EqualTo(2));
+            Assert.That(lost.ChangeReason, Is.EqualTo("moving it"));
+            Assert.That(lost.Status, Is.EqualTo(ActivityStatus.Complete));
+        }
+    }
+
+    [TestCase(QueryTrackingBehavior.NoTracking)]
+    [TestCase(QueryTrackingBehavior.TrackAll)]
+    public async Task UpdatePredefinedSearchAsync_Default_MovesAndCanBeRemovedAsync(QueryTrackingBehavior tracking)
+    {
+        var (typeId, column) = await AddWidgetTypeAsync();
+        var first = await CreateForTypeAsync(typeId, "First", "first", [column], s => s.IsDefaultForMetaverseObjectType = true);
+        var second = await CreateForTypeAsync(typeId, "Second", "second", [column]);
+
+        await UpdateAsync(second.Id, s => s.IsDefaultForMetaverseObjectType = true, [column], tracking);
+
+        var taken = await SingleActivityAsync(ActivityTargetOperationType.Update, second.Id);
+        var lost = await SingleActivityAsync(ActivityTargetOperationType.Update, first.Id);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(await DefaultIdsAsync(typeId), Is.EqualTo(new[] { second.Id }));
+            Assert.That(lost.ParentActivityId, Is.EqualTo(taken.Id));
+        }
+
+        // Saving it again moves nothing, and removing it leaves the type without one.
+        await UpdateAsync(second.Id, s => s.IsEnabled = true, tracking: tracking);
+        Assert.That(await DefaultIdsAsync(typeId), Is.EqualTo(new[] { second.Id }));
+        await UpdateAsync(second.Id, s => s.IsDefaultForMetaverseObjectType = false, tracking: tracking);
+        Assert.That(await DefaultIdsAsync(typeId), Is.Empty);
+    }
+
+    [Test]
+    public async Task Default_OnABuiltInTypeOrABuiltInSearch_IsRefusedAsync()
+    {
+        var displayName = await AttributeIdsAsync(DisplayName);
+        var custom = await CreateAsync("Starters", "starters-1", displayName);
+
+        await AssertCreateRefusedAsync<BuiltInPredefinedSearchException>("'User' is built in",
+            () => CreateAsync("A", "a", displayName, s => s.IsDefaultForMetaverseObjectType = true));
+        Assert.That(async () => await UpdateAsync(custom.Id, s => s.IsDefaultForMetaverseObjectType = true),
+            Throws.InstanceOf<BuiltInPredefinedSearchException>().With.Message.Contain("'User'"));
+        Assert.That(async () => await UpdateAsync(await SearchIdAsync("users"), s => s.IsDefaultForMetaverseObjectType = false),
+            Throws.InstanceOf<BuiltInPredefinedSearchException>());
+        Assert.That(await DefaultIdsAsync(await UserTypeIdAsync()), Is.EqualTo(new[] { await SearchIdAsync("users") }));
+    }
+
+    [Test]
+    public async Task DefaultForCustomType_GivesTheTypeItsListOnlyWhileEnabledAsync()
+    {
+        var (typeId, column) = await AddWidgetTypeAsync();
+        await AddWidgetAsync(typeId, column, "Sprocket");
+        await AddWidgetAsync(typeId, column, "Cog");
+        var search = await CreateForTypeAsync(typeId, "All Widgets", "all-widgets", [column], s =>
+        {
+            s.IsDefaultForMetaverseObjectType = true;
+            s.IsEnabled = false;
+            s.CriteriaGroups.Add(Group(SearchGroupType.All,
+                new PredefinedSearchCriteria { MetaverseAttributeId = column, ComparisonType = SearchComparisonType.StartsWith, StringValue = "Spro" }));
+        });
+
+        // What the portal's /t/{plural} page asks.
+        using (var jim = NewJim())
+        {
+            var type = await jim.Metaverse.GetMetaverseObjectTypeByPluralNameAsync("widgets", false);
+            Assert.That(await jim.Search.GetPredefinedSearchAsync(type!), Is.Null);
+        }
+
+        await UpdateAsync(search.Id, s => s.IsEnabled = true);
+
+        using (var jim = NewJim())
+        {
+            var type = await jim.Metaverse.GetMetaverseObjectTypeByPluralNameAsync("widgets", false);
+            var list = await jim.Search.GetPredefinedSearchAsync(type!);
+            var results = await jim.Metaverse.GetMetaverseObjectHeadersRangeAsync(list!, 0, 10);
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(list!.Id, Is.EqualTo(search.Id));
+                Assert.That(results.Results.Select(r => r.Name), Is.EqualTo(new[] { "Sprocket" }));
+            }
+
+            Assert.That(await jim.Search.DeletePredefinedSearchAsync(search.Id), Is.True);
+            Assert.That(await jim.Search.GetPredefinedSearchAsync(type!), Is.Null);
+        }
+    }
+
+    [Test]
+    public async Task Database_TwoDefaultsForOneType_IsRefusedByTheIndexAsync()
+    {
+        var (typeId, column) = await AddWidgetTypeAsync();
+        await CreateForTypeAsync(typeId, "First", "first", [column], s => s.IsDefaultForMetaverseObjectType = true);
+        var second = await CreateForTypeAsync(typeId, "Second", "second", [column]);
+
+        await using var ctx = NewContext(QueryTrackingBehavior.TrackAll);
+        var stored = await ctx.PredefinedSearches.SingleAsync(s => s.Id == second.Id);
+        stored.IsDefaultForMetaverseObjectType = true;
+
+        Assert.That(async () => await ctx.SaveChangesAsync(), Throws.InstanceOf<NameNotUniqueException>());
+    }
+
+    // -- The write itself, where the server's own checks cannot reach ------------------------------------------------
+
+    [TestCase(QueryTrackingBehavior.NoTracking)]
+    [TestCase(QueryTrackingBehavior.TrackAll)]
+    public async Task Repository_CreateTakingTheDefault_WhenTheUriIsTaken_LeavesEverythingAsItWasAsync(QueryTrackingBehavior tracking)
+    {
+        var (typeId, column) = await AddWidgetTypeAsync();
+        var first = await CreateForTypeAsync(typeId, "First", "first", [column], s => s.IsDefaultForMetaverseObjectType = true);
+        var before = await CountAsync();
+
+        await using var ctx = NewContext(tracking);
+        var repository = new PostgresDataRepository(ctx).Search;
+        var displaced = await repository.GetPredefinedSearchCoreAsync(first.Id);
+        displaced!.IsDefaultForMetaverseObjectType = false;
+        var search = new PredefinedSearch { Name = "Second", Uri = "FIRST", IsDefaultForMetaverseObjectType = true };
+        search.CriteriaGroups.Add(Group(SearchGroupType.All,
+            new PredefinedSearchCriteria { MetaverseAttributeId = column, ComparisonType = SearchComparisonType.HasValue }));
+
+        Assert.That(async () => await repository.CreatePredefinedSearchAsync(search, typeId, [column], displaced),
+            Throws.InstanceOf<NameNotUniqueException>().And.Not.InstanceOf<PredefinedSearchDefaultNotUniqueException>());
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(await DefaultIdsAsync(typeId), Is.EqualTo(new[] { first.Id }));
+            Assert.That(await CountAsync(), Is.EqualTo(before));
+        }
+    }
+
+    [Test]
+    public async Task Repository_SecondDefaultWithoutDisplacingTheFirst_IsReportedAsTheDefaultBeingTakenAsync()
+    {
+        var (typeId, column) = await AddWidgetTypeAsync();
+        await CreateForTypeAsync(typeId, "First", "first", [column], s => s.IsDefaultForMetaverseObjectType = true);
+
+        await using var ctx = NewContext();
+        var repository = new PostgresDataRepository(ctx).Search;
+        var search = new PredefinedSearch { Name = "Second", Uri = "second", IsDefaultForMetaverseObjectType = true };
+
+        Assert.That(async () => await repository.CreatePredefinedSearchAsync(search, typeId, [column]),
+            Throws.InstanceOf<PredefinedSearchDefaultNotUniqueException>());
+    }
+
+    [Test]
+    public async Task Repository_CreateWithACriterionTheDatabaseRefuses_WritesNothingAsync()
+    {
+        var (typeId, column) = await AddWidgetTypeAsync();
+        var before = await CountAsync();
+
+        await using var ctx = NewContext();
+        var repository = new PostgresDataRepository(ctx).Search;
+        var search = new PredefinedSearch { Name = "Second", Uri = "second" };
+        search.CriteriaGroups.Add(Group(SearchGroupType.All,
+            new PredefinedSearchCriteria { MetaverseAttributeId = int.MaxValue, ComparisonType = SearchComparisonType.HasValue }));
+
+        Assert.That(async () => await repository.CreatePredefinedSearchAsync(search, typeId, [column]), Throws.InstanceOf<DbUpdateException>());
+        Assert.That(await CountAsync(), Is.EqualTo(before));
+    }
+
     // -- Update ------------------------------------------------------------------------------------------------------
 
     [TestCase(QueryTrackingBehavior.NoTracking)]
@@ -424,6 +698,52 @@ public class PredefinedSearchAuthoringDatabaseTests
         return await jim.Search.CreatePredefinedSearchAsync(search, typeId, columns, changeReason: reason);
     }
 
+    private async Task<PredefinedSearch> CreateForTypeAsync(int typeId, string name, string uri, IReadOnlyList<int> columns,
+        Action<PredefinedSearch>? change = null, QueryTrackingBehavior tracking = QueryTrackingBehavior.NoTracking, string? reason = null)
+    {
+        var search = new PredefinedSearch { Name = name, Uri = uri };
+        change?.Invoke(search);
+        using var jim = NewJim(tracking);
+        return await jim.Search.CreatePredefinedSearchAsync(search, typeId, columns, changeReason: reason);
+    }
+
+    private static PredefinedSearchCriteriaGroup Group(SearchGroupType type, params PredefinedSearchCriteria[] criteria) =>
+        new() { Type = type, Criteria = [.. criteria] };
+
+    /// <summary>A custom Metaverse Object Type, "Widget", with Display Name assigned to it.</summary>
+    private async Task<(int TypeId, int DisplayNameId)> AddWidgetTypeAsync()
+    {
+        await using var ctx = NewContext(QueryTrackingBehavior.TrackAll);
+        var displayName = await ctx.MetaverseAttributes.SingleAsync(a => a.Name == DisplayName);
+        var type = new MetaverseObjectType { Name = "Widget", PluralName = "Widgets", Attributes = [displayName] };
+        ctx.MetaverseObjectTypes.Add(type);
+        await ctx.SaveChangesAsync();
+        return (type.Id, displayName.Id);
+    }
+
+    private async Task AddWidgetAsync(int typeId, int displayNameId, string name)
+    {
+        await using var ctx = NewContext(QueryTrackingBehavior.TrackAll);
+        var type = await ctx.MetaverseObjectTypes.SingleAsync(t => t.Id == typeId);
+        var attribute = await ctx.MetaverseAttributes.SingleAsync(a => a.Id == displayNameId);
+        ctx.MetaverseObjects.Add(new MetaverseObject
+        {
+            Type = type,
+            CachedDisplayName = name,
+            AttributeValues = [new MetaverseObjectAttributeValue { Attribute = attribute, StringValue = name }]
+        });
+        await ctx.SaveChangesAsync();
+    }
+
+    private async Task<List<int>> DefaultIdsAsync(int typeId)
+    {
+        await using var ctx = NewContext();
+        return await ctx.PredefinedSearches
+            .Where(s => s.MetaverseObjectType.Id == typeId && s.IsDefaultForMetaverseObjectType)
+            .Select(s => s.Id)
+            .ToListAsync();
+    }
+
     private async Task UpdateAsync(int id, Action<PredefinedSearch> change, IReadOnlyList<int>? columns = null,
         QueryTrackingBehavior tracking = QueryTrackingBehavior.NoTracking)
     {
@@ -442,11 +762,12 @@ public class PredefinedSearchAuthoringDatabaseTests
         Assert.That(await CountAsync(), Is.EqualTo(before), "a refused create must write nothing");
     }
 
-    private async Task<(int Searches, int Columns, int Activities)> CountAsync()
+    private async Task<(int Searches, int Columns, int Activities, int Groups, int Criteria)> CountAsync()
     {
         await using var ctx = NewContext();
         return (await ctx.PredefinedSearches.CountAsync(), await ctx.PredefinedSearchAttributes.CountAsync(),
-            await ctx.Activities.CountAsync(a => a.TargetType == ActivityTargetType.PredefinedSearch));
+            await ctx.Activities.CountAsync(a => a.TargetType == ActivityTargetType.PredefinedSearch),
+            await ctx.PredefinedSearchCriteriaGroups.CountAsync(), await ctx.PredefinedSearchCriteria.CountAsync());
     }
 
     private async Task<int> CountSearchesAsync(string name)

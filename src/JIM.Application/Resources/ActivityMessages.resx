@@ -2029,4 +2029,8 @@
     <value>Deleted Predefined Search '{0}'</value>
     <comment>Activity summary. {0}: the Predefined Search's name.</comment>
   </data>
+  <data name="PredefinedSearchDefaultRemoved" xml:space="preserve">
+    <value>Updated Predefined Search '{0}': it is no longer the default for its Metaverse Object Type, because '{1}' now is</value>
+    <comment>Activity summary. {0}: the search that stops being the default. {1}: the search that becomes it.</comment>
+  </data>
 </root>

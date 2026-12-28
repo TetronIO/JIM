@@ -3234,6 +3234,10 @@ namespace JIM.PostgresData.Migrations
 
                     b.HasIndex("Uri");
 
+                    b.HasIndex(new[] { "MetaverseObjectTypeId" }, "IX_PredefinedSearches_DefaultPerObjectType")
+                        .IsUnique()
+                        .HasFilter("\"IsDefaultForMetaverseObjectType\"");
+
                     b.ToTable("PredefinedSearches");
                 });
 

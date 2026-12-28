@@ -467,4 +467,28 @@
   <data name="SearchBuiltInFixed" xml:space="preserve">
     <value>La recherche prédéfinie « {0} » est intégrée : son nom et son URI ne peuvent pas être modifiés.</value>
   </data>
+  <data name="SearchUriReserved" xml:space="preserve">
+    <value>L’URI « {0} » est réservé et ne peut pas être utilisé. Choisissez-en un autre.</value>
+  </data>
+  <data name="SearchGroupTypeInvalid" xml:space="preserve">
+    <value>Type de groupe « {0} » non valide. Utilisez « All » ou « Any ».</value>
+  </data>
+  <data name="SearchCriterionAttributeNotFound" xml:space="preserve">
+    <value>Il n’existe aucun attribut Metaverse avec l’ID {0}.</value>
+  </data>
+  <data name="SearchCriterionAttributeNotBound" xml:space="preserve">
+    <value>L’attribut Metaverse « {0} » ne fait pas partie du type d’objet Metaverse « {1} ».</value>
+  </data>
+  <data name="SearchCriterionCannotBeSaved" xml:space="preserve">
+    <value>Le critère sur « {0} » ne peut pas être enregistré : {1}</value>
+  </data>
+  <data name="SearchDefaultBuiltInType" xml:space="preserve">
+    <value>Le type d’objet Metaverse « {0} » est intégré : la recherche prédéfinie par défaut ne peut donc pas être changée.</value>
+  </data>
+  <data name="SearchDefaultBuiltInSearch" xml:space="preserve">
+    <value>La recherche prédéfinie « {0} » est intégrée : son statut de recherche par défaut de son type d’objet Metaverse ne peut pas être modifié.</value>
+  </data>
+  <data name="SearchDefaultTaken" xml:space="preserve">
+    <value>Une autre recherche prédéfinie est devenue au même moment la recherche par défaut du type d’objet Metaverse « {0} ». Réessayez.</value>
+  </data>
 </root>

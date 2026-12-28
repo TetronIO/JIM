@@ -1542,4 +1542,7 @@
   <data name="PredefinedSearchDeleted" xml:space="preserve">
     <value>Recherche prédéfinie « {0} » supprimée.</value>
   </data>
+  <data name="PredefinedSearchDefaultRemoved" xml:space="preserve">
+    <value>Recherche prédéfinie « {0} » mise à jour : elle n’est plus la recherche par défaut de son type d’objet Metaverse, qui est désormais « {1} »</value>
+  </data>
 </root>

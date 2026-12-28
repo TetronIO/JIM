@@ -195,6 +195,29 @@ public class CreatePredefinedSearchCriteriaGroupRequest
 }
 
 /// <summary>
+/// A criteria group of a predefined search being created, with its criteria and the groups nested within it. Groups are
+/// positioned in the order given.
+/// </summary>
+public class NewPredefinedSearchCriteriaGroupRequest
+{
+    /// <summary>
+    /// The logical operator for this group: "All" (AND) or "Any" (OR).
+    /// </summary>
+    public string Type { get; set; } = "All";
+
+    /// <summary>
+    /// The criteria in this group, each in the shape used to add one to an existing search. Their <c>changeReason</c>
+    /// is not used: the search's own covers the whole change.
+    /// </summary>
+    public List<PredefinedSearchCriterionRequest>? Criteria { get; set; }
+
+    /// <summary>
+    /// The groups nested within this group.
+    /// </summary>
+    public List<NewPredefinedSearchCriteriaGroupRequest>? ChildGroups { get; set; }
+}
+
+/// <summary>
 /// Request DTO for updating a predefined-search criteria group.
 /// </summary>
 public class UpdatePredefinedSearchCriteriaGroupRequest

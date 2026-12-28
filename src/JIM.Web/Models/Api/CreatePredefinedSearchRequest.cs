@@ -6,7 +6,7 @@ using System.ComponentModel.DataAnnotations;
 namespace JIM.Web.Models.Api;
 
 /// <summary>
-/// A predefined search to create. Criteria are added to it afterwards.
+/// A predefined search to create, with its columns and criteria, saved as one change.
 /// </summary>
 public class CreatePredefinedSearchRequest
 {
@@ -45,6 +45,18 @@ public class CreatePredefinedSearchRequest
     /// Whether end users can see and run the search. True when omitted.
     /// </summary>
     public bool? IsEnabled { get; set; }
+
+    /// <summary>
+    /// The criteria the search filters by. Top-level groups are combined with OR. When omitted or empty, the search
+    /// returns every object of its type, and is live as soon as it is created unless <c>isEnabled</c> is false.
+    /// </summary>
+    public List<NewPredefinedSearchCriteriaGroupRequest>? CriteriaGroups { get; set; }
+
+    /// <summary>
+    /// Whether the search is the one that lists the objects of its Metaverse Object Type. False when omitted. Only for
+    /// a type that is not built in. Whichever search was the type's default stops being it.
+    /// </summary>
+    public bool? IsDefaultForMetaverseObjectType { get; set; }
 
     /// <summary>
     /// Optional reason for the change, recorded on the audit Activity and configuration change history.

@@ -105,16 +105,24 @@ public class SearchServer
     }
 
     /// <summary>
-    /// Creates a Predefined Search of a Metaverse Object Type, with its columns, and records a configuration-change
-    /// Activity. Criteria are added afterwards. A created search is never built in, nor a default for its type.
+    /// Creates a Predefined Search of a Metaverse Object Type, with its columns and criteria, in one transaction, and
+    /// records a configuration-change Activity. A created search is never built in.
     /// </summary>
-    /// <param name="predefinedSearch">The name, URI, enabled state and default sort to create with; its id is set.</param>
+    /// <param name="predefinedSearch">The name, URI, enabled state and default sort to create with; its id is set.
+    /// <see cref="PredefinedSearch.CriteriaGroups"/> holds its criteria, if any (child groups in
+    /// <see cref="PredefinedSearchCriteriaGroup.ChildGroups"/>, each criterion naming its attribute by
+    /// <see cref="PredefinedSearchCriteria.MetaverseAttributeId"/>); groups are positioned in the order given.
+    /// With none, the search returns every object of its type.
+    /// <see cref="PredefinedSearch.IsDefaultForMetaverseObjectType"/> makes it the default for a custom type, in place
+    /// of whichever search was.</param>
     /// <param name="metaverseObjectTypeId">The Metaverse Object Type the search returns, which cannot change later.</param>
     /// <param name="columnAttributeIds">The Metaverse Attributes to show as columns, in display order.</param>
     /// <param name="initiatedBy">Who is creating it; null for the system.</param>
     /// <param name="changeReason">Why, for the change history.</param>
     /// <exception cref="ArgumentException">A value is not acceptable.</exception>
-    /// <exception cref="NameConflictException">The name or URI belongs to another search.</exception>
+    /// <exception cref="BuiltInPredefinedSearchException">It was to be the default for a built-in type.</exception>
+    /// <exception cref="NameConflictException">The name or URI belongs to another search, or another search became the
+    /// default at the same moment.</exception>
     public Task<PredefinedSearch> CreatePredefinedSearchAsync(PredefinedSearch predefinedSearch, int metaverseObjectTypeId,
         IReadOnlyList<int> columnAttributeIds, MetaverseObject? initiatedBy = null, string? changeReason = null)
     {
@@ -143,7 +151,6 @@ public class SearchServer
     {
         // Everything is checked before anything is written, the Activity included.
         predefinedSearch.BuiltIn = false;
-        predefinedSearch.IsDefaultForMetaverseObjectType = false;
         predefinedSearch.Name = predefinedSearch.Name?.Trim() ?? string.Empty;
         await ValidateNameAsync(predefinedSearch.Name, excludeId: null);
         await ValidateUriAsync(predefinedSearch.Uri, excludeId: null);
@@ -152,6 +159,15 @@ public class SearchServer
             ?? throw LocalisedExceptions.Argument(ServerMessage.Create(nameof(ServerMessages.SearchUnknownObjectType), metaverseObjectTypeId.ToString()));
         var columns = ResolveColumns(objectType, columnAttributeIds);
         ValidateDefaultSort(predefinedSearch, predefinedSearch.Name, columns, previousColumns: [], previousSortAttributeId: null);
+        await PrepareCriteriaAsync(predefinedSearch.CriteriaGroups, objectType);
+
+        PredefinedSearch? displaced = null;
+        if (predefinedSearch.IsDefaultForMetaverseObjectType)
+        {
+            displaced = await GetDefaultToDisplaceAsync(objectType, excludeId: null);
+            if (displaced != null)
+                StampAsUpdatedBy(displaced, predefinedSearch.Created, predefinedSearch.CreatedByType, predefinedSearch.CreatedById, predefinedSearch.CreatedByName);
+        }
 
         var activity = new Activity
         {
@@ -162,26 +178,43 @@ public class SearchServer
         };
         await createActivityAsync(activity);
 
+        Activity? displacedActivity = null;
         try
         {
             Log.Information("Creating Predefined Search '{Name}'", LogSanitiser.Sanitise(predefinedSearch.Name));
-            await Application.Repository.Search.CreatePredefinedSearchAsync(predefinedSearch, metaverseObjectTypeId, columnAttributeIds);
+            if (displaced == null)
+            {
+                await Application.Repository.Search.CreatePredefinedSearchAsync(predefinedSearch, metaverseObjectTypeId, columnAttributeIds);
+            }
+            else
+            {
+                displacedActivity = await StartDisplacedDefaultActivityAsync(displaced, activity, createActivityAsync);
+                await Application.Repository.Search.CreatePredefinedSearchAsync(predefinedSearch, metaverseObjectTypeId, columnAttributeIds, displaced);
+                await CompleteDisplacedDefaultActivityAsync(displacedActivity, displaced, predefinedSearch.Name, changeReason);
+                displacedActivity = null;
+            }
 
             await CapturePredefinedSearchConfigurationChangeAsync(activity, predefinedSearch.Id, changeReason);
             activity.MessageDetail = ActivityMessage.Create(nameof(ActivityMessages.PredefinedSearchCreated), predefinedSearch.Name);
             await Application.Activities.CompleteActivityAsync(activity);
             return predefinedSearch;
         }
+        catch (PredefinedSearchDefaultNotUniqueException ex)
+        {
+            var conflict = NameConflictException.PredefinedSearchDefault(objectType.Name, ex);
+            await FailPredefinedSearchActivitiesAsync(conflict, displacedActivity, activity);
+            throw conflict;
+        }
         catch (NameNotUniqueException ex)
         {
             // Another write took the URI after the check above; the unique index decides.
             var conflict = NameConflictException.PredefinedSearchUri(predefinedSearch.Uri, predefinedSearch.Uri, ex);
-            await Application.Activities.FailActivityWithErrorAsync(activity, conflict);
+            await FailPredefinedSearchActivitiesAsync(conflict, displacedActivity, activity);
             throw conflict;
         }
         catch (Exception ex)
         {
-            await Application.Activities.FailActivityWithErrorAsync(activity, ex);
+            await FailPredefinedSearchActivitiesAsync(ex, displacedActivity, activity);
             throw;
         }
     }
@@ -271,7 +304,10 @@ public class SearchServer
     private async Task UpdatePredefinedSearchCoreAsync(PredefinedSearch predefinedSearch, IReadOnlyList<int>? columnAttributeIds,
         string? changeReason, Func<Activity, Task> createActivityAsync)
     {
-        await ValidateUpdateAsync(predefinedSearch, columnAttributeIds);
+        var (displaced, objectTypeName) = await ValidateUpdateAsync(predefinedSearch, columnAttributeIds);
+        if (displaced != null)
+            StampAsUpdatedBy(displaced, predefinedSearch.LastUpdated ?? DateTime.UtcNow, predefinedSearch.LastUpdatedByType,
+                predefinedSearch.LastUpdatedById, predefinedSearch.LastUpdatedByName);
 
         var activity = new Activity
         {
@@ -282,28 +318,46 @@ public class SearchServer
         };
         await createActivityAsync(activity);
 
+        Activity? displacedActivity = null;
         try
         {
             Log.Information("Updating Predefined Search '{Name}' (ID: {Id})", LogSanitiser.Sanitise(predefinedSearch.Name), predefinedSearch.Id);
-            if (columnAttributeIds == null)
+            if (displaced != null)
+            {
+                displacedActivity = await StartDisplacedDefaultActivityAsync(displaced, activity, createActivityAsync);
+                await Application.Repository.Search.UpdatePredefinedSearchAsync(predefinedSearch, columnAttributeIds, displaced);
+                await CompleteDisplacedDefaultActivityAsync(displacedActivity, displaced, predefinedSearch.Name, changeReason);
+                displacedActivity = null;
+            }
+            else if (columnAttributeIds == null)
+            {
                 await Application.Repository.Search.UpdatePredefinedSearchAsync(predefinedSearch);
+            }
             else
+            {
                 await Application.Repository.Search.UpdatePredefinedSearchAsync(predefinedSearch, columnAttributeIds);
+            }
 
             await CapturePredefinedSearchConfigurationChangeAsync(activity, predefinedSearch.Id, changeReason);
             activity.MessageDetail = ActivityMessage.Create(nameof(ActivityMessages.PredefinedSearchUpdated), predefinedSearch.Name);
             await Application.Activities.CompleteActivityAsync(activity);
         }
+        catch (PredefinedSearchDefaultNotUniqueException ex)
+        {
+            var conflict = NameConflictException.PredefinedSearchDefault(objectTypeName, ex);
+            await FailPredefinedSearchActivitiesAsync(conflict, displacedActivity, activity);
+            throw conflict;
+        }
         catch (NameNotUniqueException ex)
         {
             // Another write took the URI after it was checked; the unique index decides.
             var conflict = NameConflictException.PredefinedSearchUri(predefinedSearch.Uri, predefinedSearch.Uri, ex);
-            await Application.Activities.FailActivityWithErrorAsync(activity, conflict);
+            await FailPredefinedSearchActivitiesAsync(conflict, displacedActivity, activity);
             throw conflict;
         }
         catch (Exception ex)
         {
-            await Application.Activities.FailActivityWithErrorAsync(activity, ex);
+            await FailPredefinedSearchActivitiesAsync(ex, displacedActivity, activity);
             throw;
         }
     }
@@ -312,14 +366,16 @@ public class SearchServer
     /// Refuses an update that would break a rule, comparing what is given with what is stored. Only what changes is
     /// checked, so that something which stopped being acceptable since it was saved does not block other changes.
     /// </summary>
-    private async Task ValidateUpdateAsync(PredefinedSearch predefinedSearch, IReadOnlyList<int>? columnAttributeIds)
+    /// <returns>The search that stops being its type's default because of this update, null when none does; and the
+    /// name of the search's Metaverse Object Type.</returns>
+    private async Task<(PredefinedSearch? Displaced, string ObjectTypeName)> ValidateUpdateAsync(PredefinedSearch predefinedSearch, IReadOnlyList<int>? columnAttributeIds)
     {
         var stored = await Application.Repository.Search.GetPredefinedSearchWithColumnsAsync(predefinedSearch.Id);
         if (stored == null)
         {
             // There is nothing to compare with, and the write itself refuses a search that does not exist.
             ValidateDefaultSortKind(predefinedSearch);
-            return;
+            return (null, string.Empty);
         }
 
         predefinedSearch.BuiltIn = stored.BuiltIn;
@@ -351,6 +407,18 @@ public class SearchServer
         }
 
         ValidateDefaultSort(predefinedSearch, stored.Name, columns, storedColumns, stored.DefaultSortAttributeId);
+
+        var objectTypeName = stored.MetaverseObjectType.Name;
+        if (predefinedSearch.IsDefaultForMetaverseObjectType == stored.IsDefaultForMetaverseObjectType)
+            return (null, objectTypeName);
+
+        if (stored.BuiltIn)
+            throw BuiltInPredefinedSearchException.FixedDefault(stored.Name);
+
+        var displaced = predefinedSearch.IsDefaultForMetaverseObjectType
+            ? await GetDefaultToDisplaceAsync(stored.MetaverseObjectType, stored.Id)
+            : null;
+        return (displaced, objectTypeName);
     }
 
     private async Task ValidateNameAsync(string name, int? excludeId)
@@ -374,6 +442,9 @@ public class SearchServer
 
         if (uri.Length > PredefinedSearch.MaxUriLength)
             throw LocalisedExceptions.Argument(ServerMessage.Create(nameof(ServerMessages.SearchUriTooLong), PredefinedSearch.MaxUriLength.ToString()));
+
+        if (PredefinedSearch.ReservedUris.Contains(uri))
+            throw LocalisedExceptions.Argument(ServerMessage.Create(nameof(ServerMessages.SearchUriReserved), uri));
 
         if (!Regex.IsMatch(uri, PredefinedSearch.UriPattern, RegexOptions.None, TimeSpan.FromSeconds(1)))
             throw LocalisedExceptions.Argument(ServerMessage.Create(nameof(ServerMessages.SearchUriInvalid), uri));
@@ -447,6 +518,105 @@ public class SearchServer
 
         if (!PredefinedSearch.CanSortBy(column))
             throw LocalisedExceptions.Argument(ServerMessage.Create(nameof(ServerMessages.SearchSortAttributeNotSortable), searchName, column.Name));
+    }
+
+    /// <summary>
+    /// Checks a new search's criteria tree, at every depth, and makes it ready to store: groups positioned in the order
+    /// given, and each criterion holding only what it compares against.
+    /// </summary>
+    private async Task PrepareCriteriaAsync(List<PredefinedSearchCriteriaGroup> groups, MetaverseObjectType objectType)
+    {
+        for (var position = 0; position < groups.Count; position++)
+        {
+            var group = groups[position];
+            if (!Enum.IsDefined(group.Type))
+                throw LocalisedExceptions.Argument(ServerMessage.Create(nameof(ServerMessages.SearchGroupTypeInvalid), group.Type.ToString()));
+
+            group.Position = position;
+            foreach (var criterion in group.Criteria)
+                await PrepareCriterionAsync(criterion, objectType);
+
+            await PrepareCriteriaAsync(group.ChildGroups, objectType);
+        }
+    }
+
+    private async Task PrepareCriterionAsync(PredefinedSearchCriteria criterion, MetaverseObjectType objectType)
+    {
+        var attribute = objectType.Attributes.FirstOrDefault(a => a.Id == criterion.MetaverseAttributeId);
+        var assigned = attribute != null;
+
+        // Only to tell an attribute of another type apart from one that does not exist.
+        attribute ??= await Application.Repository.Metaverse.GetMetaverseAttributeAsync(criterion.MetaverseAttributeId);
+
+        var bindingProblem = PredefinedSearchCriterionRules.DescribeBindingProblem(attribute, criterion.MetaverseAttributeId, assigned, objectType.Name);
+        if (bindingProblem != null)
+            throw LocalisedExceptions.Argument(bindingProblem);
+
+        if (PredefinedSearchCriterionRules.Prepare(criterion, attribute!) is { } reason)
+            throw LocalisedExceptions.Argument(ServerMessage.Create(nameof(ServerMessages.SearchCriterionCannotBeSaved), attribute!.Name, reason));
+    }
+
+    /// <summary>
+    /// The search that gives up being the default of <paramref name="objectType"/> to one about to take it, as it is to
+    /// be saved; null when the type has no default.
+    /// </summary>
+    /// <exception cref="BuiltInPredefinedSearchException">The type is built in, so its default is fixed.</exception>
+    private async Task<PredefinedSearch?> GetDefaultToDisplaceAsync(MetaverseObjectType objectType, int? excludeId)
+    {
+        if (objectType.BuiltIn)
+            throw BuiltInPredefinedSearchException.BuiltInTypeKeepsDefault(objectType.Name);
+
+        var headers = await Application.Repository.Search.GetPredefinedSearchHeadersAsync();
+        var current = headers.FirstOrDefault(h => h.Id != excludeId && h.IsDefaultForMetaverseObjectType
+            && string.Equals(h.MetaverseObjectTypeName, objectType.Name, StringComparison.Ordinal));
+        if (current == null)
+            return null;
+
+        var displaced = await Application.Repository.Search.GetPredefinedSearchCoreAsync(current.Id);
+        if (displaced != null)
+            displaced.IsDefaultForMetaverseObjectType = false;
+        return displaced;
+    }
+
+    private static void StampAsUpdatedBy(PredefinedSearch search, DateTime at, ActivityInitiatorType byType, Guid? byId, string? byName)
+    {
+        search.LastUpdated = at;
+        search.LastUpdatedByType = byType;
+        search.LastUpdatedById = byId;
+        search.LastUpdatedByName = byName;
+    }
+
+    /// <summary>
+    /// The search that stops being the default changes too, so it gets an Activity and a version of its own, grouped
+    /// under the change that caused it and attributed to the same initiator.
+    /// </summary>
+    private static async Task<Activity> StartDisplacedDefaultActivityAsync(PredefinedSearch displaced, Activity parent,
+        Func<Activity, Task> createActivityAsync)
+    {
+        var activity = new Activity
+        {
+            ParentActivityId = parent.Id,
+            TargetName = displaced.Name,
+            TargetType = ActivityTargetType.PredefinedSearch,
+            TargetOperationType = ActivityTargetOperationType.Update,
+            MessageDetail = ActivityMessage.Create(nameof(ActivityMessages.SearchUpdating), displaced.Name)
+        };
+        await createActivityAsync(activity);
+        return activity;
+    }
+
+    private async Task CompleteDisplacedDefaultActivityAsync(Activity activity, PredefinedSearch displaced, string newDefaultName, string? changeReason)
+    {
+        await CapturePredefinedSearchConfigurationChangeAsync(activity, displaced.Id, changeReason);
+        activity.MessageDetail = ActivityMessage.Create(nameof(ActivityMessages.PredefinedSearchDefaultRemoved), displaced.Name, newDefaultName);
+        await Application.Activities.CompleteActivityAsync(activity);
+    }
+
+    private async Task FailPredefinedSearchActivitiesAsync(Exception error, Activity? displacedActivity, Activity activity)
+    {
+        if (displacedActivity != null)
+            await Application.Activities.FailActivityWithErrorAsync(displacedActivity, error);
+        await Application.Activities.FailActivityWithErrorAsync(activity, error);
     }
 
     private static PredefinedSearch PostProcessPredefinedSearch(PredefinedSearch predefinedSearch)

@@ -64,6 +64,11 @@ public static class NameIndexes
     public const string PredefinedSearchUris = "IX_PredefinedSearches_LowerUri";
 
     /// <summary>
+    /// The unique index that lets a Metaverse Object Type have one default Predefined Search (#3401). EF Core models it.
+    /// </summary>
+    public const string PredefinedSearchDefault = "IX_PredefinedSearches_DefaultPerObjectType";
+
+    /// <summary>
     /// What a refused save clashed on, in English, when one of these indexes refused it; otherwise null.
     /// </summary>
     internal static string? DescribeClash(DbUpdateException exception) =>
@@ -78,6 +83,7 @@ public static class NameIndexes
                 MetaverseObjectTypePluralNames => "Another Metaverse Object Type already has this plural name. Metaverse Object Type plural names must be unique, ignoring case and leading or trailing spaces.",
                 ExampleDataTemplates => "Another Data Generation Template already has this name. Data Generation Template names must be unique, ignoring case and leading or trailing spaces.",
                 PredefinedSearchUris => "Another Predefined Search already uses this URI. Predefined Search URIs must be unique, ignoring case.",
+                PredefinedSearchDefault => "Another Predefined Search is already the default for this Metaverse Object Type.",
                 _ => null
             }
             : null;

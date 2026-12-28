@@ -44,6 +44,13 @@ public class UpdatePredefinedSearchRequest
     public bool? ClearDefaultSort { get; set; }
 
     /// <summary>
+    /// When set, whether the search is the one that lists the objects of its Metaverse Object Type. Only for a type
+    /// that is not built in, and not for a built-in search. Setting it takes the default from whichever search had it;
+    /// removing it leaves the type without a list.
+    /// </summary>
+    public bool? IsDefaultForMetaverseObjectType { get; set; }
+
+    /// <summary>
     /// Optional reason for the change, recorded on the audit Activity and configuration change history.
     /// </summary>
     public string? ChangeReason { get; set; }

@@ -8,6 +8,7 @@ using JIM.Models.Search;
 using JIM.Models.Search.DTOs;
 using JIM.Models.Utility;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using System.Linq.Expressions;
 namespace JIM.PostgresData.Repositories;
 
@@ -167,9 +168,79 @@ public class SearchRepository : ISearchRepository
         for (var i = 0; i < columns.Count; i++)
             context.Entry(columns[i]).Property(ColumnAttributeForeignKey).CurrentValue = columnAttributeIds[i];
 
+        // New entities with scalar values only: the caller's groups and criteria may carry their Metaverse Attribute,
+        // which adding them as they are would try to insert again.
+        stored.CriteriaGroups.AddRange(predefinedSearch.CriteriaGroups.Select(CopyForInsert));
+
         await SaveOrForgetAsync(stored, columns);
         predefinedSearch.Id = stored.Id;
     }
+
+    public Task CreatePredefinedSearchAsync(PredefinedSearch predefinedSearch, int metaverseObjectTypeId,
+        IReadOnlyList<int> columnAttributeIds, PredefinedSearch displacedDefault) =>
+        TakeDefaultAsync(displacedDefault, () => CreatePredefinedSearchAsync(predefinedSearch, metaverseObjectTypeId, columnAttributeIds));
+
+    public Task UpdatePredefinedSearchAsync(PredefinedSearch predefinedSearch, IReadOnlyList<int>? columnAttributeIds,
+        PredefinedSearch displacedDefault) =>
+        TakeDefaultAsync(displacedDefault, () => columnAttributeIds == null
+            ? UpdatePredefinedSearchAsync(predefinedSearch)
+            : UpdatePredefinedSearchAsync(predefinedSearch, columnAttributeIds));
+
+    /// <summary>
+    /// Saves the search that stops being the default and then runs <paramref name="write"/>, in one transaction. In
+    /// that order, because the unique index is checked as each row is written.
+    /// </summary>
+    private async Task TakeDefaultAsync(PredefinedSearch displacedDefault, Func<Task> write)
+    {
+        var context = Repository.Database;
+        await using var transaction = context.Database.CurrentTransaction == null
+            ? await context.Database.BeginTransactionAsync()
+            : null;
+
+        var stored = await context.PredefinedSearches.AsTracking().SingleAsync(s => s.Id == displacedDefault.Id);
+        context.RequireTracked(stored, nameof(TakeDefaultAsync), Remedy);
+        context.Entry(stored).CurrentValues.SetValues(displacedDefault);
+
+        var saved = false;
+        try
+        {
+            await context.SaveChangesAsync();
+            await write();
+            if (transaction != null)
+                await transaction.CommitAsync();
+            saved = true;
+        }
+        finally
+        {
+            // Rolled back: the tracked copy no longer says what the database holds.
+            if (!saved)
+                context.Entry(stored).State = EntityState.Detached;
+        }
+    }
+
+    private static PredefinedSearchCriteriaGroup CopyForInsert(PredefinedSearchCriteriaGroup group) => new()
+    {
+        Type = group.Type,
+        Position = group.Position,
+        Criteria = group.Criteria.Select(c => new PredefinedSearchCriteria
+        {
+            MetaverseAttributeId = c.MetaverseAttributeId,
+            ComparisonType = c.ComparisonType,
+            StringValue = c.StringValue,
+            IntValue = c.IntValue,
+            LongValue = c.LongValue,
+            DecimalValue = c.DecimalValue,
+            DateTimeValue = c.DateTimeValue,
+            BoolValue = c.BoolValue,
+            GuidValue = c.GuidValue,
+            CaseSensitive = c.CaseSensitive,
+            ValueMode = c.ValueMode,
+            RelativeCount = c.RelativeCount,
+            RelativeUnit = c.RelativeUnit,
+            RelativeDirection = c.RelativeDirection
+        }).ToList(),
+        ChildGroups = group.ChildGroups.Select(CopyForInsert).ToList()
+    };
 
     public async Task<bool> DeletePredefinedSearchAsync(int id)
     {
@@ -196,11 +267,14 @@ public class SearchRepository : ISearchRepository
         {
             await Repository.Database.SaveChangesAsync();
         }
-        catch (NameNotUniqueException)
+        catch (NameNotUniqueException ex)
         {
             foreach (var column in columns)
                 Repository.Database.Entry(column).State = EntityState.Detached;
             Repository.Database.Entry(search).State = EntityState.Detached;
+
+            if (ex.InnerException?.InnerException is PostgresException { ConstraintName: NameIndexes.PredefinedSearchDefault })
+                throw new PredefinedSearchDefaultNotUniqueException(ex.Message, ex);
             throw;
         }
     }

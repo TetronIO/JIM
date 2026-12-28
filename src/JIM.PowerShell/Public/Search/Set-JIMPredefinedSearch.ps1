@@ -34,6 +34,11 @@ function Set-JIMPredefinedSearch {
     .PARAMETER ColumnAttributeName
         The names of the Metaverse Attributes to show as columns, instead of their IDs.
 
+    .PARAMETER IsDefaultForMetaverseObjectType
+        $true makes this search the list of its Metaverse Object Type, taking over from whichever search was; $false
+        leaves the type without one. Only for a type that is not built in, and not for a built-in search. A disabled
+        search gives the type no list until it is enabled. Left as it is when omitted.
+
     .PARAMETER IsEnabled
         Whether end users can see and run the search: $true to enable it, $false to disable it. Left as it is when
         omitted.
@@ -73,6 +78,11 @@ function Set-JIMPredefinedSearch {
         Set-JIMPredefinedSearch -Id 12 -Name 'New starters' -ColumnAttributeName 'Display Name', 'Department'
 
         Renames a custom search and replaces its columns.
+
+    .EXAMPLE
+        Set-JIMPredefinedSearch -Id 12 -IsDefaultForMetaverseObjectType $true
+
+        Makes the search the list of its custom Metaverse Object Type.
 
     .EXAMPLE
         Get-JIMPredefinedSearch -Uri 'distribution-groups' | Set-JIMPredefinedSearch -IsEnabled $false
@@ -118,6 +128,9 @@ function Set-JIMPredefinedSearch {
         [int[]]$ColumnAttributeId,
 
         [string[]]$ColumnAttributeName,
+
+        [Parameter()]
+        [bool]$IsDefaultForMetaverseObjectType,
 
         [Parameter()]
         [bool]$IsEnabled,
@@ -166,6 +179,9 @@ function Set-JIMPredefinedSearch {
         $body = @{}
         if ($PSBoundParameters.ContainsKey('IsEnabled')) {
             $body.isEnabled = $IsEnabled
+        }
+        if ($PSBoundParameters.ContainsKey('IsDefaultForMetaverseObjectType')) {
+            $body.isDefaultForMetaverseObjectType = $IsDefaultForMetaverseObjectType
         }
         if ($PSBoundParameters.ContainsKey('Name')) {
             $body.name = $Name

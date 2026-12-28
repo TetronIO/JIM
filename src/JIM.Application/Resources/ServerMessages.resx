@@ -545,4 +545,36 @@
     <value>The Predefined Search '{0}' is built in: its name and URI cannot be changed.</value>
     <comment>{0} is the search name.</comment>
   </data>
+  <data name="SearchUriReserved" xml:space="preserve">
+    <value>The URI '{0}' is reserved and cannot be used. Choose another.</value>
+    <comment>{0} is the URI given.</comment>
+  </data>
+  <data name="SearchGroupTypeInvalid" xml:space="preserve">
+    <value>Invalid group type '{0}'. Use 'All' or 'Any'.</value>
+    <comment>{0} is the value given. All and Any are literal values.</comment>
+  </data>
+  <data name="SearchCriterionAttributeNotFound" xml:space="preserve">
+    <value>Metaverse attribute with ID {0} not found.</value>
+    <comment>{0} is the id given.</comment>
+  </data>
+  <data name="SearchCriterionAttributeNotBound" xml:space="preserve">
+    <value>Metaverse attribute '{0}' is not part of the '{1}' Metaverse Object Type.</value>
+    <comment>{0} is the attribute name, {1} the Metaverse Object Type name.</comment>
+  </data>
+  <data name="SearchCriterionCannotBeSaved" xml:space="preserve">
+    <value>The criterion on '{0}' cannot be saved: {1}</value>
+    <comment>{0} is the attribute name, {1} the reason, in English.</comment>
+  </data>
+  <data name="SearchDefaultBuiltInType" xml:space="preserve">
+    <value>The Metaverse Object Type '{0}' is built in, so which Predefined Search is its default cannot be changed.</value>
+    <comment>{0} is the Metaverse Object Type name.</comment>
+  </data>
+  <data name="SearchDefaultBuiltInSearch" xml:space="preserve">
+    <value>The Predefined Search '{0}' is built in: whether it is the default for its Metaverse Object Type cannot be changed.</value>
+    <comment>{0} is the search name.</comment>
+  </data>
+  <data name="SearchDefaultTaken" xml:space="preserve">
+    <value>Another Predefined Search became the default for the Metaverse Object Type '{0}' at the same moment. Try again.</value>
+    <comment>{0} is the Metaverse Object Type name.</comment>
+  </data>
 </root>

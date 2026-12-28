@@ -1540,4 +1540,7 @@
   <data name="PredefinedSearchDeleted" xml:space="preserve">
     <value>Vordefinierte Suche „{0}“ gelöscht</value>
   </data>
+  <data name="PredefinedSearchDefaultRemoved" xml:space="preserve">
+    <value>Vordefinierte Suche „{0}“ aktualisiert: Sie ist nicht mehr die Standardsuche ihres Metaverse-Objekttyps, weil es jetzt „{1}“ ist</value>
+  </data>
 </root>

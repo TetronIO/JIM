@@ -7,8 +7,11 @@ function New-JIMPredefinedSearch {
         Creates a Predefined Search in JIM.
 
     .DESCRIPTION
-        Creates a custom Predefined Search for a Metaverse Object Type, with the columns its list shows. The Object Type
-        cannot be changed afterwards. Add criteria to narrow the search with New-JIMPredefinedSearchCriteriaGroup and
+        Creates a custom Predefined Search for a Metaverse Object Type, with the columns its list shows and the criteria
+        it filters by, as one change. The Object Type cannot be changed afterwards.
+
+        Without -CriteriaGroup the search returns every object of its type, and unless -IsEnabled is $false it does so
+        as soon as it is created. Criteria can also be changed later with New-JIMPredefinedSearchCriteriaGroup and
         New-JIMPredefinedSearchCriterion.
 
     .PARAMETER Name
@@ -45,6 +48,19 @@ function New-JIMPredefinedSearch {
         The direction of the default sort given by one of the three parameters above: asc, which is the default, or desc.
         Without a default sort, the list opens by Display Name, ascending.
 
+    .PARAMETER CriteriaGroup
+        The criteria the search filters by, as one or more groups, each a hashtable or object. Top-level groups are
+        combined with OR. A group has the keys Type ('All', meaning every criterion must match, which is the default,
+        or 'Any'), Criteria, and ChildGroups for groups nested within it. A criterion has MetaverseAttributeName or
+        MetaverseAttributeId, ComparisonType, and the value key for the attribute's data type (StringValue, IntValue,
+        LongValue, DecimalValue, DateTimeValue, BoolValue or GuidValue), with the meanings of the parameters of the
+        same names on New-JIMPredefinedSearchCriterion. CaseSensitive applies to Text. A relative date is given by
+        RelativeCount, RelativeUnit and RelativeDirection.
+
+    .PARAMETER IsDefaultForMetaverseObjectType
+        $true makes this search the list of its Metaverse Object Type. Only for a type that is not built in. Whichever
+        search was the type's default stops being it. A disabled search gives the type no list until it is enabled.
+
     .PARAMETER IsEnabled
         Whether end users can see and run the search. $true when omitted.
 
@@ -64,6 +80,22 @@ function New-JIMPredefinedSearch {
         New-JIMPredefinedSearch -Name 'Leavers by date' -Uri 'leavers-by-date' -ObjectTypeName 'User' -ColumnAttributeName 'Display Name', 'Employee End Date' -DefaultSortAttributeName 'Employee End Date' -DefaultSortDirection desc -IsEnabled $false
 
         Creates a disabled search that opens with the latest Employee End Date first.
+
+    .EXAMPLE
+        New-JIMPredefinedSearch -Name 'Finance starters' -Uri 'finance-starters' -ObjectTypeName 'User' -ColumnAttributeName 'Display Name' -CriteriaGroup @{
+            Type     = 'All'
+            Criteria = @(
+                @{ MetaverseAttributeName = 'Department'; ComparisonType = 'Equals'; StringValue = 'Finance' }
+                @{ MetaverseAttributeName = 'Employee Start Date'; ComparisonType = 'GreaterThan'; RelativeCount = 30; RelativeUnit = 'Days'; RelativeDirection = 'Ago' }
+            )
+        }
+
+        Creates a search, with its criteria, of the Finance Users who started in the last 30 days or are yet to start.
+
+    .EXAMPLE
+        New-JIMPredefinedSearch -Name 'All Devices' -Uri 'all-devices' -ObjectTypeName 'Device' -ColumnAttributeName 'Display Name' -IsDefaultForMetaverseObjectType $true
+
+        Gives the custom Metaverse Object Type 'Device' its list of objects.
 
     .LINK
         Get-JIMPredefinedSearch
@@ -113,6 +145,12 @@ function New-JIMPredefinedSearch {
         [string]$DefaultSortDirection = 'asc',
 
         [Parameter()]
+        [object[]]$CriteriaGroup,
+
+        [Parameter()]
+        [bool]$IsDefaultForMetaverseObjectType,
+
+        [Parameter()]
         [bool]$IsEnabled,
 
         [ValidateNotNullOrEmpty()]
@@ -136,6 +174,10 @@ function New-JIMPredefinedSearch {
             else {
                 @($ColumnAttributeId)
             }
+            $attributeIds = @{}
+            $criteriaGroups = @(foreach ($group in @($CriteriaGroup | Where-Object { $null -ne $_ })) {
+                    ConvertTo-JIMPredefinedSearchCriteriaGroup -Group $group -AttributeIds $attributeIds
+                })
         }
         catch {
             Write-Error $_
@@ -150,6 +192,12 @@ function New-JIMPredefinedSearch {
         }
         if ($sort) {
             $body.defaultSort = $sort
+        }
+        if ($criteriaGroups.Count -gt 0) {
+            $body.criteriaGroups = $criteriaGroups
+        }
+        if ($PSBoundParameters.ContainsKey('IsDefaultForMetaverseObjectType')) {
+            $body.isDefaultForMetaverseObjectType = $IsDefaultForMetaverseObjectType
         }
         if ($PSBoundParameters.ContainsKey('IsEnabled')) {
             $body.isEnabled = $IsEnabled

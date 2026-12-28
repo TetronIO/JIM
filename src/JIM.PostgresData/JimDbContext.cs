@@ -1880,6 +1880,15 @@ public class JimDbContext : DbContext
             .HasForeignKey(g => g.PredefinedSearchId)
             .OnDelete(DeleteBehavior.Cascade);
 
+        // A Metaverse Object Type has at most one default search (#3401). The second index is the foreign key's own,
+        // which EF Core would otherwise drop in favour of the filtered one, although that covers only the defaults.
+        modelBuilder.Entity<PredefinedSearch>()
+            .HasIndex(["MetaverseObjectTypeId"], NameIndexes.PredefinedSearchDefault)
+            .IsUnique()
+            .HasFilter("\"IsDefaultForMetaverseObjectType\"");
+        modelBuilder.Entity<PredefinedSearch>()
+            .HasIndex("MetaverseObjectTypeId");
+
         // Everything that deletes a Metaverse Attribute clears the default sort by it first, direction included; a path
         // that forgets is refused rather than leaving half a sort behind.
         modelBuilder.Entity<PredefinedSearch>()

@@ -10,12 +10,14 @@ using JIM.Data;
 using JIM.Data.Repositories;
 using JIM.Models.Activities;
 using JIM.Models.Core;
+using JIM.Models.Exceptions;
 using JIM.Models.Search;
 using JIM.Models.Search.DTOs;
 using JIM.Web.Controllers.Api;
 using JIM.Web.Models.Api;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Infrastructure;
 using Microsoft.Extensions.Logging;
 using Moq;
 using NUnit.Framework;
@@ -299,7 +301,7 @@ public class PredefinedSearchesControllerTests
 
     private const int PersonTypeId = 1;
 
-    private void SetUpAuthoring()
+    private void SetUpAuthoring(bool builtInType = false)
     {
         _mockSearchRepo.Setup(r => r.GetPredefinedSearchHeadersAsync()).ReturnsAsync(new List<PredefinedSearchHeader>
         {
@@ -310,12 +312,17 @@ public class PredefinedSearchesControllerTests
             Id = PersonTypeId,
             Name = "Person",
             PluralName = "People",
+            BuiltIn = builtInType,
             Attributes =
             [
                 new MetaverseAttribute { Id = 8, Name = "Display Name", Type = AttributeDataType.Text },
                 new MetaverseAttribute { Id = 9, Name = "Department", Type = AttributeDataType.Text }
             ]
         });
+
+        // Read without its attributes, to check the attributes a new search's criteria name.
+        _mockMetaverseRepo.Setup(r => r.GetMetaverseObjectTypeAsync(PersonTypeId, false))
+            .ReturnsAsync(new MetaverseObjectType { Id = PersonTypeId, Name = "Person", PluralName = "People", BuiltIn = builtInType });
     }
 
     private static CreatePredefinedSearchRequest CreateRequest(string name = "Starters", string uri = "starters",
@@ -366,12 +373,162 @@ public class PredefinedSearchesControllerTests
         yield return new TestCaseData(CreateRequest(columns: [99]), StatusCodes.Status400BadRequest, "99").SetArgDisplayNames("unknown column");
         yield return new TestCaseData(CreateRequest(name: "leavers"), StatusCodes.Status409Conflict, "Leavers").SetArgDisplayNames("name taken");
         yield return new TestCaseData(CreateRequest(uri: "leavers"), StatusCodes.Status409Conflict, "leavers").SetArgDisplayNames("URI taken");
+        yield return new TestCaseData(CreateRequest(uri: "new"), StatusCodes.Status400BadRequest, "reserved").SetArgDisplayNames("reserved URI");
+        yield return new TestCaseData(WithGroup("Maybe"), StatusCodes.Status400BadRequest, "Invalid group type 'Maybe'").SetArgDisplayNames("bad group type");
+        yield return new TestCaseData(WithGroup("All", new PredefinedSearchCriterionRequest { MetaverseAttributeId = 9, ComparisonType = "Sounds", StringValue = "x" }),
+            StatusCodes.Status400BadRequest, "Invalid comparison type 'Sounds'").SetArgDisplayNames("bad operator");
+        yield return new TestCaseData(WithGroup("All", new PredefinedSearchCriterionRequest { MetaverseAttributeId = 9, ComparisonType = "Equals" }),
+            StatusCodes.Status400BadRequest, "StringValue is required").SetArgDisplayNames("no value");
+        yield return new TestCaseData(WithGroup("All", new PredefinedSearchCriterionRequest { MetaverseAttributeId = 9, ComparisonType = "Equals", ValueMode = "Relative" }),
+            StatusCodes.Status400BadRequest, "only valid for DateTime").SetArgDisplayNames("relative text");
+        yield return new TestCaseData(WithGroup("All", new PredefinedSearchCriterionRequest { MetaverseAttributeId = 500, ComparisonType = "Equals", StringValue = "x" }),
+            StatusCodes.Status400BadRequest, "500 not found").SetArgDisplayNames("unknown attribute");
+    }
+
+    private static CreatePredefinedSearchRequest WithGroup(string type, params PredefinedSearchCriterionRequest[] criteria)
+    {
+        var request = CreateRequest();
+        request.CriteriaGroups =
+        [
+            new() { Type = "All", ChildGroups = [new() { Type = type, Criteria = [.. criteria] }] }
+        ];
+        return request;
+    }
+
+    private MetaverseAttribute SetUpPersonAttribute(int id, string name, AttributeDataType type)
+    {
+        var attribute = new MetaverseAttribute
+        {
+            Id = id,
+            Name = name,
+            Type = type,
+            MetaverseObjectTypes = [new MetaverseObjectType { Id = PersonTypeId, Name = "Person" }]
+        };
+        _mockMetaverseRepo.Setup(r => r.GetMetaverseAttributeWithObjectTypesAsync(id, It.IsAny<bool>())).ReturnsAsync(attribute);
+        return attribute;
+    }
+
+    [Test]
+    public async Task CreateAsync_WithCriteria_PassesTheWholeTreeToBeSavedWithTheSearchAsync()
+    {
+        SetUpAuthoring();
+        SetUpPersonAttribute(8, "Display Name", AttributeDataType.Text);
+        SetUpPersonAttribute(9, "Department", AttributeDataType.Text);
+        PredefinedSearch? created = null;
+        _mockSearchRepo.Setup(r => r.CreatePredefinedSearchAsync(It.IsAny<PredefinedSearch>(), PersonTypeId, It.IsAny<IReadOnlyList<int>>()))
+            .Callback<PredefinedSearch, int, IReadOnlyList<int>>((search, _, _) =>
+            {
+                search.Id = 42;
+                created = search;
+            })
+            .Returns(Task.CompletedTask);
+        _mockSearchRepo.Setup(r => r.GetPredefinedSearchAsync(42)).ReturnsAsync(() => created);
+        var request = CreateRequest();
+        request.CriteriaGroups =
+        [
+            new()
+            {
+                Type = "any",
+                Criteria = [new() { MetaverseAttributeId = 9, ComparisonType = "Equals", StringValue = "Finance", CaseSensitive = false }],
+                ChildGroups = [new() { Criteria = [new() { MetaverseAttributeId = 8, ComparisonType = "HasValue" }] }]
+            },
+            new()
+        ];
+        created = new PredefinedSearch { MetaverseObjectType = new MetaverseObjectType { Id = PersonTypeId, Name = "Person", PluralName = "People" } };
+        _mockSearchRepo.Setup(r => r.GetPredefinedSearchAsync(42)).ReturnsAsync(() =>
+        {
+            created!.MetaverseObjectType = new MetaverseObjectType { Id = PersonTypeId, Name = "Person", PluralName = "People" };
+            foreach (var criterion in created.CriteriaGroups.SelectMany(g => g.Criteria.Concat(g.ChildGroups.SelectMany(c => c.Criteria))))
+                criterion.MetaverseAttribute = new MetaverseAttribute { Id = criterion.MetaverseAttributeId, Name = "A", Type = AttributeDataType.Text };
+            return created;
+        });
+
+        var result = await _controller.CreateAsync(request) as CreatedAtRouteResult;
+
+        var body = result?.Value as PredefinedSearchDetailDto;
+        Assert.That(body, Is.Not.Null);
+        Assert.That(body!.CriteriaGroups, Has.Count.EqualTo(2));
+        var first = body.CriteriaGroups[0];
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That((first.Type, first.Position, body.CriteriaGroups[1].Position), Is.EqualTo(("Any", 0, 1)));
+            Assert.That(first.Criteria.Single().StringValue, Is.EqualTo("Finance"));
+            Assert.That(first.Criteria.Single().CaseSensitive, Is.False);
+            Assert.That(first.ChildGroups.Single().Criteria, Has.Count.EqualTo(1));
+        }
+    }
+
+    [Test]
+    public async Task CreateAsync_DefaultForABuiltInType_Returns409NamingTheTypeAsync()
+    {
+        SetUpAuthoring(builtInType: true);
+        var request = CreateRequest();
+        request.IsDefaultForMetaverseObjectType = true;
+
+        var result = await _controller.CreateAsync(request) as ConflictObjectResult;
+
+        Assert.That((result?.Value as ApiErrorResponse)?.Message, Does.Contain("'Person' is built in"));
+        _mockActivityRepo.Verify(r => r.CreateActivityAsync(It.IsAny<Activity>()), Times.Never);
+    }
+
+    [Test]
+    public async Task CreateAsync_AsDefaultForACustomType_SavesItAsTheDefaultAsync()
+    {
+        SetUpAuthoring();
+        PredefinedSearch? created = null;
+        _mockSearchRepo.Setup(r => r.CreatePredefinedSearchAsync(It.IsAny<PredefinedSearch>(), PersonTypeId, It.IsAny<IReadOnlyList<int>>()))
+            .Callback<PredefinedSearch, int, IReadOnlyList<int>>((search, _, _) => created = search)
+            .Returns(Task.CompletedTask);
+        _mockSearchRepo.Setup(r => r.GetPredefinedSearchAsync(It.IsAny<int>())).ReturnsAsync(BuildSearch(42, isEnabled: true));
+        var request = CreateRequest();
+        request.IsDefaultForMetaverseObjectType = true;
+
+        await _controller.CreateAsync(request);
+
+        Assert.That(created?.IsDefaultForMetaverseObjectType, Is.True);
+    }
+
+    [Test]
+    public async Task UpdateAsync_DefaultTakenAtTheSameMoment_Returns409NamingTheTypeAsync()
+    {
+        SetUpAuthoring();
+        var existing = SetUpSearchWithColumns(42);
+        var stored = BuildSearch(42, isEnabled: true);
+        _mockSearchRepo.Setup(r => r.GetPredefinedSearchWithColumnsAsync(42)).ReturnsAsync(stored);
+        _mockSearchRepo.Setup(r => r.UpdatePredefinedSearchAsync(existing))
+            .ThrowsAsync(new PredefinedSearchDefaultNotUniqueException("taken", null));
+
+        var result = await _controller.UpdateAsync(42, new UpdatePredefinedSearchRequest { IsDefaultForMetaverseObjectType = true }) as ConflictObjectResult;
+
+        Assert.That((result?.Value as ApiErrorResponse)?.Message,
+            Does.Contain($"Metaverse Object Type '{stored.MetaverseObjectType.Name}'"));
+    }
+
+    [TestCase(false, StatusCodes.Status204NoContent)]
+    [TestCase(true, StatusCodes.Status409Conflict)]
+    public async Task UpdateAsync_MakeDefault_IsAllowedOnlyForACustomTypeAsync(bool builtInType, int status)
+    {
+        SetUpAuthoring();
+        var existing = SetUpSearchWithColumns(42);
+        var stored = BuildSearch(42, isEnabled: true);
+        stored.MetaverseObjectType.BuiltIn = builtInType;
+        _mockSearchRepo.Setup(r => r.GetPredefinedSearchWithColumnsAsync(42)).ReturnsAsync(stored);
+
+        var result = await _controller.UpdateAsync(42, new UpdatePredefinedSearchRequest { IsDefaultForMetaverseObjectType = true });
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That((result as IStatusCodeActionResult)?.StatusCode, Is.EqualTo(status));
+            Assert.That(existing.IsDefaultForMetaverseObjectType, Is.True);
+        }
+        _mockSearchRepo.Verify(r => r.UpdatePredefinedSearchAsync(existing), builtInType ? Times.Never() : Times.Once());
     }
 
     [TestCaseSource(nameof(RefusedCreates))]
     public async Task CreateAsync_Refused_SaysWhyAndWritesNothingAsync(CreatePredefinedSearchRequest request, int status, string expectedInMessage)
     {
         SetUpAuthoring();
+        SetUpPersonAttribute(9, "Department", AttributeDataType.Text);
 
         var result = await _controller.CreateAsync(request) as ObjectResult;
 

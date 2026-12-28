@@ -11,8 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - ✨ Four built-in searches follow people through joining and leaving, one click away under **Users**: **Joining Soon**, **Leaving Soon**, **Have Left**, and **Left but Still Enabled** for leavers whose accounts still work. An empty list names any attribute JIM has no data for.
 - ✨ Lists of Users, Workloads, Groups and your own object types now have a **Created** column. Sort by it to see the newest objects, or the oldest.
-- ✨ You can create, change and delete your own Predefined Searches, choosing their name, URI and columns, with PowerShell or the REST API. Built-in searches keep their name and URI, and cannot be deleted.
-- ✨ A Predefined Search can set the column and direction its list opens sorted by, with `Set-JIMPredefinedSearch` or the REST API; the joiner and leaver searches open by their date. REST API and PowerShell results keep their own order.
+- ✨ You can create, change and delete your own Predefined Searches, with their columns and criteria, in the portal, with PowerShell or with the REST API, and make one the list for a Metaverse Object Type of your own. Built-in searches keep their name and URI, and cannot be deleted.
+- ✨ A Predefined Search can set the column and direction its list opens sorted by, in the portal, with `Set-JIMPredefinedSearch` or with the REST API; the joiner and leaver searches open by their date. REST API and PowerShell results keep their own order.
 
 ### Changed
 

@@ -4,10 +4,12 @@
 using Asp.Versioning;
 using JIM.Application;
 using JIM.Application.Exceptions;
+using JIM.Application.Utilities;
 using JIM.Models.Activities;
 using JIM.Models.Activities.DTOs;
 using JIM.Models.Core;
 using JIM.Models.Exceptions;
+using JIM.Models.Localisation;
 using JIM.Models.Search;
 using JIM.Models.Search.DTOs;
 using JIM.Utilities;
@@ -135,10 +137,29 @@ public class PredefinedSearchesController(ILogger<PredefinedSearchesController> 
         if (request.MetaverseObjectTypeId is not { } typeId)
             return BadRequest(ApiErrorResponse.BadRequest("metaverseObjectTypeId is required."));
 
-        var search = new PredefinedSearch { Name = request.Name, Uri = request.Uri, IsEnabled = request.IsEnabled ?? true };
+        var search = new PredefinedSearch
+        {
+            Name = request.Name,
+            Uri = request.Uri,
+            IsEnabled = request.IsEnabled ?? true,
+            IsDefaultForMetaverseObjectType = request.IsDefaultForMetaverseObjectType ?? false
+        };
         var sortError = ApplyDefaultSort(search, request.DefaultSort, clear: false);
         if (sortError != null)
             return BadRequest(ApiErrorResponse.BadRequest(sortError));
+
+        if (request.CriteriaGroups is { Count: > 0 })
+        {
+            // Without the type there is nothing to check an attribute against; the create itself refuses that.
+            var objectType = await _application.Metaverse.GetMetaverseObjectTypeAsync(typeId, includeChildObjects: false);
+            if (objectType != null)
+            {
+                var (groups, criteriaError) = await BuildCriteriaGroupsAsync(objectType, request.CriteriaGroups);
+                if (criteriaError != null)
+                    return BadRequest(ApiErrorResponse.BadRequest(criteriaError));
+                search.CriteriaGroups.AddRange(groups);
+            }
+        }
 
         var columns = request.ColumnAttributeIds ?? [];
         var apiKey = await GetCurrentApiKeyAsync();
@@ -149,7 +170,7 @@ public class PredefinedSearchesController(ILogger<PredefinedSearchesController> 
             else
                 await _application.Search.CreatePredefinedSearchAsync(search, typeId, columns, await GetCurrentUserAsync(), request.ChangeReason);
         }
-        catch (Exception ex) when (ex is NameConflictException or NameNotUniqueException)
+        catch (Exception ex) when (ex is NameConflictException or NameNotUniqueException or BuiltInPredefinedSearchException)
         {
             return Conflict(ApiErrorResponse.Conflict(ex.Message));
         }
@@ -233,6 +254,8 @@ public class PredefinedSearchesController(ILogger<PredefinedSearchesController> 
             existing.Name = request.Name;
         if (request.Uri != null)
             existing.Uri = request.Uri;
+        if (request.IsDefaultForMetaverseObjectType.HasValue)
+            existing.IsDefaultForMetaverseObjectType = request.IsDefaultForMetaverseObjectType.Value;
 
         var sortError = ApplyDefaultSort(existing, request.DefaultSort, request.ClearDefaultSort == true);
         if (sortError != null)
@@ -706,14 +729,51 @@ public class PredefinedSearchesController(ILogger<PredefinedSearchesController> 
     /// </summary>
     private async Task<(MetaverseAttribute? attribute, string? error)> ResolveCriterionAttributeAsync(PredefinedSearch search, int metaverseAttributeId)
     {
+        return await ResolveCriterionAttributeAsync(search.MetaverseObjectType, metaverseAttributeId);
+    }
+
+    private async Task<(MetaverseAttribute? attribute, string? error)> ResolveCriterionAttributeAsync(MetaverseObjectType objectType, int metaverseAttributeId)
+    {
         var attribute = await _application.Metaverse.GetMetaverseAttributeWithObjectTypesAsync(metaverseAttributeId);
-        if (attribute == null)
-            return (null, $"Metaverse attribute with ID {metaverseAttributeId} not found.");
+        var assigned = attribute?.MetaverseObjectTypes?.Any(t => t.Id == objectType.Id) == true;
+        var problem = PredefinedSearchCriterionRules.DescribeBindingProblem(attribute, metaverseAttributeId, assigned, objectType.Name);
+        return problem == null ? (attribute, null) : (null, problem.ToEnglish());
+    }
 
-        if (attribute.MetaverseObjectTypes == null || attribute.MetaverseObjectTypes.All(t => t.Id != search.MetaverseObjectType.Id))
-            return (null, $"Metaverse attribute '{attribute.Name}' is not part of the '{search.MetaverseObjectType.Name}' Metaverse Object Type.");
+    /// <summary>
+    /// Builds a new search's criteria tree from a request, each criterion by the same rules as adding one to an existing
+    /// search. Returns why the first unusable group or criterion cannot be saved, if any.
+    /// </summary>
+    private async Task<(List<PredefinedSearchCriteriaGroup> groups, string? error)> BuildCriteriaGroupsAsync(
+        MetaverseObjectType objectType, List<NewPredefinedSearchCriteriaGroupRequest> requests)
+    {
+        var groups = new List<PredefinedSearchCriteriaGroup>(requests.Count);
+        foreach (var request in requests)
+        {
+            if (!Enum.TryParse<SearchGroupType>(request.Type, true, out var groupType))
+                return ([], $"Invalid group type '{request.Type}'. Use 'All' or 'Any'.");
 
-        return (attribute, null);
+            var group = new PredefinedSearchCriteriaGroup { Type = groupType, Position = groups.Count };
+            foreach (var criterionRequest in request.Criteria ?? [])
+            {
+                var (attribute, attributeError) = await ResolveCriterionAttributeAsync(objectType, criterionRequest.MetaverseAttributeId);
+                if (attribute == null)
+                    return ([], attributeError);
+
+                var (criterion, criterionError) = BuildCriterion(attribute, criterionRequest);
+                if (criterion == null)
+                    return ([], criterionError);
+                group.Criteria.Add(criterion);
+            }
+
+            var (childGroups, childError) = await BuildCriteriaGroupsAsync(objectType, request.ChildGroups ?? []);
+            if (childError != null)
+                return ([], childError);
+            group.ChildGroups = childGroups;
+            groups.Add(group);
+        }
+
+        return (groups, null);
     }
 
     /// <summary>
@@ -745,43 +805,19 @@ public class PredefinedSearchesController(ILogger<PredefinedSearchesController> 
         if (relativeError != null)
             return (null, relativeError);
 
-        if (valueMode == DateCriteriaValueMode.Relative)
-        {
-            criterion.ValueMode = DateCriteriaValueMode.Relative;
-            criterion.RelativeCount = relativeCount;
-            criterion.RelativeUnit = relativeUnit;
-            criterion.RelativeDirection = relativeDirection;
-        }
-        else
-        {
-            // Only the carrier for the attribute's own data type is kept.
-            switch (attribute.Type)
-            {
-                case AttributeDataType.Text: criterion.StringValue = request.StringValue; break;
-                case AttributeDataType.Number: criterion.IntValue = request.IntValue; break;
-                case AttributeDataType.LongNumber: criterion.LongValue = request.LongValue; break;
-                case AttributeDataType.Decimal: criterion.DecimalValue = request.DecimalValue; break;
-                case AttributeDataType.DateTime: criterion.DateTimeValue = request.DateTimeValue.HasValue ? ToUtc(request.DateTimeValue.Value) : null; break;
-                case AttributeDataType.Boolean: criterion.BoolValue = request.BoolValue; break;
-                case AttributeDataType.Guid: criterion.GuidValue = request.GuidValue; break;
-                default: return (null, $"Search criteria are not supported for {attribute.Type} attributes.");
-            }
-        }
+        criterion.ValueMode = valueMode;
+        criterion.RelativeCount = relativeCount;
+        criterion.RelativeUnit = relativeUnit;
+        criterion.RelativeDirection = relativeDirection;
+        criterion.StringValue = request.StringValue;
+        criterion.IntValue = request.IntValue;
+        criterion.LongValue = request.LongValue;
+        criterion.DecimalValue = request.DecimalValue;
+        criterion.DateTimeValue = request.DateTimeValue;
+        criterion.BoolValue = request.BoolValue;
+        criterion.GuidValue = request.GuidValue;
 
-        // The operator catalogue decides what this criterion may be (#2053): an operator offered for the attribute's
-        // type in a Predefined Search, with the value it compares against. "has a value" and "has no value" store none.
-        CriterionValidation.ClearValues(criterion);
-        var error = CriterionValidation.Validate(criterion, attribute.Type, CriterionContext.PredefinedSearch, attribute.Name);
+        var error = PredefinedSearchCriterionRules.Prepare(criterion, attribute);
         return error != null ? (null, error) : (criterion, null);
     }
-
-    /// <summary>
-    /// Normalises a DateTime to UTC before persistence (JIM stores DateTime values in UTC).
-    /// </summary>
-    private static DateTime ToUtc(DateTime value) => value.Kind switch
-    {
-        DateTimeKind.Utc => value,
-        DateTimeKind.Local => value.ToUniversalTime(),
-        _ => DateTime.SpecifyKind(value, DateTimeKind.Utc)
-    };
 }
