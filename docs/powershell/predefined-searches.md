@@ -7,7 +7,7 @@ audience: automation-author
 
 # Predefined Searches
 
-Cmdlets for administering Predefined Searches. Predefined Searches are named, reusable searches that drive end-user list views in the portal (for example, People, Workloads, Security Groups) and the fast `Search-JIMMetaverseObject` list API. Administrators can disable a search to hide it from end users without deleting it.
+Cmdlets for administering Predefined Searches. Predefined Searches are named, reusable searches that drive end-user list views in the portal (for example, Leaving Soon, Workloads, Security Groups) and the fast `Search-JIMMetaverseObject` list API. Administrators can disable a search to hide it from end users without deleting it.
 
 ```jim-diagram
 archetype: lifecycle
@@ -101,8 +101,8 @@ The list and a wildcard `-Uri` return a header per search; `-Id` and a literal `
 Get-JIMPredefinedSearch
 ```
 
-```powershell title="Get the full 'people' search by URI"
-Get-JIMPredefinedSearch -Uri people
+```powershell title="Get the full 'leaving-soon' search by URI"
+Get-JIMPredefinedSearch -Uri leaving-soon
 ```
 
 ```powershell title="Get the full search by ID"

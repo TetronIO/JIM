@@ -30,7 +30,7 @@ A template names one or more Metaverse Object Types, how many objects of each to
 
 JIM ships two templates. **Users & Groups** creates 10,000 users and 500 groups:
 
-- **Users** get first and last names, a display name and email address built from them, a sequential Employee ID, a company, department, team, job title and start date, a manager drawn from the users above them, and a status.
+- **Users** get first and last names, a display name and email address built from them, a sequential Employee ID, a company, department, team, job title and start date, a manager drawn from the users above them, a status and whether the account is enabled. Some also get an end date.
 - **Groups** get a generated name, a type (security or distribution, with an email address for distribution groups), between 5 and 200 users as members, and up to five owners.
 
 **Workloads** creates 200 [Workloads](../concepts/people-and-workloads.md), each with a generated name, an account name starting `svc-app`, a description, a type such as Application or Script, and a status.

@@ -36,9 +36,9 @@ function Get-JIMPredefinedSearch {
         Lists all Predefined Searches as headers, including any that are disabled.
 
     .EXAMPLE
-        Get-JIMPredefinedSearch -Uri 'people'
+        Get-JIMPredefinedSearch -Uri 'leaving-soon'
 
-        Returns the full Predefined Search identified by the URI 'people'.
+        Returns the full Predefined Search identified by the URI 'leaving-soon'.
 
     .EXAMPLE
         Get-JIMPredefinedSearch -Uri 'sec*'
