@@ -12,8 +12,9 @@ function Confirm-JIMAction {
         A cmdlet that writes "if ($Force -or $PSCmdlet.ShouldProcess(...))" never consults ShouldProcess once
         -Force is given, so "-WhatIf -Force" carries the action out instead of describing it: on Reset-JIMSystem,
         that is a factory reset. This function is the one place a cmdlet combines the two. Under -WhatIf, or a
-        session-wide $WhatIfPreference, it returns ShouldProcess's answer, which writes the "What if" line and is
-        false. Otherwise -Force returns true without prompting, and without -Force ShouldProcess decides as usual.
+        $WhatIfPreference the caller or the session set, it returns ShouldProcess's answer, which writes the "What if"
+        line and is false. Otherwise -Force returns true without prompting, and without -Force ShouldProcess decides as
+        usual. An explicit -WhatIf:$false on the cmdlet overrides the preference, as it does on any cmdlet.
 
     .PARAMETER Cmdlet
         The calling cmdlet's $PSCmdlet.
@@ -46,10 +47,22 @@ function Confirm-JIMAction {
         [switch]$Force
     )
 
-    # Read in the caller's scope, where -WhatIf (or a session-wide preference) set it.
-    $whatIf = [bool]$Cmdlet.GetVariableValue('WhatIfPreference')
+    # -WhatIf on the cmdlet decides, whichever way it was given. Otherwise $WhatIfPreference does, and it has to be read
+    # twice, because a module function does not see the scope it is called from: $WhatIfPreference here is the module's
+    # view of it (the session's value), and GetVariableValue reads the calling script's own.
+    $bound = $Cmdlet.MyInvocation.BoundParameters
+    $whatIf = if ($bound.ContainsKey('WhatIf')) {
+        [bool]$bound['WhatIf']
+    }
+    else {
+        [bool]$WhatIfPreference -or [bool]$Cmdlet.GetVariableValue('WhatIfPreference')
+    }
+
     if ($Force -and -not $whatIf) {
         return $true
     }
+
+    # ShouldProcess does not see the calling script's preference either, and would prompt or act; it reads this one.
+    $WhatIfPreference = $whatIf
     $Cmdlet.ShouldProcess($Target, $Action)
 }

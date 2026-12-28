@@ -69,7 +69,7 @@ An example that deletes or clears data must not understate its scope in its titl
 
 ## `-Force` skips the prompt, never `-WhatIf`
 
-A cmdlet with both `SupportsShouldProcess` and a `-Force` switch decides whether to act with `Confirm-JIMAction -Cmdlet $PSCmdlet -Target <what> -Action <verb phrase> -Force:$Force`, never `if ($Force -or $PSCmdlet.ShouldProcess(...))`. The `-or` form never consults `ShouldProcess` once `-Force` is given, so `-WhatIf -Force` carries the action out instead of previewing it: 22 cmdlets did this, `Reset-JIMSystem` among them. `Confirm-JIMAction` lets `-Force` answer the prompt and leaves `-WhatIf` (or a session-wide `$WhatIfPreference`) in charge. The older idiom of setting `$ConfirmPreference = 'None'` under `-Force` and then calling `ShouldProcess` is also correct, and four Metaverse and Synchronisation Rule Mapping cmdlets use it. `Confirm-JIMAction.Tests.ps1` fails the build on any line that combines `$Force` with a `.ShouldProcess(` call.
+A cmdlet with both `SupportsShouldProcess` and a `-Force` switch decides whether to act with `Confirm-JIMAction -Cmdlet $PSCmdlet -Target <what> -Action <verb phrase> -Force:$Force`, never `if ($Force -or $PSCmdlet.ShouldProcess(...))`. The `-or` form never consults `ShouldProcess` once `-Force` is given, so `-WhatIf -Force` carries the action out instead of previewing it: 22 cmdlets did this, `Reset-JIMSystem` among them. `Confirm-JIMAction` lets `-Force` answer the prompt and leaves `-WhatIf` (or a `$WhatIfPreference` set by the session or the calling script) in charge. The older idiom of setting `$ConfirmPreference = 'None'` under `-Force` and then calling `ShouldProcess` also previews under `-WhatIf`, and four Metaverse and Synchronisation Rule Mapping cmdlets use it; like any cmdlet that calls `ShouldProcess` directly, they do not see a `$WhatIfPreference` set only in the calling script. `Confirm-JIMAction.Tests.ps1` fails the build on any line that combines `$Force` with a `.ShouldProcess(` call. It also runs every exported cmdlet that has both, with `-Force -WhatIf`, and fails if one sends a change: a new one needs a row in its `$forceCmdlets`.
 
 ## Every exported cmdlet is documented
 
@@ -90,6 +90,7 @@ pwsh -NoProfile -Command '$c = New-PesterConfiguration; $c.Run.Path = @("./src/J
 ```
 
 - **Test binding behaviour, not source text.** Asserting that an attribute appears in a `.ps1` file proves nothing about what PowerShell does with it. Pipe a representative object in and assert on the request the cmdlet builds. The pipeline-binding tests in `Schedules.Tests.ps1` and `ServiceSettings.Tests.ps1` show the pattern.
+- **Call an exported cmdlet from outside the module, with `Mock -ModuleName JIM`, when a test depends on scope** (`-WhatIf`, `-Confirm`, `$WhatIfPreference`, `$ConfirmPreference`). A module function does not see its caller's scope, and inside `InModuleScope` the two coincide: `Confirm-JIMAction`'s first tests passed there while `Reset-JIMSystem -Force -WhatIf` wiped the system for everyone who typed it (#3419).
 - **Capture a baseline count before changing anything**, and require the after count to be higher with zero failures. A refactor that silently drops a `Describe` block otherwise looks green.
 - **Follow the repository TDD rule**: the test fails first, for the right reason, before the fix exists.
 
