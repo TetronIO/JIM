@@ -21,7 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - 🔄 The built-in **People** Predefined Search (`people`) has left the menu and is deprecated; it will be removed in JIM 2.0. Use **All Users** (`users`), now that service accounts have their own type.
-- 🔄 The LDAP Connector's **NTLM** Authentication Type, which does not work in JIM's containers, is deprecated and will be removed in JIM 2.0. Use **Simple**, over LDAPS. (#3299)
+- 🔄 The LDAP Connector's **NTLM** Authentication Type, which has not worked before now, is deprecated and will be removed in JIM 2.0. Use **Simple**, over LDAPS. (#3299)
 - 🔄 JIM's PowerShell cmdlets now follow the `-Confirm` or `$ConfirmPreference` of the script that calls them, so a script that sets `$ConfirmPreference = 'None'` is no longer asked before a deletion. `-Force -Confirm` now asks on every cmdlet that takes both. (#3422)
 - 🔄 The portal's status bar makes the running task stand out, shows how far it has got where the run counts its objects, and no longer describes queued work as running.
 
