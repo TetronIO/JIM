@@ -189,9 +189,14 @@ JIM exposes both the list of currently pending deletions and a summary view, whi
 
 The Metaverse supports filtering and a fast named-search API. The named-search API is driven by [predefined searches](predefined-searches.md), which let administrators create reusable search definitions that the portal and integrations can call by URI.
 
-### Sort by when objects were created
+### Sort by when objects were created or updated
 
-Every object list in the portal ends with a **Created** column. Click its heading to put the oldest objects first, and again for the newest. Over the REST API and in PowerShell this is the order you get when you name no attribute to sort by: newest first, or oldest first with `sortDirection=asc` or `-SortDirection asc`.
+Every object list in the portal ends with a **Created** and an **Updated** column. Click a heading to put the oldest first, and again for the newest. Over the REST API and in PowerShell:
+
+- **Created**<br /> Name no attribute to sort by: newest first, or oldest first with `sortDirection=asc` or `-SortDirection asc`.
+- **Updated** (available from v1.3.0)<br /> Set `sortBy=object-updated` or `-SortBy "object-updated"`. Each object's date is its `lastUpdated` property.
+
+**Updated** is when one of the object's attribute values was last added, removed or replaced, whether by synchronisation, an edit, a sign-in, or the deletion of an object it referred to. Synchronising an object without changing it leaves the date alone, and so does a value passing from one Connected System to another unchanged. The column shows a dash for an object that has not changed since it was created, which sorts as the least recently updated.
 
 ### Search by attribute presence
 

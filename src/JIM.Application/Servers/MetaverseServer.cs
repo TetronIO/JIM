@@ -1651,6 +1651,7 @@ public partial class MetaverseServer
         // move and keeps the flag and the record for a change it loaded the object before.
         if (additions is { Count: > 0 } || removals is { Count: > 0 })
         {
+            metaverseObject.LastUpdated = DateTime.UtcNow;
             metaverseObject.ScopeReviewPending = true;
             RecordUnsynchronisedChanges(metaverseObject, additions, removals);
         }

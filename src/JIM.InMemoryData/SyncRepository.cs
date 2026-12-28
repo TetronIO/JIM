@@ -2880,9 +2880,11 @@ public partial class SyncRepository : ISyncRepository
     {
         foreach (var mvo in _mvos.Values)
         {
-            if (deletedMvoIds.Contains(mvo.Id))
+            if (deletedMvoIds.Contains(mvo.Id) || !mvo.AttributeValues.Any(av => ReferencesDeletedMvo(av, deletedMvoIds)))
                 continue;
 
+            // Losing a reference is a change to the object (#3403).
+            mvo.LastUpdated = DateTime.UtcNow;
             mvo.AttributeValues.RemoveAll(av => ReferencesDeletedMvo(av, deletedMvoIds) && av.IsValuelessReferenceRow());
 
             foreach (var attributeValue in mvo.AttributeValues.Where(av => ReferencesDeletedMvo(av, deletedMvoIds)))

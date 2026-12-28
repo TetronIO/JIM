@@ -88,6 +88,23 @@
                     </MudTooltip>
                 </CellTemplate>
             </TemplateColumn>
+            <TemplateColumn Title="@CommonText.ColumnUpdated" Sortable="false">
+                <HeaderTemplate>
+                    <VirtualisedSortHeader Title="@CommonText.ColumnUpdated" Name="@MetaverseObjectHeader.UpdatedSortKey" />
+                </HeaderTemplate>
+                <CellTemplate>
+                    @if (context.Item.LastUpdated is { } lastUpdated)
+                    {
+                        <MudTooltip Text="@lastUpdated.ToLocalTime().ToFriendlyDate()" Arrow="true" Placement="Placement.Top">
+                            <span class="jim-nowrap">@lastUpdated.ToLocalTime().ToRelativeTime()</span>
+                        </MudTooltip>
+                    }
+                    else
+                    {
+                        <EmptyValue />
+                    }
+                </CellTemplate>
+            </TemplateColumn>
         </Columns>
         <EmptyContent Context="grid">
             @* The noun is the Predefined Search's name (PageTitle), not the type's plural: a search's page

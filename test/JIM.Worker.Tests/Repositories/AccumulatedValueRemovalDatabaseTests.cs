@@ -80,6 +80,7 @@ public class AccumulatedValueRemovalDatabaseTests
         var removed = mvo.AttributeValues.Single(av => av.Id == seeded.RemovedValueId);
         mvo.AttributeValues.Remove(removed);
         mvo.ScopeReviewPending = true;
+        mvo.LastUpdated = new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc);
         mvo.UnsynchronisedChangesJson = """{"removals":[{"stringValue":"J Smith"}]}""";
         var change = new MetaverseObjectChange
         {
@@ -118,6 +119,7 @@ public class AccumulatedValueRemovalDatabaseTests
         {
             Assert.That(values, Is.EqualTo(new[] { seeded.KeptValueId }));
             Assert.That(stored.ScopeReviewPending, Is.True);
+            Assert.That(stored.LastUpdated, Is.EqualTo(new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc)));
             Assert.That(stored.UnsynchronisedChangesJson, Does.Contain("J Smith"));
             Assert.That(change.InitiatedByType, Is.EqualTo(ActivityInitiatorType.User));
             var valueChange = change.AttributeChanges.Single().ValueChanges.Single();

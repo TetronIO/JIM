@@ -121,6 +121,32 @@ public class MetaverseServerScopeReviewFlagTests
     }
 
     [Test]
+    public async Task UpdateMetaverseObjectAsync_ValuesChanged_RecordsWhenItChangedBeforeItIsSavedAsync([Values] bool removal)
+    {
+        var mvo = new MetaverseObject { Id = Guid.NewGuid(), Type = _personType };
+        var before = DateTime.UtcNow;
+        DateTime? updatedAtSave = null;
+        _mockMetaverseRepo.Setup(r => r.UpdateMetaverseObjectAsync(It.IsAny<MetaverseObject>()))
+            .Callback<MetaverseObject>(saved => updatedAtSave = saved.LastUpdated)
+            .Returns(Task.CompletedTask);
+
+        await _jim.Metaverse.UpdateMetaverseObjectAsync(mvo,
+            additions: removal ? null : [DisplayName("Jay Admin")], removals: removal ? [DisplayName("Jay Admin")] : null);
+
+        Assert.That(updatedAtSave, Is.GreaterThanOrEqualTo(before));
+    }
+
+    [Test]
+    public async Task UpdateMetaverseObjectAsync_OperationalMetadataOnly_LeavesLastUpdatedAloneAsync()
+    {
+        var mvo = new MetaverseObject { Id = Guid.NewGuid(), Type = _personType };
+
+        await _jim.Metaverse.UpdateMetaverseObjectAsync(mvo);
+
+        Assert.That(mvo.LastUpdated, Is.Null);
+    }
+
+    [Test]
     public async Task UpdateMetaverseObjectAsync_WithRemovals_IsFlaggedForScopeReviewAsync()
     {
         var mvo = new MetaverseObject { Id = Guid.NewGuid(), Type = _personType };
