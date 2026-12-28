@@ -113,7 +113,7 @@ A date of ten or twelve digits with a time zone can be a `GeneralizedTime` or a 
 
 - **LDAPS (SSL/TLS)**<br /> Encrypted communication over port 636 (or custom port).
 - **Certificate validation**<br /> Always on for LDAPS: the certificate chain, its validity period, and its name are all checked. Certificates added in Admin > Certificates are trusted alongside the operating system's trust store.
-- **Authentication types**<br /> Simple bind or NTLM. For Active Directory, use a Simple bind over LDAPS: NTLM has not been tested against it, and a Windows Server 2025 domain controller refuses NTLM over an unencrypted connection by default.
+- **Authentication types**<br /> Simple bind; use it over LDAPS. NTLM does not work, because JIM's LDAP client library does not support it; it is deprecated and will be removed in JIM 2.0.
 - **Automatic retry**<br /> Configurable retry with exponential backoff for transient failures.
 
 ### Detected facts
@@ -154,7 +154,7 @@ Available to automation via `GET /api/v1/synchronisation/connected-systems/{conn
 |---------|-------------|---------|
 | Username | Service account username for connecting to the directory. | `corp\svc-jim-ldap` (Active Directory), `cn=svc-jim,ou=Services,dc=example,dc=com` (OpenLDAP) |
 | Password | Service account password (stored encrypted). | *(encrypted)* |
-| Authentication Type | Type of authentication: Simple or NTLM. Use Simple for Active Directory; see [Security and Connectivity](#security-and-connectivity). | `Simple` |
+| Authentication Type | Use Simple; NTLM is [deprecated](#security-and-connectivity). | `Simple` |
 
 ### Import Settings
 

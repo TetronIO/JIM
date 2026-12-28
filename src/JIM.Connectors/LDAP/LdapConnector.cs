@@ -241,7 +241,7 @@ public class LdapConnector : IConnector, IConnectorCapabilities, IConnectorDetec
             new() { Name = "Credentials", Category = ConnectedSystemSettingCategory.Connectivity, Type = ConnectedSystemSettingType.Heading },
             new() { Name = _settingUsername, Required = true, Description = "What's the username for the service account you want to use to connect to the directory service using? i.e. corp\\svc-jim-adc", Category = ConnectedSystemSettingCategory.Connectivity, Type = ConnectedSystemSettingType.String  },
             new() { Name = _settingPassword, Required = true, Description = "What's the password for the service account you want to use to connect to the directory service with?", Category = ConnectedSystemSettingCategory.Connectivity, Type = ConnectedSystemSettingType.StringEncrypted },
-            new() { Name = _settingAuthType, Required = true, Description = "What type of authentication is required for this credential?", Category = ConnectedSystemSettingCategory.Connectivity, Type = ConnectedSystemSettingType.DropDown, DropDownValues = new() { LdapConnectorConstants.SETTING_AUTH_TYPE_SIMPLE, LdapConnectorConstants.SETTING_AUTH_TYPE_NTLM }},
+            new() { Name = _settingAuthType, Required = true, Description = "How JIM signs in to the directory with this credential. Use Simple, over LDAPS. NTLM does not work in JIM, is deprecated and will be removed in JIM 2.0.", Category = ConnectedSystemSettingCategory.Connectivity, Type = ConnectedSystemSettingType.DropDown, DropDownValues = new() { LdapConnectorConstants.SETTING_AUTH_TYPE_SIMPLE, LdapConnectorConstants.SETTING_AUTH_TYPE_NTLM }},
 
             new() { Name = "Import Settings", Category = ConnectedSystemSettingCategory.General, Type = ConnectedSystemSettingType.Heading },
             new() { Name = _settingSearchTimeout, Required = false, Description = "Maximum time in seconds to wait for LDAP search results. Default is 300 (5 minutes).", DefaultIntValue = 300, Category = ConnectedSystemSettingCategory.General, Type = ConnectedSystemSettingType.Integer },
@@ -296,6 +296,15 @@ public class LdapConnector : IConnector, IConnectorCapabilities, IConnectorDetec
         // the Disable Attribute override (#3355) is judged on the values alone, so it is reported even when the directory
         // cannot be reached
         response.AddRange(LdapDisableMethod.ValidatePairing(settingValues));
+
+        // NTLM (deprecated, #3299) fails inside the LDAP client library whatever the directory is, so the setting at fault
+        // is named rather than the connection tested. No save with it could pass before either: the test always failed.
+        var authenticationType = settingValues.SingleOrDefault(sv => sv.Setting.Name == _settingAuthType);
+        if (authenticationType?.StringValue == LdapConnectorConstants.SETTING_AUTH_TYPE_NTLM)
+        {
+            response.Add(ConnectorSettingValueValidationResult.Failure(authenticationType, LdapBindRefusal.NtlmDeprecated));
+            return response;
+        }
 
         // validate that we can connect to the directory service with the supplied setting credentials, learning what
         // kind of directory it is on the way
@@ -1141,6 +1150,12 @@ public class LdapConnector : IConnector, IConnectorCapabilities, IConnectorDetec
         {
             // A domain controller enforcing LDAP signing refuses a simple bind over plain LDAP with bare protocol text
             // (#2042). This is the only bind JIM makes, so every caller gets the remedy instead.
+            connection.Dispose();
+            throw actionable;
+        }
+        catch (LdapException ex) when (LdapBindRefusal.DescribeNtlm(ex, authType) is { } actionable)
+        {
+            // A Connected System already set to NTLM learns why at its next run; its settings are not checked again (#3299).
             connection.Dispose();
             throw actionable;
         }

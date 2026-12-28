@@ -81,13 +81,16 @@
     <value>Authentifizierungstyp</value>
   </data>
   <data name="Setting_Authentication_Type_Description" xml:space="preserve">
-    <value>Welche Art der Authentifizierung ist für diese Anmeldeinformationen erforderlich?</value>
+    <value>Wie sich JIM mit diesen Anmeldeinformationen am Verzeichnis anmeldet. Verwenden Sie Einfach, über LDAPS. NTLM funktioniert in JIM nicht, ist veraltet und wird in JIM 2.0 entfernt.</value>
   </data>
   <data name="Setting_Authentication_Type_Option_Simple" xml:space="preserve">
     <value>Einfach</value>
   </data>
   <data name="Setting_Authentication_Type_Option_NTLM" xml:space="preserve">
     <value>NTLM</value>
+  </data>
+  <data name="Setting_Authentication_Type_NTLM_Deprecated" xml:space="preserve">
+    <value>NTLM funktioniert in JIM nicht, weil die LDAP-Clientbibliothek, mit der JIM arbeitet, diese Anmeldung nicht unterstützt. Es ist veraltet und wird in JIM 2.0 entfernt. Setzen Sie „Authentifizierungstyp“ auf „Einfach“ und aktivieren Sie „Sichere Verbindung (LDAPS) verwenden?“.</value>
   </data>
   <data name="Setting_Import_Settings_Label" xml:space="preserve">
     <value>Importeinstellungen</value>
