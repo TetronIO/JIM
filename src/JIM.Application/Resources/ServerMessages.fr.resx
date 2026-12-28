@@ -410,4 +410,91 @@
   <data name="AccumulatedValuesRemovedOther" xml:space="preserve">
     <value>{0} valeurs supprimées de « {1} ».</value>
   </data>
+  <data name="SearchSortBothKinds" xml:space="preserve">
+    <value>Un tri par défaut désigne soit un attribut Metaverse, soit une date de l’objet Metaverse, pas les deux.</value>
+  </data>
+  <data name="SearchSortUnknownDate" xml:space="preserve">
+    <value>« {0} » n’est pas une date d’un objet Metaverse permettant de trier une liste.</value>
+  </data>
+  <data name="SearchSortAttributeNotColumn" xml:space="preserve">
+    <value>La recherche prédéfinie « {0} » ne peut pas être triée selon l’attribut Metaverse {1}, qui ne fait pas partie de ses colonnes.</value>
+  </data>
+  <data name="SearchSortAttributeNotSortable" xml:space="preserve">
+    <value>La recherche prédéfinie « {0} » ne peut pas être triée selon « {1} » : seul un attribut Metaverse à valeur unique de type Text, Number, LongNumber, Decimal, DateTime, Boolean ou Guid permet le tri.</value>
+  </data>
+  <data name="SearchNameRequired" xml:space="preserve">
+    <value>Une recherche prédéfinie doit avoir un nom.</value>
+  </data>
+  <data name="SearchNameTooLong" xml:space="preserve">
+    <value>Le nom d’une recherche prédéfinie ne peut pas dépasser {0} caractères.</value>
+  </data>
+  <data name="SearchNameExists" xml:space="preserve">
+    <value>Il existe déjà une recherche prédéfinie nommée « {0} ». Les noms des recherches prédéfinies doivent être uniques, sans tenir compte de la casse ni des espaces en début ou en fin de nom.</value>
+  </data>
+  <data name="SearchUriRequired" xml:space="preserve">
+    <value>Une recherche prédéfinie doit avoir un URI.</value>
+  </data>
+  <data name="SearchUriInvalid" xml:space="preserve">
+    <value>« {0} » ne peut pas servir d’URI. Utilisez des lettres minuscules et des chiffres, en mots reliés par un seul trait d’union, par exemple « all-managers ».</value>
+  </data>
+  <data name="SearchUriTooLong" xml:space="preserve">
+    <value>L’URI d’une recherche prédéfinie ne peut pas dépasser {0} caractères.</value>
+  </data>
+  <data name="SearchUriExists" xml:space="preserve">
+    <value>Une autre recherche prédéfinie utilise déjà l’URI « {0} ». Les URI doivent être uniques, sans tenir compte de la casse.</value>
+  </data>
+  <data name="SearchUnknownObjectType" xml:space="preserve">
+    <value>Il n’existe aucun type d’objet Metaverse avec l’ID {0}.</value>
+  </data>
+  <data name="SearchColumnsRequired" xml:space="preserve">
+    <value>Une recherche prédéfinie doit avoir au moins une colonne.</value>
+  </data>
+  <data name="SearchColumnNotBound" xml:space="preserve">
+    <value>L’attribut Metaverse {0} ne peut pas être une colonne : il n’est pas affecté au type d’objet Metaverse « {1} ».</value>
+  </data>
+  <data name="SearchColumnDuplicate" xml:space="preserve">
+    <value>L’attribut Metaverse « {0} » est indiqué plusieurs fois comme colonne.</value>
+  </data>
+  <data name="SearchColumnBinary" xml:space="preserve">
+    <value>L’attribut Metaverse « {0} » est de type Binary, et un attribut Binary ne peut pas être une colonne.</value>
+  </data>
+  <data name="SearchSortColumnRemoved" xml:space="preserve">
+    <value>La recherche prédéfinie « {0} » est triée selon « {1} », qui ne figure pas parmi les nouvelles colonnes. Indiquez un nouveau tri par défaut, ou effacez-le, dans la même modification.</value>
+  </data>
+  <data name="SearchBuiltInCannotDelete" xml:space="preserve">
+    <value>La recherche prédéfinie « {0} » est intégrée et ne peut pas être supprimée. Désactivez-la pour la masquer.</value>
+  </data>
+  <data name="SearchBuiltInFixed" xml:space="preserve">
+    <value>La recherche prédéfinie « {0} » est intégrée : son nom et son URI ne peuvent pas être modifiés.</value>
+  </data>
+  <data name="SearchUriReserved" xml:space="preserve">
+    <value>L’URI « {0} » est réservé et ne peut pas être utilisé. Choisissez-en un autre.</value>
+  </data>
+  <data name="SearchGroupTypeInvalid" xml:space="preserve">
+    <value>Type de groupe « {0} » non valide. Utilisez « All » ou « Any ».</value>
+  </data>
+  <data name="SearchCriterionAttributeNotFound" xml:space="preserve">
+    <value>Il n’existe aucun attribut Metaverse avec l’ID {0}.</value>
+  </data>
+  <data name="SearchCriterionAttributeNotBound" xml:space="preserve">
+    <value>L’attribut Metaverse « {0} » ne fait pas partie du type d’objet Metaverse « {1} ».</value>
+  </data>
+  <data name="SearchCriterionNeedsOneSubject" xml:space="preserve">
+    <value>Un critère désigne soit un attribut Metaverse, soit une date de l’objet Metaverse (Created ou LastUpdated) : exactement l’un des deux.</value>
+  </data>
+  <data name="SearchCriterionUnknownDate" xml:space="preserve">
+    <value>« {0} » n’est pas une date d’un objet Metaverse. Utilisez Created ou LastUpdated.</value>
+  </data>
+  <data name="SearchCriterionCannotBeSaved" xml:space="preserve">
+    <value>Le critère sur « {0} » ne peut pas être enregistré : {1}</value>
+  </data>
+  <data name="SearchDefaultBuiltInType" xml:space="preserve">
+    <value>Le type d’objet Metaverse « {0} » est intégré : la recherche prédéfinie par défaut ne peut donc pas être changée.</value>
+  </data>
+  <data name="SearchDefaultBuiltInSearch" xml:space="preserve">
+    <value>La recherche prédéfinie « {0} » est intégrée : son statut de recherche par défaut de son type d’objet Metaverse ne peut pas être modifié.</value>
+  </data>
+  <data name="SearchDefaultTaken" xml:space="preserve">
+    <value>Une autre recherche prédéfinie est devenue au même moment la recherche par défaut du type d’objet Metaverse « {0} ». Réessayez.</value>
+  </data>
 </root>

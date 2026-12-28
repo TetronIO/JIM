@@ -373,19 +373,22 @@ internal class SeedingServer
 
         var joiningSoonPredefinedSearch = await PrepareUserLifecycleSearchAsync("Joining Soon", PredefinedSearch.JoiningSoonUri, userObjectType,
             [displayNameAttribute, jobTitleAttribute, departmentAttribute, companyAttribute, employeeStartDateAttribute],
-            WithinNextDays(employeeStartDateAttribute, LifecycleSearchDays));
+            WithinNextDays(employeeStartDateAttribute, LifecycleSearchDays),
+            sortBy: employeeStartDateAttribute);
         if (joiningSoonPredefinedSearch != null)
             predefinedSearchesToCreate.Add(joiningSoonPredefinedSearch);
 
         var leavingSoonPredefinedSearch = await PrepareUserLifecycleSearchAsync("Leaving Soon", PredefinedSearch.LeavingSoonUri, userObjectType,
             [displayNameAttribute, jobTitleAttribute, departmentAttribute, companyAttribute, employeeEndDateAttribute],
-            WithinNextDays(employeeEndDateAttribute, LifecycleSearchDays));
+            WithinNextDays(employeeEndDateAttribute, LifecycleSearchDays),
+            sortBy: employeeEndDateAttribute);
         if (leavingSoonPredefinedSearch != null)
             predefinedSearchesToCreate.Add(leavingSoonPredefinedSearch);
 
         var haveLeftPredefinedSearch = await PrepareUserLifecycleSearchAsync("Have Left", PredefinedSearch.HaveLeftUri, userObjectType,
             [displayNameAttribute, jobTitleAttribute, departmentAttribute, companyAttribute, employeeEndDateAttribute],
-            [DaysFromNow(employeeEndDateAttribute, SearchComparisonType.LessThan, 0)]);
+            [DaysFromNow(employeeEndDateAttribute, SearchComparisonType.LessThan, 0)],
+            sortBy: employeeEndDateAttribute, sortDescending: true);
         if (haveLeftPredefinedSearch != null)
             predefinedSearchesToCreate.Add(haveLeftPredefinedSearch);
 
@@ -396,7 +399,8 @@ internal class SeedingServer
                 [
                     DaysFromNow(employeeEndDateAttribute, SearchComparisonType.LessThan, 0),
                     new() { ComparisonType = SearchComparisonType.Equals, MetaverseAttribute = accountEnabledAttribute, BoolValue = true }
-                ]);
+                ],
+                sortBy: employeeEndDateAttribute);
             if (leftButStillEnabledPredefinedSearch != null)
                 predefinedSearchesToCreate.Add(leftButStillEnabledPredefinedSearch);
         }
@@ -2147,12 +2151,16 @@ internal class SeedingServer
     /// it already exists.
     /// </summary>
     private async Task<PredefinedSearch?> PrepareUserLifecycleSearchAsync(string name, string uri, MetaverseObjectType userType,
-        List<MetaverseAttribute> columns, List<PredefinedSearchCriteria> criteria)
+        List<MetaverseAttribute> columns, List<PredefinedSearchCriteria> criteria, MetaverseAttribute sortBy, bool sortDescending = false)
     {
         if (await Application.Repository.Search.GetPredefinedSearchAsync(uri) != null)
             return null;
 
-        var search = new PredefinedSearch { Name = name, Uri = uri, BuiltIn = true, MetaverseObjectType = userType };
+        var search = new PredefinedSearch
+        {
+            Name = name, Uri = uri, BuiltIn = true, MetaverseObjectType = userType,
+            DefaultSortAttribute = sortBy, DefaultSortDescending = sortDescending
+        };
         search.Attributes.AddRange(columns.Select((column, position) => new PredefinedSearchAttribute { MetaverseAttribute = column, Position = position }));
         search.CriteriaGroups.Add(new PredefinedSearchCriteriaGroup { Type = SearchGroupType.All, Criteria = criteria });
         AuditHelper.SetCreatedBySystem(search);

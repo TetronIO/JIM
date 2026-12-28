@@ -1512,7 +1512,9 @@ public class MetaverseController(ILogger<MetaverseController> logger, JimApplica
     /// updated.
     /// </remarks>
     /// <param name="predefinedSearchUri">The URI identifier of the predefined search (e.g. "users", "groups").</param>
-    /// <param name="pagination">Pagination parameters (page, pageSize, sortBy, sortDirection).</param>
+    /// <param name="pagination">Pagination parameters (page, pageSize, sortBy, sortDirection). A predefined search's
+    /// default sort applies to the portal only; without sortBy, results are not sorted by it. To get that order, pass
+    /// the search's <c>defaultSort</c> attribute name as sortBy (or <c>object-created</c> for Created) with its direction.</param>
     /// <param name="search">Optional search query to filter across all string Attribute Values (case-insensitive).</param>
     /// <param name="hasAttribute">Optional attribute-presence filter: restricts results to Metaverse Objects that hold
     /// a value for the named Metaverse Attribute. The name is matched case-insensitively; an unrecognised name yields

@@ -1,0 +1,303 @@
+@page "/admin/predefined-searches/new"
+@attribute [Authorize(Roles = "Administrator")]
+@using System.Globalization
+@using JIM.Application.Exceptions
+@using JIM.Models.Core
+@using JIM.Models.Search
+@using JIM.Models.Utility
+@using JIM.Web.Models
+@using Microsoft.AspNetCore.Components.Routing
+@inject IJimApplicationFactory JimFactory
+@inject IDialogService DialogService
+@inject NavigationManager NavManager
+@inject ISnackbar Snackbar
+
+@* Copyright (c) Tetron Limited. All rights reserved. *@
+@* Licensed under the Tetron Commercial License. See LICENSE file in the project root. *@
+
+@* Creates a Predefined Search in one go (#3401): details, criteria, then columns and sort, all held here until Create. *@
+
+<PageTitle>@SearchText.NewSearch</PageTitle>
+<MudText Typo="Typo.h3"><MudIcon Icon="@Icons.Material.Filled.SavedSearch" Size="Size.Large" Class="jim-title-icon" /><span>@SearchText.DetailHeading</span> <span class="mud-primary-text">@SearchText.HeadingNew</span>
+    <PageInfo Title="@SearchText.PredefinedSearch" DocsPage="configuration/predefined-searches.md">
+        @SearchText.DetailPageInfo
+    </PageInfo>
+</MudText>
+<MudBreadcrumbs Items="_breadcrumbs" Class="ps-0"></MudBreadcrumbs>
+
+<NavigationLock ConfirmExternalNavigation="@HasWork" OnBeforeInternalNavigation="ConfirmLeaveAsync" />
+
+<SectionStack>
+    <MudPaper Class="pa-4" Outlined="true">
+        <SectionStack>
+            <MudText Typo="Typo.h5">@SearchText.Details</MudText>
+            <MudForm @ref="_form">
+                <FieldStack>
+                    <MudGrid Spacing="4">
+                        <MudItem xs="12" md="4">
+                            <MudTextField T="string" Label="@CommonText.FieldName" Required="true" RequiredError="@SearchText.NameRequired"
+                                          Value="_name" ValueChanged="OnNameChangedAsync" Immediate="true" MaxLength="@PredefinedSearch.MaxNameLength"
+                                          Validation="@(new Func<string?, string?>(ValidateName))" Variant="Variant.Outlined" data-testid="jim-search-create-name" />
+                        </MudItem>
+                        <MudItem xs="12" md="4">
+                            <MudTextField T="string" @ref="_uriField" Label="@SearchText.FieldUri" Required="true" RequiredError="@SearchText.UriRequired"
+                                          Value="_uri" ValueChanged="OnUriChanged" Immediate="true" MaxLength="@PredefinedSearch.MaxUriLength"
+                                          HelperText="@UriHelper" Validation="@(new Func<string?, string?>(ValidateUri))" Variant="Variant.Outlined" data-testid="jim-search-create-uri" />
+                        </MudItem>
+                        <MudItem xs="12" md="4">
+                            <MudSelect T="MetaverseObjectType" Label="@SearchText.ColumnObjectType" Required="true" RequiredError="@SearchText.ObjectTypeRequired"
+                                       Value="_objectType" ValueChanged="OnObjectTypeChangedAsync" ToStringFunc="@(t => t?.Name ?? string.Empty)"
+                                       HelperText="@SearchText.ObjectTypeHelper" Variant="Variant.Outlined">
+                                @foreach (var type in _objectTypes)
+                                {
+                                    <MudSelectItem T="MetaverseObjectType" Value="type">@type.Name</MudSelectItem>
+                                }
+                            </MudSelect>
+                        </MudItem>
+                    </MudGrid>
+                    @if (_objectType is { BuiltIn: false })
+                    {
+                        <OptionStack>
+                            <MudCheckBox T="bool" @bind-Value="_useAsDefault" Label="@Text(SearchText.UseAsDefault, _objectType.PluralName)" />
+                            <OptionHelp>@Text(SearchText.UseAsDefaultHint, _objectType.PluralName)</OptionHelp>
+                        </OptionStack>
+                    }
+                </FieldStack>
+            </MudForm>
+        </SectionStack>
+    </MudPaper>
+
+    <MudPaper Class="pa-4" Outlined="true">
+        @if (_objectType == null)
+        {
+            <SectionStack>
+                <MudText Typo="Typo.h5">@SearchText.Criteria</MudText>
+                <SectionCaption>@SearchText.CriteriaNeedObjectType</SectionCaption>
+            </SectionStack>
+        }
+        else
+        {
+            <PredefinedSearchCriteriaEditor Groups="_groups" Attributes="_objectType.Attributes"
+                                            Intro="@(_groups.Count == 0 ? Text(SearchText.ChooseListedObjects, _objectType.PluralName) : SearchText.CriteriaIntro)"
+                                            EmptyText="@Text(SearchText.NoCriteriaAlert, _objectType.Name)"
+                                            OnAddGroup="AddGroupAsync" OnRemoveGroup="RemoveGroup"
+                                            OnAddCriterion="AddCriterionAsync" OnUpdateCriterion="UpdateCriterionAsync" OnRemoveCriterion="RemoveCriterion" />
+        }
+    </MudPaper>
+
+    <MudPaper Class="pa-4" Outlined="true">
+        <SectionStack>
+            <div>
+                <MudText Typo="Typo.h5">@SearchText.ColumnsAndSort</MudText>
+                <MudText Typo="Typo.subtitle1" Class="mud-text-secondary">@SearchText.ColumnsAndSortIntro</MudText>
+            </div>
+            @if (_columns == null)
+            {
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">@SearchText.ColumnsNeedObjectType</MudText>
+            }
+            else
+            {
+                <PredefinedSearchColumnsEditor @key="_columns" Model="_columns" OnChanged="StateHasChanged" />
+            }
+        </SectionStack>
+    </MudPaper>
+
+    <div class="d-flex gap-3">
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" DropShadow="false" Disabled="@(!CanCreate)" OnClick="CreateAsync">@SearchText.CreateSearch</MudButton>
+        <MudButton Href="/admin/predefined-searches">@CommonText.Cancel</MudButton>
+    </div>
+</SectionStack>
+
+@code {
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthenticationStateTask { get; set; }
+
+    private readonly List<BreadcrumbItem> _breadcrumbs =
+    [
+        new(LayoutText.NavHome, href: "/", icon: Icons.Material.Filled.Home),
+        new(LayoutText.NavAdministration, href: "/admin"),
+        new(SearchText.PredefinedSearches, href: "/admin/predefined-searches"),
+        new(SearchText.HeadingNew, href: null, disabled: true)
+    ];
+
+    private MudForm? _form;
+    private MudTextField<string>? _uriField;
+    private IList<MetaverseObjectType> _objectTypes = [];
+    private string _name = string.Empty;
+    private string _uri = string.Empty;
+    private bool _uriEditedByHand;
+    private MetaverseObjectType? _objectType;
+    private bool _useAsDefault;
+    private PredefinedSearchColumns? _columns;
+    private readonly List<PredefinedSearchCriteriaGroup> _groups = [];
+    private bool _saving;
+    private bool _created;
+
+    private NameClashCheck<int> _nameCheck = new([], SearchText.NameTaken);
+    private NameClashCheck<int> _uriCheck = new([], SearchText.UriTaken);
+
+    protected override async Task OnInitializedAsync()
+    {
+        using var jim = JimFactory.Create();
+        _objectTypes = await jim.Metaverse.GetMetaverseObjectTypesAsync(includeChildObjects: true);
+        var headers = await jim.Search.GetPredefinedSearchHeadersAsync();
+        _nameCheck = new NameClashCheck<int>(headers.Select(h => new NamedItem<int>(h.Id, h.Name)), SearchText.NameTaken);
+        _uriCheck = new NameClashCheck<int>(headers.Select(h => new NamedItem<int>(h.Id, h.Uri)), SearchText.UriTaken);
+    }
+
+    private static string Text(string format, string value) => string.Format(CultureInfo.CurrentCulture, format, value);
+
+    private bool HasWork => !_created && (_name.Length > 0 || _uri.Length > 0 || _objectType != null);
+
+    private bool CanCreate => !_saving
+        && !string.IsNullOrWhiteSpace(_name) && ValidateName(_name) == null
+        && ValidateUri(_uri) == null
+        && _objectType != null
+        && _columns is { Columns.Count: > 0 };
+
+    private string? UriHelper => _objectType == null || PredefinedSearchUriRules.Check(_uri) != null
+        ? null
+        : Text(SearchText.UriHelper, PredefinedSearchUriRules.ListPath(_objectType.PluralName, _uri));
+
+    private string? ValidateName(string? name) => _nameCheck.Validate(name);
+
+    private string? ValidateUri(string? uri) => PredefinedSearchUriRules.Check(uri) is { } problem
+        ? PredefinedSearchUriRules.Describe(problem)
+        : _uriCheck.Validate(uri);
+
+    private async Task OnNameChangedAsync(string? name)
+    {
+        _name = name ?? string.Empty;
+        if (_uriEditedByHand)
+            return;
+
+        _uri = PredefinedSearchUriRules.Slug(_name);
+
+        // The field is not being typed in, so it has to be asked to check what it was just given.
+        if (_uriField != null)
+        {
+            StateHasChanged();
+            await _uriField.ValidateAsync();
+        }
+    }
+
+    private void OnUriChanged(string? uri)
+    {
+        _uri = uri ?? string.Empty;
+        _uriEditedByHand = true;
+    }
+
+    private async Task OnObjectTypeChangedAsync(MetaverseObjectType? type)
+    {
+        if (type == null || type.Id == _objectType?.Id)
+            return;
+
+        var previous = _objectType;
+        var hasChoices = _groups.Count > 0 || _columns is { ColumnsChanged: true } or { SortChanged: true };
+
+        // Taken at once, so that declining below is a change back which the field then shows.
+        _objectType = type;
+        if (previous != null && hasChoices)
+        {
+            StateHasChanged();
+            var reset = await DialogService.ShowMessageBoxAsync(SearchText.ChangeTypeTitle, SearchText.ChangeTypeBody,
+                yesText: SearchText.ChangeTypeConfirm, cancelText: CommonText.Cancel);
+            if (reset != true)
+            {
+                _objectType = previous;
+                return;
+            }
+        }
+
+        _groups.Clear();
+        _columns = PredefinedSearchColumns.ForNew(type.Attributes);
+        _useAsDefault = false;
+    }
+
+    private Task<bool> AddGroupAsync(PredefinedSearchCriteriaGroup? parent, SearchGroupType type)
+    {
+        PredefinedSearchCriteriaDraft.AddGroup(_groups, parent, type);
+        StateHasChanged();
+        return Task.FromResult(true);
+    }
+
+    private void RemoveGroup(PredefinedSearchCriteriaGroup group) => PredefinedSearchCriteriaDraft.RemoveGroup(_groups, group);
+
+    private Task<bool> AddCriterionAsync(PredefinedSearchCriteriaGroup? group, PredefinedSearchCriteria criterion)
+    {
+        PredefinedSearchCriteriaDraft.AddCriterion(_groups, group, criterion);
+        StateHasChanged();
+        return Task.FromResult(true);
+    }
+
+    private Task<bool> UpdateCriterionAsync(PredefinedSearchCriteria existing, PredefinedSearchCriteria edited)
+    {
+        PredefinedSearchCriteriaDraft.Replace(existing, edited);
+        StateHasChanged();
+        return Task.FromResult(true);
+    }
+
+    private void RemoveCriterion((PredefinedSearchCriteriaGroup Group, PredefinedSearchCriteria Criterion) target) =>
+        target.Group.Criteria.Remove(target.Criterion);
+
+    private async Task ConfirmLeaveAsync(LocationChangingContext context)
+    {
+        if (!HasWork || PageLocation.IsSamePage(NavManager.Uri, context.TargetLocation))
+            return;
+
+        var leave = await DialogService.ShowMessageBoxAsync(SchemaText.DiscardUnsavedTitle, SearchText.LeaveCreateBody,
+            yesText: SchemaText.MatchingLeavePageDiscard, cancelText: SchemaText.MatchingLeavePageStay);
+        if (leave != true)
+            context.PreventNavigation();
+    }
+
+    private async Task CreateAsync()
+    {
+        if (!CanCreate || _objectType == null || _columns == null)
+            return;
+
+        var (cancelled, changeReason) = await ChangeReasonDialog.ShowAsync(DialogService, CommonText.Create);
+        if (cancelled)
+            return;
+
+        var search = new PredefinedSearch
+        {
+            Name = _name.Trim(),
+            Uri = _uri,
+            IsEnabled = true,
+            IsDefaultForMetaverseObjectType = _useAsDefault && !_objectType.BuiltIn
+        };
+        _columns.ApplySortTo(search);
+        search.CriteriaGroups.AddRange(PredefinedSearchCriteriaDraft.ForSubmission(_groups));
+
+        _saving = true;
+        try
+        {
+            using var jim = JimFactory.Create();
+            var user = await Helpers.GetUserAsync(jim, AuthenticationStateTask);
+            var created = await jim.Search.CreatePredefinedSearchAsync(search, _objectType.Id, _columns.ColumnIds, user, changeReason);
+            _created = true;
+            Snackbar.Add(InlineCode.Format(SearchText.SearchCreated, created.Name), Severity.Success);
+            NavManager.NavigateTo($"/admin/predefined-searches/{created.Uri}");
+        }
+        catch (NameConflictException ex)
+        {
+            // Saved by someone else since this page loaded: the refusal stays on its field until the value changes.
+            if (ex.IsUri)
+                _uriCheck.RefusedByServer(search.Uri, ex.ToDisplayText());
+            else
+                _nameCheck.RefusedByServer(search.Name, ex.ToDisplayText());
+
+            if (_form != null)
+                await _form.ValidateAsync();
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        {
+            Snackbar.Add(Text(SearchText.CreateFailed, ex.ToDisplayText()), Severity.Error);
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+}

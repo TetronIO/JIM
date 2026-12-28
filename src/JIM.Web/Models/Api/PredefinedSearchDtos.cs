@@ -83,7 +83,13 @@ public class PredefinedSearchDetailDto
     public List<PredefinedSearchCriteriaGroupDto> CriteriaGroups { get; set; } = new();
 
     /// <summary>
-    /// Creates a DTO from an entity. The entity's MetaverseObjectType, Attributes (with their
+    /// What the search opens sorted by in the portal. Null when none is set, in which case the list opens by Display
+    /// Name, ascending.
+    /// </summary>
+    public PredefinedSearchDefaultSortDto? DefaultSort { get; set; }
+
+    /// <summary>
+    /// Creates a DTO from an entity. The entity's MetaverseObjectType, DefaultSortAttribute, Attributes (with their
     /// MetaverseAttribute) and CriteriaGroups graph should be populated.
     /// </summary>
     public static PredefinedSearchDetailDto FromEntity(PredefinedSearch entity)
@@ -109,7 +115,8 @@ public class PredefinedSearchDetailDto
             CriteriaGroups = entity.CriteriaGroups
                 .OrderBy(g => g.Position)
                 .Select(PredefinedSearchCriteriaGroupDto.FromEntity)
-                .ToList()
+                .ToList(),
+            DefaultSort = PredefinedSearchDefaultSortDto.FromEntity(entity)
         };
     }
 }
@@ -150,6 +157,51 @@ public class PredefinedSearchAttributeDto
             MetaverseAttributeId = entity.MetaverseAttribute.Id,
             MetaverseAttributeName = entity.MetaverseAttribute.Name,
             Position = entity.Position
+        };
+    }
+}
+
+/// <summary>
+/// API representation of a predefined search's default sort: a Metaverse Attribute or a date of the Metaverse Object,
+/// never both.
+/// </summary>
+public class PredefinedSearchDefaultSortDto
+{
+    /// <summary>
+    /// The id of the Metaverse Attribute sorted by, or null when sorting by <see cref="ObjectProperty"/>.
+    /// </summary>
+    public int? MetaverseAttributeId { get; set; }
+
+    /// <summary>
+    /// The name of the Metaverse Attribute sorted by, or null when sorting by <see cref="ObjectProperty"/>.
+    /// </summary>
+    public string? MetaverseAttributeName { get; set; }
+
+    /// <summary>
+    /// The date of the Metaverse Object sorted by ("Created" or "LastUpdated"), or null when sorting by a Metaverse Attribute.
+    /// </summary>
+    public string? ObjectProperty { get; set; }
+
+    /// <summary>
+    /// Whether the sort is descending.
+    /// </summary>
+    public bool Descending { get; set; }
+
+    /// <summary>
+    /// Creates a DTO from an entity, or null when it has no default sort. The entity's DefaultSortAttribute should be
+    /// populated.
+    /// </summary>
+    public static PredefinedSearchDefaultSortDto? FromEntity(PredefinedSearch entity)
+    {
+        if (entity.DefaultSortAttributeId == null && entity.DefaultSortProperty == null)
+            return null;
+
+        return new PredefinedSearchDefaultSortDto
+        {
+            MetaverseAttributeId = entity.DefaultSortAttributeId,
+            MetaverseAttributeName = entity.DefaultSortAttributeId == null ? null : entity.GetDefaultSort().SortKey,
+            ObjectProperty = entity.DefaultSortProperty?.ToString(),
+            Descending = entity.DefaultSortDescending
         };
     }
 }

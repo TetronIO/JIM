@@ -54,6 +54,11 @@ public static class SearchComparisonOperators
         SearchComparisonType.HasNoValue
     };
 
+    // A date the Metaverse Object itself carries is recorded to the microsecond, so nothing would ever equal one.
+    private static readonly SearchComparisonType[] ObjectDateOperators = DateTimeOperators
+        .Where(op => op is not (SearchComparisonType.Equals or SearchComparisonType.NotEquals))
+        .ToArray();
+
     // Numbers are ordered; display leads with equality.
     private static readonly SearchComparisonType[] NumberOperators =
     {
@@ -126,6 +131,12 @@ public static class SearchComparisonOperators
     /// </summary>
     public static IReadOnlyList<SearchComparisonType> OperatorsFor(CriterionContext context) =>
         All.Where(op => IsOfferedIn(op, context)).ToArray();
+
+    /// <summary>
+    /// The operators a criterion on a date of the Metaverse Object itself (Created, LastUpdated) takes, in display
+    /// order: a DateTime's, without equality.
+    /// </summary>
+    public static IReadOnlyList<SearchComparisonType> ForObjectDates => ObjectDateOperators;
 
     /// <summary>
     /// Whether the operator applies to the data type in the context. <see cref="SearchComparisonType.NotSet"/>, and any

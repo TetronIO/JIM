@@ -103,6 +103,13 @@ internal sealed class SystemRepository : ISystemRepository
                 @"UPDATE ""ServiceSettings"" SET ""SSOUniqueIdentifierMetaverseAttributeId"" = NULL
                   WHERE ""SSOUniqueIdentifierMetaverseAttributeId"" IN (
                       SELECT ""Id"" FROM ""MetaverseAttributes"" WHERE ""BuiltIn"" = false);");
+
+            // A built-in Predefined Search survives the reset and can be sorted by a custom Metaverse Attribute; it goes
+            // back to opening by Display Name.
+            await db.ExecuteSqlRawAsync(
+                @"UPDATE ""PredefinedSearches"" SET ""DefaultSortAttributeId"" = NULL, ""DefaultSortDescending"" = false
+                  WHERE ""DefaultSortAttributeId"" IN (
+                      SELECT ""Id"" FROM ""MetaverseAttributes"" WHERE ""BuiltIn"" = false);");
             await db.ExecuteSqlRawAsync(@"DELETE FROM ""MetaverseAttributes"" WHERE ""BuiltIn"" = false;");
             await db.ExecuteSqlRawAsync(@"DELETE FROM ""ConnectorDefinitions"" WHERE ""BuiltIn"" = false;");
             await db.ExecuteSqlRawAsync(@"DELETE FROM ""ApiKeys"" WHERE ""IsInfrastructureKey"" = false;");

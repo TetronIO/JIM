@@ -3,6 +3,7 @@
 
 using JIM.Models.Activities;
 using JIM.Models.Core;
+using JIM.Models.Core.DTOs;
 using JIM.Models.Interfaces;
 using Microsoft.EntityFrameworkCore;
 namespace JIM.Models.Search;
@@ -29,6 +30,23 @@ public class PredefinedSearch : IAuditable
     /// The URI of the built-in search for Users whose Employee End Date has passed while Account Enabled is still true.
     /// </summary>
     public const string LeftButStillEnabledUri = "left-but-still-enabled";
+
+    /// <summary>The longest a search's name can be.</summary>
+    public const int MaxNameLength = 200;
+
+    /// <summary>The longest a search's URI can be.</summary>
+    public const int MaxUriLength = 200;
+
+    /// <summary>
+    /// What a URI given to a search must look like: lower case letters and digits, in words joined by single hyphens.
+    /// </summary>
+    public const string UriPattern = @"^[a-z0-9]+(-[a-z0-9]+)*\z";
+
+    /// <summary>
+    /// URIs no search can be given, compared ignoring case: the portal uses them for pages of its own, so a search
+    /// with one could not be opened there.
+    /// </summary>
+    public static readonly IReadOnlySet<string> ReservedUris = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "new" };
 
     public int Id { get; set; }
 
@@ -116,4 +134,49 @@ public class PredefinedSearch : IAuditable
     /// The criteria used to filter the results, i.e. the search query.
     /// </summary>
     public List<PredefinedSearchCriteriaGroup> CriteriaGroups { get; } = new();
+
+    /// <summary>
+    /// The id of the Metaverse Attribute, one of <see cref="Attributes"/>, the search opens sorted by. Set this or
+    /// <see cref="DefaultSortProperty"/>, not both; with neither, it opens by Display Name, ascending.
+    /// </summary>
+    public int? DefaultSortAttributeId { get; set; }
+
+    public MetaverseAttribute? DefaultSortAttribute { get; set; }
+
+    /// <summary>
+    /// The date of the Metaverse Object the search opens sorted by, instead of a Metaverse Attribute.
+    /// </summary>
+    public MetaverseObjectProperty? DefaultSortProperty { get; set; }
+
+    /// <summary>
+    /// Whether the default sort is descending. Ignored when no default sort is set.
+    /// </summary>
+    public bool DefaultSortDescending { get; set; }
+
+    /// <summary>
+    /// What the search opens sorted by: the sort key the Metaverse Object list takes (an attribute name, or
+    /// <see cref="MetaverseObjectHeader.CreatedSortKey"/>) and the direction. Every surface asks here.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The sort names an attribute that was not loaded.</exception>
+    public (string SortKey, bool Descending) GetDefaultSort()
+    {
+        if (DefaultSortProperty is { } property)
+            return (property.ToSortKey(), DefaultSortDescending);
+
+        if (DefaultSortAttributeId == null && DefaultSortAttribute == null)
+            return (Constants.BuiltInAttributes.DisplayName, false);
+
+        var attribute = DefaultSortAttribute
+            ?? throw new InvalidOperationException("The Predefined Search was loaded without its default sort's Metaverse Attribute.");
+        return (attribute.Name, DefaultSortDescending);
+    }
+
+    /// <summary>
+    /// Whether a list can be sorted by a Metaverse Attribute. A multi-valued one would sort by an arbitrary value, and
+    /// Reference and Binary values have no column to order by.
+    /// </summary>
+    public static bool CanSortBy(MetaverseAttribute attribute) =>
+        attribute.AttributePlurality == AttributePlurality.SingleValued &&
+        attribute.Type is AttributeDataType.Text or AttributeDataType.Number or AttributeDataType.LongNumber
+            or AttributeDataType.Decimal or AttributeDataType.DateTime or AttributeDataType.Boolean or AttributeDataType.Guid;
 }

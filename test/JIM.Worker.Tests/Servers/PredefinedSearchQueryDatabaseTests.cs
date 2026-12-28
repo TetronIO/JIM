@@ -620,4 +620,263 @@ public class PredefinedSearchQueryDatabaseTests
         var scoping = new JIM.Application.Servers.ScopingEvaluationServer();
         return mvos.Where(m => scoping.IsMvoInScopeForExportRule(m, rule)).Select(m => m.CachedDisplayName!).OrderBy(n => n).ToList();
     }
+
+    // ─── #3400: criteria on the dates a Metaverse Object carries ───
+
+    private static DateTime Utc(int year, int month, int day) => new(year, month, day, 0, 0, 0, DateTimeKind.Utc);
+
+    private record DateSeedIds(int TypeId, int DepartmentAttrId);
+
+    /// <summary>
+    /// Seeds a User type and users with the given creation and last updated dates, a null LastUpdated being an object
+    /// that has never changed. Every user is in Finance, except those whose name ends in "(Sales)".
+    /// </summary>
+    private async Task<DateSeedIds> SeedDatedAsync(params (string Name, DateTime Created, DateTime? LastUpdated)[] users)
+    {
+        await using var ctx = NewContext();
+        var type = new MetaverseObjectType { Name = "User", PluralName = "Users", BuiltIn = true };
+        var department = new MetaverseAttribute { Name = "Department", Type = AttributeDataType.Text, AttributePlurality = AttributePlurality.SingleValued, BuiltIn = true };
+        type.Attributes.Add(department);
+        ctx.MetaverseObjectTypes.Add(type);
+        foreach (var (name, created, lastUpdated) in users)
+        {
+            var mvo = new MetaverseObject { Type = type, CachedDisplayName = name, Created = created, LastUpdated = lastUpdated };
+            mvo.AttributeValues.Add(new MetaverseObjectAttributeValue { Attribute = department, StringValue = name.EndsWith("(Sales)", StringComparison.Ordinal) ? "Sales" : "Finance" });
+            ctx.MetaverseObjects.Add(mvo);
+        }
+        await ctx.SaveChangesAsync();
+        return new DateSeedIds(type.Id, department.Id);
+    }
+
+    /// <summary>Alice and Dave have never changed since they were created.</summary>
+    private Task<DateSeedIds> SeedFiveDatedAsync() => SeedDatedAsync(
+        ("Alice", Utc(2025, 1, 1), null),
+        ("Bob", Utc(2025, 6, 1), Utc(2025, 7, 1)),
+        ("Carol", Utc(2026, 1, 1), Utc(2026, 3, 1)),
+        ("Dave", Utc(2026, 6, 1), null),
+        ("Eve", Utc(2026, 7, 1), Utc(2026, 9, 1)));
+
+    private static PredefinedSearchCriteria ObjectDate(MetaverseObjectProperty property, SearchComparisonType op, DateTime? utc = null) =>
+        new() { ObjectProperty = property, ComparisonType = op, DateTimeValue = utc };
+
+    private static PredefinedSearchCriteria ObjectDateRelative(MetaverseObjectProperty property, SearchComparisonType op, int count, RelativeDateDirection direction) =>
+        new()
+        {
+            ObjectProperty = property,
+            ComparisonType = op,
+            ValueMode = DateCriteriaValueMode.Relative,
+            RelativeCount = count,
+            RelativeUnit = RelativeDateUnit.Days,
+            RelativeDirection = direction
+        };
+
+    // The Created boundary is Bob's creation, the LastUpdated boundary Carol's last change, so that the four ordering
+    // operators differ. An object that has never changed is in no "before" or "after", only in "has no value".
+    [TestCase(MetaverseObjectProperty.Created, SearchComparisonType.LessThan, "Alice")]
+    [TestCase(MetaverseObjectProperty.Created, SearchComparisonType.LessThanOrEquals, "Alice,Bob")]
+    [TestCase(MetaverseObjectProperty.Created, SearchComparisonType.GreaterThan, "Carol,Dave,Eve")]
+    [TestCase(MetaverseObjectProperty.Created, SearchComparisonType.GreaterThanOrEquals, "Bob,Carol,Dave,Eve")]
+    [TestCase(MetaverseObjectProperty.Created, SearchComparisonType.HasValue, "Alice,Bob,Carol,Dave,Eve")]
+    [TestCase(MetaverseObjectProperty.Created, SearchComparisonType.HasNoValue, "")]
+    [TestCase(MetaverseObjectProperty.LastUpdated, SearchComparisonType.LessThan, "Bob")]
+    [TestCase(MetaverseObjectProperty.LastUpdated, SearchComparisonType.LessThanOrEquals, "Bob,Carol")]
+    [TestCase(MetaverseObjectProperty.LastUpdated, SearchComparisonType.GreaterThan, "Eve")]
+    [TestCase(MetaverseObjectProperty.LastUpdated, SearchComparisonType.GreaterThanOrEquals, "Carol,Eve")]
+    [TestCase(MetaverseObjectProperty.LastUpdated, SearchComparisonType.HasValue, "Bob,Carol,Eve")]
+    [TestCase(MetaverseObjectProperty.LastUpdated, SearchComparisonType.HasNoValue, "Alice,Dave")]
+    public async Task ObjectDateCriteria_EachOperator_ReturnsMatchesAsync(MetaverseObjectProperty property, SearchComparisonType op, string expected)
+    {
+        var ids = await SeedFiveDatedAsync();
+        DateTime? boundary = !SearchComparisonOperators.TakesValue(op) ? null
+            : property == MetaverseObjectProperty.Created ? Utc(2025, 6, 1) : Utc(2026, 3, 1);
+        var id = await PersistSearchAsync(ids.TypeId, Group(SearchGroupType.All, new[] { ObjectDate(property, op, boundary) }));
+
+        Assert.That(await RunAndGetNamesAsync(id), Is.EqualTo(expected.Split(',', StringSplitOptions.RemoveEmptyEntries)));
+    }
+
+    [Test]
+    public async Task ObjectDateCriteria_Relative_AddedInTheLastSevenDays_ReturnsOnlyRecentObjectsAsync()
+    {
+        var now = DateTime.UtcNow;
+        var ids = await SeedDatedAsync(("New", now.AddDays(-2), null), ("Old", now.AddDays(-30), now.AddDays(-1)));
+        var id = await PersistSearchAsync(ids.TypeId, Group(SearchGroupType.All, new[]
+        {
+            ObjectDateRelative(MetaverseObjectProperty.Created, SearchComparisonType.GreaterThanOrEquals, 7, RelativeDateDirection.Ago)
+        }));
+
+        Assert.That(await RunAndGetNamesAsync(id), Is.EqualTo(new[] { "New" }));
+    }
+
+    [Test]
+    public async Task ObjectDateCriteria_AnyGroup_NotChangedForNinetyDaysIncludingNeverChanged_ReturnsBothAsync()
+    {
+        var now = DateTime.UtcNow;
+        var ids = await SeedDatedAsync(
+            ("Never", now.AddDays(-400), null),
+            ("Stale", now.AddDays(-400), now.AddDays(-200)),
+            ("Fresh", now.AddDays(-400), now.AddDays(-1)));
+        var id = await PersistSearchAsync(ids.TypeId, Group(SearchGroupType.Any, new[]
+        {
+            ObjectDateRelative(MetaverseObjectProperty.LastUpdated, SearchComparisonType.LessThan, 90, RelativeDateDirection.Ago),
+            ObjectDate(MetaverseObjectProperty.LastUpdated, SearchComparisonType.HasNoValue)
+        }));
+
+        Assert.That(await RunAndGetNamesAsync(id), Is.EqualTo(new[] { "Never", "Stale" }));
+    }
+
+    [Test]
+    public async Task ObjectDateCriteria_MixedWithAttributeCriteriaAndNested_CombinesThemAsync()
+    {
+        var ids = await SeedDatedAsync(
+            ("Alice", Utc(2026, 1, 1), Utc(2026, 2, 1)),
+            ("Bob (Sales)", Utc(2026, 1, 1), Utc(2026, 2, 1)),
+            ("Carol", Utc(2024, 1, 1), null),
+            ("Dave", Utc(2024, 1, 1), Utc(2024, 2, 1)));
+        // Department = Finance AND (Created after 2025 OR never changed), with the date criteria in a child group.
+        var id = await PersistSearchAsync(ids.TypeId, Group(SearchGroupType.All,
+            criteria: new[] { Text(ids.DepartmentAttrId, SearchComparisonType.Equals, "Finance") },
+            children: new[]
+            {
+                Group(SearchGroupType.Any, new[]
+                {
+                    ObjectDate(MetaverseObjectProperty.Created, SearchComparisonType.GreaterThan, Utc(2025, 1, 1)),
+                    ObjectDate(MetaverseObjectProperty.LastUpdated, SearchComparisonType.HasNoValue)
+                })
+            }));
+
+        Assert.That(await RunAndGetNamesAsync(id), Is.EqualTo(new[] { "Alice", "Carol" }));
+    }
+
+    [Test]
+    public async Task ObjectDateCriteria_CreatedWithTheSearch_AreSavedAndRunAsync()
+    {
+        var ids = await SeedFiveDatedAsync();
+        int searchId;
+        await using (var ctx = NewContext())
+        {
+            var jim = new JimApplication(new PostgresDataRepository(ctx));
+            var search = new PredefinedSearch { Name = "Never Updated", Uri = "never-updated" };
+            search.CriteriaGroups.Add(Group(SearchGroupType.All, new[] { ObjectDate(MetaverseObjectProperty.LastUpdated, SearchComparisonType.HasNoValue) }));
+            searchId = (await jim.Search.CreatePredefinedSearchAsync(search, ids.TypeId, [ids.DepartmentAttrId])).Id;
+        }
+
+        Assert.That(await RunAndGetNamesAsync(searchId), Is.EqualTo(new[] { "Alice", "Dave" }));
+    }
+
+    [Test]
+    public async Task UpdateCriterion_BetweenAttributeAndObjectDate_LeavesNothingOfTheOldKindAsync()
+    {
+        var ids = await SeedFiveDatedAsync();
+        var searchId = await PersistSearchAsync(ids.TypeId, Group(SearchGroupType.All, new[] { Text(ids.DepartmentAttrId, SearchComparisonType.Equals, "Finance") }));
+        int criterionId;
+        await using (var ctx = NewContext())
+            criterionId = (await ctx.PredefinedSearchCriteria.SingleAsync()).Id;
+
+        await UpdateCriterionAsync(new PredefinedSearchCriteria
+        {
+            Id = criterionId,
+            ObjectProperty = MetaverseObjectProperty.LastUpdated,
+            ComparisonType = SearchComparisonType.HasNoValue
+        });
+        var asDate = await ReadCriterionAsync(criterionId);
+        var namesAsDate = await RunAndGetNamesAsync(searchId);
+
+        await UpdateCriterionAsync(Text(ids.DepartmentAttrId, SearchComparisonType.Equals, "Sales"), criterionId);
+        var asAttribute = await ReadCriterionAsync(criterionId);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That((asDate.MetaverseAttributeId, asDate.ObjectProperty, asDate.StringValue),
+                Is.EqualTo(((int?)null, (MetaverseObjectProperty?)MetaverseObjectProperty.LastUpdated, (string?)null)));
+            Assert.That(namesAsDate, Is.EqualTo(new[] { "Alice", "Dave" }));
+            Assert.That((asAttribute.MetaverseAttributeId, asAttribute.ObjectProperty, asAttribute.StringValue),
+                Is.EqualTo(((int?)ids.DepartmentAttrId, (MetaverseObjectProperty?)null, (string?)"Sales")));
+        }
+    }
+
+    [Test]
+    public async Task GetSearchedAttributesWithoutValues_ObjectDateCriterion_NamesNoAttributeForItAsync()
+    {
+        var ids = await SeedFiveDatedAsync();
+        var searchId = await PersistSearchAsync(ids.TypeId, Group(SearchGroupType.All, new[]
+        {
+            ObjectDate(MetaverseObjectProperty.LastUpdated, SearchComparisonType.GreaterThan, Utc(2030, 1, 1))
+        }));
+
+        await using var ctx = NewContext();
+        var jim = new JimApplication(new PostgresDataRepository(ctx));
+        var search = await jim.Search.GetPredefinedSearchAsync(searchId);
+
+        Assert.That(await jim.Search.GetSearchedAttributesWithoutValuesAsync(search!), Is.Empty);
+    }
+
+    [Test]
+    public async Task CascadeDeleteMetaverseAttribute_RemovesItsCriteriaAndKeepsObjectDateOnesAsync()
+    {
+        var ids = await SeedFiveDatedAsync();
+        var searchId = await PersistSearchAsync(ids.TypeId, Group(SearchGroupType.All, new[]
+        {
+            Text(ids.DepartmentAttrId, SearchComparisonType.Equals, "Finance"),
+            ObjectDate(MetaverseObjectProperty.LastUpdated, SearchComparisonType.HasNoValue)
+        }));
+
+        await using (var ctx = NewContext())
+            await new PostgresDataRepository(ctx).Metaverse.CascadeDeleteMetaverseAttributeAsync(ids.DepartmentAttrId);
+
+        await using var verify = NewContext();
+        var remaining = await verify.PredefinedSearchCriteria.ToListAsync();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(remaining.Select(c => c.ObjectProperty), Is.EqualTo(new MetaverseObjectProperty?[] { MetaverseObjectProperty.LastUpdated }));
+            Assert.That(await RunAndGetNamesAsync(searchId), Is.EqualTo(new[] { "Alice", "Dave" }));
+        }
+    }
+
+    [Test]
+    public async Task DeletingAMetaverseAttributeRow_CascadesToItsCriteriaAsync()
+    {
+        // The application removes the criteria itself; the foreign key is what stands behind it, and making the column
+        // optional must not have changed what it does.
+        await using var ctx = NewContext();
+        var onDelete = await ctx.Database
+            .SqlQuery<string>($"""
+                SELECT confdeltype::text AS "Value" FROM pg_constraint
+                WHERE contype = 'f' AND conrelid = '"PredefinedSearchCriteria"'::regclass AND confrelid = '"MetaverseAttributes"'::regclass
+                """)
+            .SingleAsync();
+
+        Assert.That(onDelete, Is.EqualTo("c"));
+    }
+
+    [TestCase(false, TestName = "CheckConstraint_CriterionNamingNeitherAttributeNorObjectDate_IsRefusedAsync")]
+    [TestCase(true, TestName = "CheckConstraint_CriterionNamingBothAttributeAndObjectDate_IsRefusedAsync")]
+    public async Task CheckConstraint_CriterionNotNamingExactlyOne_IsRefusedAsync(bool both)
+    {
+        var ids = await SeedFiveDatedAsync();
+        var criterion = new PredefinedSearchCriteria
+        {
+            MetaverseAttributeId = both ? ids.DepartmentAttrId : null,
+            ObjectProperty = both ? MetaverseObjectProperty.Created : null,
+            ComparisonType = SearchComparisonType.HasValue
+        };
+
+        var error = Assert.CatchAsync(() => PersistSearchAsync(ids.TypeId, Group(SearchGroupType.All, new[] { criterion })));
+
+        Assert.That(error!.ToString(), Does.Contain("CK_PredefinedSearchCriteria_OneAttributeOrDate"));
+    }
+
+    private async Task UpdateCriterionAsync(PredefinedSearchCriteria criterion, int? id = null)
+    {
+        if (id != null)
+            criterion.Id = id.Value;
+        await using var ctx = NewContext();
+        var jim = new JimApplication(new PostgresDataRepository(ctx));
+        await jim.Search.UpdatePredefinedSearchCriterionAsync(criterion);
+    }
+
+    private async Task<PredefinedSearchCriteria> ReadCriterionAsync(int id)
+    {
+        await using var ctx = NewContext();
+        return await ctx.PredefinedSearchCriteria.SingleAsync(c => c.Id == id);
+    }
 }

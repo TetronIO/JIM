@@ -2,11 +2,13 @@
 // Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
 using JIM.Application;
+using JIM.Application.Exceptions;
 using JIM.Application.Interfaces;
 using JIM.Data;
 using JIM.Data.Repositories;
 using JIM.Models.Activities;
 using JIM.Models.Core;
+using JIM.Models.Exceptions;
 using JIM.Models.Search;
 using JIM.Models.Security;
 using Moq;
@@ -87,7 +89,10 @@ public class PredefinedSearchConfigurationChangeCaptureTests
         _searchRepo.Setup(r => r.GetPredefinedSearchAsync(SearchId)).ReturnsAsync(search);
         SetupMaxVersion(0);
 
-        await _jim.Search.UpdatePredefinedSearchAsync(search, NewUser(), changeReason: "renamed search");
+        var user = NewUser();
+        await _jim.Search.UpdatePredefinedSearchAsync(search, user, changeReason: "renamed search");
+
+        AssertLastUpdatedBy(search, ActivityInitiatorType.User, user.Id);
 
         Assert.That(_completedActivity, Is.Not.Null);
         Assert.That(_completedActivity!.TargetType, Is.EqualTo(ActivityTargetType.PredefinedSearch));
@@ -112,6 +117,8 @@ public class PredefinedSearchConfigurationChangeCaptureTests
 
         await _jim.Search.UpdatePredefinedSearchAsync(search, changeReason: "seeded default");
 
+        AssertLastUpdatedBy(search, ActivityInitiatorType.System, null);
+
         Assert.That(_completedActivity, Is.Not.Null);
         Assert.That(_completedActivity!.InitiatedByType, Is.EqualTo(ActivityInitiatorType.System));
         Assert.That(_completedActivity!.InitiatedByName, Is.EqualTo("System"));
@@ -130,10 +137,36 @@ public class PredefinedSearchConfigurationChangeCaptureTests
         var initiatingKey = new ApiKey { Id = Guid.NewGuid(), Name = "provisioning-key" };
         await _jim.Search.UpdatePredefinedSearchAsync(search, initiatingKey, changeReason: "provisioned via API");
 
+        AssertLastUpdatedBy(search, ActivityInitiatorType.ApiKey, initiatingKey.Id);
+
         Assert.That(_completedActivity, Is.Not.Null);
         Assert.That(_completedActivity!.InitiatedByType, Is.EqualTo(ActivityInitiatorType.ApiKey));
         Assert.That(_completedActivity!.InitiatedById, Is.EqualTo(initiatingKey.Id));
         Assert.That(_completedActivity!.PredefinedSearchId, Is.EqualTo(SearchId));
+    }
+
+    private static void AssertLastUpdatedBy(PredefinedSearch search, ActivityInitiatorType type, Guid? id)
+    {
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(search.LastUpdated, Is.EqualTo(DateTime.UtcNow).Within(TimeSpan.FromMinutes(1)));
+            Assert.That(search.LastUpdatedByType, Is.EqualTo(type));
+            Assert.That(search.LastUpdatedById, Is.EqualTo(id));
+        }
+    }
+
+    // -- A URI lost to a concurrent write ----------------------------------------------------------------------------
+
+    [Test]
+    public void UpdatePredefinedSearchAsync_UriTakenMeanwhile_IsAConflictAndFailsTheActivity()
+    {
+        var search = BuildSearch(id: SearchId, name: "All Permanent Staff");
+        _searchRepo.Setup(r => r.UpdatePredefinedSearchAsync(search))
+            .ThrowsAsync(new NameNotUniqueException("taken", new InvalidOperationException()));
+
+        Assert.That(async () => await _jim.Search.UpdatePredefinedSearchAsync(search, NewUser()),
+            Throws.InstanceOf<NameConflictException>().With.Property(nameof(NameConflictException.IsUri)).True);
+        Assert.That(_completedActivity!.Status, Is.EqualTo(ActivityStatus.FailedWithError));
     }
 
     // -- RecordSeededPredefinedSearchBaselineAsync -------------------------------------------------------------------

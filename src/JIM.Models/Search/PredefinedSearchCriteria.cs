@@ -6,7 +6,8 @@ using JIM.Models.Core;
 namespace JIM.Models.Search;
 
 /// <summary>
-/// A single search criterion that compares a Metaverse attribute against a value using a specified comparison operator.
+/// A single search criterion that compares a Metaverse attribute, or a date of the Metaverse Object, against a value using a
+/// specified comparison operator. It names exactly one of the two.
 /// </summary>
 public class PredefinedSearchCriteria : ICriterionValues
 {
@@ -26,15 +27,20 @@ public class PredefinedSearchCriteria : ICriterionValues
     public SearchComparisonType ComparisonType { get; set; }
 
     /// <summary>
-    /// The Metaverse attribute that this criterion evaluates.
+    /// The Metaverse attribute that this criterion evaluates; null when it evaluates <see cref="ObjectProperty"/>.
     /// </summary>
-    public MetaverseAttribute MetaverseAttribute { get; set; } = null!;
+    public MetaverseAttribute? MetaverseAttribute { get; set; }
 
     /// <summary>
     /// The foreign key scalar for <see cref="MetaverseAttribute"/>. Prefer this over the
     /// navigation property for existence checks under AsNoTracking (see src/CLAUDE.md).
     /// </summary>
-    public int MetaverseAttributeId { get; set; }
+    public int? MetaverseAttributeId { get; set; }
+
+    /// <summary>
+    /// The date of the Metaverse Object that this criterion evaluates, instead of a Metaverse attribute.
+    /// </summary>
+    public MetaverseObjectProperty? ObjectProperty { get; set; }
 
     /// <summary>
     /// The value to compare against, for Text attributes.
@@ -100,19 +106,19 @@ public class PredefinedSearchCriteria : ICriterionValues
     public RelativeDateDirection? RelativeDirection { get; set; }
 
     /// <summary>
-    /// Gets the data type of the attribute being evaluated.
+    /// Gets the data type of what is being evaluated. A date of the Metaverse Object is a DateTime.
     /// </summary>
     public AttributeDataType? GetAttributeDataType()
     {
-        return MetaverseAttribute?.Type;
+        return ObjectProperty != null ? AttributeDataType.DateTime : MetaverseAttribute?.Type;
     }
 
     /// <summary>
-    /// Gets the name of the attribute being evaluated.
+    /// Gets the name of what is being evaluated: the attribute's, or the object date's.
     /// </summary>
     public string? GetAttributeName()
     {
-        return MetaverseAttribute?.Name;
+        return ObjectProperty?.ToString() ?? MetaverseAttribute?.Name;
     }
 
     public override string ToString()

@@ -111,7 +111,7 @@
     <comment>Tab text: the configuration change history.</comment>
   </data>
   <data name="FieldUri" xml:space="preserve">
-    <value>Uri</value>
+    <value>URI</value>
     <comment>Field label.</comment>
   </data>
   <data name="IsDefaultForObjectType" xml:space="preserve">
@@ -122,20 +122,12 @@
     <value>Disabled searches don't appear on the portal.</value>
     <comment>Caption under the Enabled switch.</comment>
   </data>
-  <data name="MetaverseAttributes" xml:space="preserve">
-    <value>Metaverse Attributes</value>
-    <comment>Heading of the panel listing the attributes shown in results.</comment>
-  </data>
-  <data name="MetaverseAttributesIntro" xml:space="preserve">
-    <value>These will be the attributes shown in the search results:</value>
-    <comment>Caption under the Metaverse Attributes heading.</comment>
-  </data>
   <data name="Criteria" xml:space="preserve">
     <value>Criteria</value>
     <comment>Heading of the criteria panel.</comment>
   </data>
   <data name="CriteriaIntro" xml:space="preserve">
-    <value>Criteria filter the objects this search returns. All criteria are combined with AND.</value>
+    <value>An object is listed when it matches any of these groups.</value>
     <comment>AND is the logical operator, matching the logic types of a Criteria Group.</comment>
   </data>
   <data name="AddCriteriaGroup" xml:space="preserve">
@@ -143,11 +135,11 @@
     <comment>Button text and dialog title.</comment>
   </data>
   <data name="NoCriteriaAlert" xml:space="preserve">
-    <value>This search has no criteria; it returns all {0} objects. Add a Criteria Group to start filtering.</value>
+    <value>No criteria: this search lists every {0}.</value>
     <comment>{0} is the name of the Metaverse Object Type, such as User.</comment>
   </data>
   <data name="BuiltInCriteriaTooltip" xml:space="preserve">
-    <value>Built-in Predefined Searches cannot be modified</value>
+    <value>The criteria of a built-in search can't be changed</value>
     <comment>Tooltip on disabled editing buttons.</comment>
   </data>
   <data name="LogicType" xml:space="preserve">
@@ -173,10 +165,6 @@
   <data name="MetaverseAttribute" xml:space="preserve">
     <value>Metaverse Attribute</value>
     <comment>Field label and tooltip of the attribute chip.</comment>
-  </data>
-  <data name="SelectMetaverseAttribute" xml:space="preserve">
-    <value>Please select a Metaverse attribute</value>
-    <comment>Placeholder of the attribute picker.</comment>
   </data>
   <data name="ComparisonType" xml:space="preserve">
     <value>Comparison Type</value>
@@ -253,5 +241,214 @@
   <data name="DeleteCriteriaFailed" xml:space="preserve">
     <value>Failed to delete criteria: {0}</value>
     <comment>Error snackbar. {0} is the reason.</comment>
+  </data>
+  <data name="NewSearch" xml:space="preserve">
+    <value>New Predefined Search</value>
+  </data>
+  <data name="HeadingNew" xml:space="preserve">
+    <value>New</value>
+  </data>
+  <data name="UriHelper" xml:space="preserve">
+    <value>The list opens at {0}</value>
+  </data>
+  <data name="NameRequired" xml:space="preserve">
+    <value>Name is required.</value>
+  </data>
+  <data name="UriRequired" xml:space="preserve">
+    <value>URI is required.</value>
+  </data>
+  <data name="UriFormat" xml:space="preserve">
+    <value>Use lower-case letters, numbers and single hyphens.</value>
+  </data>
+  <data name="UriTooLong" xml:space="preserve">
+    <value>Use {0} characters or fewer.</value>
+  </data>
+  <data name="UriReserved" xml:space="preserve">
+    <value>This URI is reserved. Choose another.</value>
+  </data>
+  <data name="NameTaken" xml:space="preserve">
+    <value>A Predefined Search named "{0}" already exists.</value>
+  </data>
+  <data name="UriTaken" xml:space="preserve">
+    <value>A Predefined Search with the URI "{0}" already exists.</value>
+  </data>
+  <data name="ObjectTypeHelper" xml:space="preserve">
+    <value>Can't be changed after the search is created.</value>
+  </data>
+  <data name="ObjectTypeFixedHelper" xml:space="preserve">
+    <value>Can't be changed.</value>
+  </data>
+  <data name="ObjectTypeRequired" xml:space="preserve">
+    <value>Object Type is required.</value>
+  </data>
+  <data name="UseAsDefault" xml:space="preserve">
+    <value>Use as the default list for {0}</value>
+  </data>
+  <data name="UseAsDefaultHint" xml:space="preserve">
+    <value>Shown when someone opens {0}.</value>
+  </data>
+  <data name="ChooseListedObjects" xml:space="preserve">
+    <value>Choose which {0} are listed.</value>
+  </data>
+  <data name="CriteriaNeedObjectType" xml:space="preserve">
+    <value>Choose an Object Type to add criteria.</value>
+  </data>
+  <data name="ColumnsNeedObjectType" xml:space="preserve">
+    <value>Choose an Object Type to choose columns.</value>
+  </data>
+  <data name="ColumnsAndSort" xml:space="preserve">
+    <value>Columns and sort</value>
+  </data>
+  <data name="ColumnsAndSortIntro" xml:space="preserve">
+    <value>What the list shows, and the order it opens in.</value>
+  </data>
+  <data name="Columns" xml:space="preserve">
+    <value>Columns</value>
+  </data>
+  <data name="ColumnsIntro" xml:space="preserve">
+    <value>Shown in the list in this order, followed by Created and Updated.</value>
+  </data>
+  <data name="ReorderCaption" xml:space="preserve">
+    <value>Drag to reorder. Created and Updated are always shown last.</value>
+  </data>
+  <data name="RemoveColumn" xml:space="preserve">
+    <value>Remove column</value>
+  </data>
+  <data name="RemoveColumnAriaLabel" xml:space="preserve">
+    <value>Remove the {0} column</value>
+  </data>
+  <data name="MoveColumnUpAriaLabel" xml:space="preserve">
+    <value>Move the {0} column up</value>
+  </data>
+  <data name="MoveColumnDownAriaLabel" xml:space="preserve">
+    <value>Move the {0} column down</value>
+  </data>
+  <data name="AddColumn" xml:space="preserve">
+    <value>Add a column</value>
+  </data>
+  <data name="ColumnsRequired" xml:space="preserve">
+    <value>Add at least one column.</value>
+  </data>
+  <data name="DefaultSort" xml:space="preserve">
+    <value>Default sort</value>
+  </data>
+  <data name="DefaultSortHelper" xml:space="preserve">
+    <value>The order the list opens in. Readers can still sort by any column.</value>
+  </data>
+  <data name="SortDirection" xml:space="preserve">
+    <value>Direction</value>
+  </data>
+  <data name="Ascending" xml:space="preserve">
+    <value>Ascending</value>
+  </data>
+  <data name="Descending" xml:space="preserve">
+    <value>Descending</value>
+  </data>
+  <data name="SortByImplicitDisplayName" xml:space="preserve">
+    <value>Display Name (not a column)</value>
+  </data>
+  <data name="SortEarliestFirst" xml:space="preserve">
+    <value>Earliest date first.</value>
+  </data>
+  <data name="SortLatestFirst" xml:space="preserve">
+    <value>Latest date first.</value>
+  </data>
+  <data name="SortAToZ" xml:space="preserve">
+    <value>A to Z.</value>
+  </data>
+  <data name="SortZToA" xml:space="preserve">
+    <value>Z to A.</value>
+  </data>
+  <data name="SortLowestFirst" xml:space="preserve">
+    <value>Lowest first.</value>
+  </data>
+  <data name="SortHighestFirst" xml:space="preserve">
+    <value>Highest first.</value>
+  </data>
+  <data name="SortNoFirst" xml:space="preserve">
+    <value>No before Yes.</value>
+  </data>
+  <data name="SortYesFirst" xml:space="preserve">
+    <value>Yes before No.</value>
+  </data>
+  <data name="SortSummaryAscending" xml:space="preserve">
+    <value>{0}, ascending</value>
+  </data>
+  <data name="SortSummaryDescending" xml:space="preserve">
+    <value>{0}, descending</value>
+  </data>
+  <data name="CreateSearch" xml:space="preserve">
+    <value>Create Predefined Search</value>
+  </data>
+  <data name="SearchCreated" xml:space="preserve">
+    <value>Predefined Search {0} created.</value>
+  </data>
+  <data name="CreateFailed" xml:space="preserve">
+    <value>Failed to create the Predefined Search: {0}</value>
+  </data>
+  <data name="LeaveCreateBody" xml:space="preserve">
+    <value>The new Predefined Search has not been created. If you leave this page, what you have entered is lost.</value>
+  </data>
+  <data name="ChangeTypeTitle" xml:space="preserve">
+    <value>Change Object Type?</value>
+  </data>
+  <data name="ChangeTypeBody" xml:space="preserve">
+    <value>Changing the Object Type resets the criteria and columns you have chosen.</value>
+  </data>
+  <data name="ChangeTypeConfirm" xml:space="preserve">
+    <value>Change and Reset</value>
+  </data>
+  <data name="OpenList" xml:space="preserve">
+    <value>Open List</value>
+  </data>
+  <data name="OpenListDisabledTooltip" xml:space="preserve">
+    <value>Enable the search to open its list.</value>
+  </data>
+  <data name="EditTitle" xml:space="preserve">
+    <value>Edit Predefined Search: {0}</value>
+  </data>
+  <data name="BuiltInEditInfo" xml:space="preserve">
+    <value>This search is built in. You can change its columns and default sort, but not its name, URI, Object Type or criteria.</value>
+  </data>
+  <data name="UriChangeWarning" xml:space="preserve">
+    <value>Links and bookmarks to the old address will stop working.</value>
+  </data>
+  <data name="SearchUpdated" xml:space="preserve">
+    <value>Predefined Search {0} updated.</value>
+  </data>
+  <data name="SearchDeleted" xml:space="preserve">
+    <value>Predefined Search {0} deleted.</value>
+  </data>
+  <data name="DeleteTitle" xml:space="preserve">
+    <value>Delete Predefined Search</value>
+  </data>
+  <data name="DeleteBody" xml:space="preserve">
+    <value>Delete {0}? Links and bookmarks to this list will stop working. The {1} in it are not affected.</value>
+  </data>
+  <data name="DeleteDefaultBody" xml:space="preserve">
+    <value>This is the default list for {0}, so {0} will no longer have one.</value>
+  </data>
+  <data name="DeleteFailed" xml:space="preserve">
+    <value>Failed to delete the Predefined Search: {0}</value>
+  </data>
+  <data name="FilterBy" xml:space="preserve">
+    <value>Filter by</value>
+    <comment>Field label: what a criterion tests, an attribute or a date of the object.</comment>
+  </data>
+  <data name="SelectFilterBy" xml:space="preserve">
+    <value>Please select an attribute or an object date</value>
+    <comment>Placeholder of the Filter by picker.</comment>
+  </data>
+  <data name="ObjectDatesHeading" xml:space="preserve">
+    <value>Object dates</value>
+    <comment>Heading in the Filter by picker, above Created and Updated.</comment>
+  </data>
+  <data name="MetaverseAttributesHeading" xml:space="preserve">
+    <value>Metaverse Attributes</value>
+    <comment>Heading in the Filter by picker, above the attributes.</comment>
+  </data>
+  <data name="ObjectDate" xml:space="preserve">
+    <value>Object date</value>
+    <comment>Tooltip of the clock on a criterion that tests Created or Updated.</comment>
   </data>
 </root>

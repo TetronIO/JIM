@@ -1194,7 +1194,21 @@ public class ConfigurationSnapshotService
         Add(children, "enabled", Render(search.IsEnabled), "Enabled");
         Add(children, "isDefaultForMetaverseObjectType", Render(search.IsDefaultForMetaverseObjectType), "Default for Metaverse Object Type");
         AddReference(children, "metaverseObjectTypeId", search.MetaverseObjectType?.Id, search.MetaverseObjectType?.Name, "Metaverse Object Type");
+        // Recorded only when set, so a snapshot taken before searches had a default sort does not read as changed.
+        if (search.DefaultSortAttributeId != null || search.DefaultSortProperty != null)
+        {
+            if (search.DefaultSortAttributeId != null)
+                AddReference(children, "defaultSortAttributeId", search.DefaultSortAttributeId, search.DefaultSortAttribute?.Name, "Default sort attribute");
+            else
+                AddEnum(children, "defaultSortProperty", search.DefaultSortProperty, "Default sort date");
+            Add(children, "defaultSortDescending", Render(search.DefaultSortDescending), "Default sort descending");
+        }
         children.Add(BuildPredefinedSearchResultAttributes(search.Attributes));
+        // Collection items are compared by id, ignoring order, so a reorder needs a value of its own. It is recorded only
+        // when the columns are not in the order they were added, so that earlier snapshots do not read as changed.
+        var columns = search.Attributes.OrderBy(a => a.Position).ThenBy(a => a.Id).ToList();
+        if (!columns.Select(a => a.Id).SequenceEqual(columns.Select(a => a.Id).Order()))
+            Add(children, "resultAttributeOrder", string.Join(", ", columns.Select(a => a.MetaverseAttribute.Name)), "Result Attribute order");
         children.Add(BuildPredefinedSearchCriteriaGroups(search.CriteriaGroups));
 
         return new ConfigurationSnapshot
@@ -1240,7 +1254,9 @@ public class ConfigurationSnapshotService
         foreach (var criterion in criteria.OrderBy(c => c.Id))
         {
             var children = new List<ConfigurationSnapshotNode>();
+            // A criterion names one or the other, and only the one it names is recorded.
             AddReference(children, "metaverseAttributeId", criterion.MetaverseAttributeId, criterion.MetaverseAttribute?.Name, "Metaverse Attribute");
+            AddEnum(children, "objectProperty", criterion.ObjectProperty, "Object date");
             AddEnum(children, "comparisonType", criterion.ComparisonType, "Comparison");
             Add(children, "stringValue", criterion.StringValue, "Value");
             Add(children, "intValue", Render(criterion.IntValue), "Value");

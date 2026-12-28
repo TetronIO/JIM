@@ -2,9 +2,9 @@
 @attribute [Authorize(Roles = "Administrator")]
 @using System.Globalization
 @using JIM.Models.Activities
+@using JIM.Application.Exceptions
 @using JIM.Models.Core
 @using JIM.Models.Search
-@using JIM.Utilities
 @using JIM.Web.Models
 @using JIM.Web.Pages.Admin.Components
 @inject IJimApplicationFactory JimFactory
@@ -31,88 +31,80 @@
 
 @if (_predefinedSearch != null)
 {
-    // Captured once here (rather than dereferencing _predefinedSearch again inside RenderGroupHeader/RenderCriteria
-    // below) because nullable-flow narrowing on a field does not survive an intervening method call.
-    var predefinedSearchBuiltIn = _predefinedSearch.BuiltIn;
-
     <NavigableMudTabs TabPanelsClass="pt-6">
 
         <MudTabPanel Text="@SearchText.Details">
-    <SectionStack>
-    <MudPaper Class="pa-4" Outlined="true">
-        <SectionStack>
-        <MudText Typo="Typo.h5">@SearchText.Details</MudText>
-        <div>
-        <MudGrid Spacing="4">
-            <MudItem xs="12" sm="6" md="4">
-                <MudField Label="@CommonText.ColumnName" Variant="Variant.Outlined">@_predefinedSearch.Name</MudField>
-            </MudItem>
-            <MudItem xs="12" sm="6" md="4">
-                <MudField Label="@SearchText.FieldUri" Variant="Variant.Outlined">@_predefinedSearch.Uri</MudField>
-            </MudItem>
-            <MudItem xs="12" sm="6" md="4">
-                <MudField Label="@SearchText.ColumnObjectType" Variant="Variant.Outlined">@_predefinedSearch.MetaverseObjectType.Name</MudField>
-            </MudItem>
-            <MudItem xs="12" sm="6" md="4">
-                <MudField Label="@SearchText.IsDefaultForObjectType" Variant="Variant.Outlined">@(_predefinedSearch.IsDefaultForMetaverseObjectType ? SearchText.Yes : SearchText.No)</MudField>
-            </MudItem>
-            <MudItem xs="12" sm="6" md="4">
-                <MudField Label="@SearchText.ColumnBuiltIn" Variant="Variant.Outlined">@(_predefinedSearch.BuiltIn ? SearchText.Yes : SearchText.No)</MudField>
-            </MudItem>
-            <MudItem xs="12" sm="6" md="4">
-                <MudSwitch T="bool" Value="_predefinedSearch.IsEnabled" Color="Color.Success"
-                           Label="@CommonText.Enabled" ValueChanged="async (bool val) => await ToggleEnabledAsync(val)" />
-                <MudText Typo="Typo.caption" Class="mud-text-secondary">@SearchText.DisabledSearchesHint</MudText>
-            </MudItem>
-        </MudGrid>
-        </div>
-        </SectionStack>
-    </MudPaper>
-
-    <MudPaper Class="pa-4" Outlined="true">
-        <SectionStack>
-        <div class="jim-line-stack">
-            <MudText Typo="Typo.h5">@SearchText.MetaverseAttributes</MudText>
-            <MudText Typo="Typo.subtitle1" Class="mud-text-secondary">@SearchText.MetaverseAttributesIntro</MudText>
-        </div>
-        <div>
-            @foreach (var psa in _predefinedSearch.Attributes)
-            {
-                <MudChip T="string" Color="Color.Primary">@psa.MetaverseAttribute.Name</MudChip>
-            }
-        </div>
-        </SectionStack>
-    </MudPaper>
-
-    <MudPaper Class="pa-4" Outlined="true">
-        <SectionStack>
-        <div class="d-flex justify-space-between align-center">
-            <div>
-                <MudText Typo="Typo.h5">@SearchText.Criteria</MudText>
-                <MudText Typo="Typo.subtitle1" Class="mud-text-secondary">@SearchText.CriteriaIntro</MudText>
-            </div>
-            <MudTooltip Text="@BuiltInCriteriaTooltipText" Arrow="true" Placement="Placement.Top" Disabled="!predefinedSearchBuiltIn">
-                <MudButton StartIcon="@Icons.Material.Filled.Add" Variant="Variant.Filled" Color="Color.Primary"
-                           OnClick="HandleOpenAddGroupDialog" DropShadow="false" Disabled="predefinedSearchBuiltIn">@SearchText.AddCriteriaGroup</MudButton>
-            </MudTooltip>
-        </div>
-
-        @if (_predefinedSearch.CriteriaGroups.Count == 0)
-        {
-            <MudAlert Severity="Severity.Info">@string.Format(CultureInfo.CurrentCulture, SearchText.NoCriteriaAlert, _predefinedSearch.MetaverseObjectType.Name)</MudAlert>
-        }
-        else
-        {
             <SectionStack>
-                @foreach (var criteriaGroup in _predefinedSearch.CriteriaGroups.OrderBy(g => g.Position))
-                {
-                    @RenderGroup(criteriaGroup, predefinedSearchBuiltIn, nested: false)
-                }
+                <div class="d-flex flex-wrap align-center gap-3">
+                    <MudButton Variant="Variant.Filled" DropShadow="false" StartIcon="@Icons.Material.Filled.Edit" OnClick="EditAsync">@CommonText.Edit</MudButton>
+                    <MudTooltip Text="@SearchText.OpenListDisabledTooltip" Disabled="_predefinedSearch.IsEnabled" Arrow="true" Placement="Placement.Top">
+                        <MudButton Variant="Variant.Filled" DropShadow="false" StartIcon="@Icons.Material.Filled.List"
+                                   Href="@ListPath" Disabled="!_predefinedSearch.IsEnabled">@SearchText.OpenList</MudButton>
+                    </MudTooltip>
+                    <MudSpacer />
+                    @if (!_predefinedSearch.BuiltIn)
+                    {
+                        <MudButton Variant="Variant.Outlined" Color="Color.Error" StartIcon="@Icons.Material.Filled.Delete" OnClick="DeleteAsync">@CommonText.Delete</MudButton>
+                    }
+                </div>
+
+                <MudPaper Class="pa-4" Outlined="true">
+                    <SectionStack>
+                        <MudText Typo="Typo.h5">@SearchText.Details</MudText>
+                        <div>
+                            <MudGrid Spacing="4">
+                                <MudItem xs="12" sm="6" md="4">
+                                    <MudField Label="@CommonText.ColumnName" Variant="Variant.Outlined">@_predefinedSearch.Name</MudField>
+                                </MudItem>
+                                <MudItem xs="12" sm="6" md="4">
+                                    <MudField Label="@SearchText.FieldUri" Variant="Variant.Outlined">@_predefinedSearch.Uri</MudField>
+                                </MudItem>
+                                <MudItem xs="12" sm="6" md="4">
+                                    <MudField Label="@SearchText.ColumnObjectType" Variant="Variant.Outlined">@_predefinedSearch.MetaverseObjectType.Name</MudField>
+                                </MudItem>
+                                <MudItem xs="12" sm="6" md="4">
+                                    <MudField Label="@SearchText.DefaultSort" Variant="Variant.Outlined">@DefaultSortSummary</MudField>
+                                </MudItem>
+                                <MudItem xs="12" sm="6" md="4">
+                                    <MudField Label="@SearchText.IsDefaultForObjectType" Variant="Variant.Outlined">@(_predefinedSearch.IsDefaultForMetaverseObjectType ? SearchText.Yes : SearchText.No)</MudField>
+                                </MudItem>
+                                <MudItem xs="12" sm="6" md="4">
+                                    <MudField Label="@SearchText.ColumnBuiltIn" Variant="Variant.Outlined">@(_predefinedSearch.BuiltIn ? SearchText.Yes : SearchText.No)</MudField>
+                                </MudItem>
+                                <MudItem xs="12">
+                                    <MudSwitch @key="_switchRevision" T="bool" Value="_predefinedSearch.IsEnabled" Color="Color.Success"
+                                               Label="@CommonText.Enabled" ValueChanged="async (bool val) => await ToggleEnabledAsync(val)" />
+                                    <MudText Typo="Typo.caption" Class="mud-text-secondary">@SearchText.DisabledSearchesHint</MudText>
+                                </MudItem>
+                            </MudGrid>
+                        </div>
+                    </SectionStack>
+                </MudPaper>
+
+                <MudPaper Class="pa-4" Outlined="true">
+                    <PredefinedSearchCriteriaEditor Groups="_predefinedSearch.CriteriaGroups" Attributes="_objectTypeAttributes"
+                                                    Intro="@SearchText.CriteriaIntro"
+                                                    EmptyText="@string.Format(CultureInfo.CurrentCulture, SearchText.NoCriteriaAlert, _predefinedSearch.MetaverseObjectType.Name)"
+                                                    ReadOnly="_predefinedSearch.BuiltIn" PrimaryAddGroup="true"
+                                                    OnAddGroup="AddGroupAsync" OnRemoveGroup="RemoveGroupAsync"
+                                                    OnAddCriterion="AddCriterionAsync" OnUpdateCriterion="UpdateCriterionAsync" OnRemoveCriterion="RemoveCriterionAsync" />
+                </MudPaper>
+
+                <MudPaper Class="pa-4" Outlined="true">
+                    <SectionStack>
+                        <div class="jim-line-stack">
+                            <MudText Typo="Typo.h5">@SearchText.Columns</MudText>
+                            <MudText Typo="Typo.subtitle1" Class="mud-text-secondary">@SearchText.ColumnsIntro</MudText>
+                        </div>
+                        <div class="d-flex flex-wrap gap-2">
+                            @foreach (var psa in _predefinedSearch.Attributes.OrderBy(a => a.Position))
+                            {
+                                <MudChip T="string" Color="Color.Primary">@psa.MetaverseAttribute.Name</MudChip>
+                            }
+                        </div>
+                    </SectionStack>
+                </MudPaper>
             </SectionStack>
-        }
-        </SectionStack>
-    </MudPaper>
-    </SectionStack>
         </MudTabPanel>
 
         <MudTabPanel Text="@SearchText.Changes" BadgeData="@(_changeCount > 0 ? _changeCount.ToString("N0") : null)" BadgeColor="Color.Primary">
@@ -120,79 +112,9 @@
         </MudTabPanel>
 
     </NavigableMudTabs>
-
-    @* ─── Add Criteria Group dialog ─── *@
-    <MudDialog @bind-Visible="_addGroupDialogVisible" Options="_dialogOptions">
-        <TitleContent>
-            <MudText Typo="Typo.h6"><MudIcon Icon="@Icons.Material.Filled.AccountTree" Class="mr-3" /> @SearchText.AddCriteriaGroup</MudText>
-        </TitleContent>
-        <DialogContent>
-            <MudSelect T="string" Label="@SearchText.LogicType" Required="true" Variant="Variant.Outlined" @bind-Value="_newGroupType"
-                       ToStringFunc="@(name => EnumDisplay.NameForDisplay<SearchGroupType>(name))">
-                @foreach (var type in Enum.GetValues<SearchGroupType>())
-                {
-                    <MudSelectItem Value="@type.ToString()">@type.ForDisplay()</MudSelectItem>
-                }
-            </MudSelect>
-        </DialogContent>
-        <DialogActions>
-            <MudButton DropShadow="false" OnClick="@(() => _addGroupDialogVisible = false)" Class="me-2">@CommonText.Cancel</MudButton>
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="string.IsNullOrEmpty(_newGroupType)" OnClick="HandleAddGroupAsync" DropShadow="false">@SearchText.AddGroup</MudButton>
-        </DialogActions>
-    </MudDialog>
-
-    @* ─── Add/Edit Criteria dialog ─── *@
-    <MudDialog @bind-Visible="_addCriteriaDialogVisible" Options="_dialogOptions">
-        <TitleContent>
-            <MudText Typo="Typo.h6"><MudIcon Icon="@Icons.Material.Filled.Compare" Class="mr-3" /> @(_editingCriterionId.HasValue ? SearchText.EditCriteria : SearchText.AddCriteria)</MudText>
-        </TitleContent>
-        <DialogContent>
-            @if (_newCriterion != null)
-            {
-                <FieldStack>
-                <MudSelect T="MetaverseAttribute"
-                           Value="_newCriterionAttribute"
-                           ValueChanged="HandleAttributeSelection"
-                           Label="@SearchText.MetaverseAttribute"
-                           Placeholder="@SearchText.SelectMetaverseAttribute"
-                           Required="true"
-                           Variant="Variant.Outlined"
-                           ToStringFunc="@(a => a?.Name ?? string.Empty)">
-                    @foreach (var attr in _objectTypeAttributes.OrderBy(a => a.Name))
-                    {
-                        <MudSelectItem Value="@attr">@attr.Name</MudSelectItem>
-                    }
-                </MudSelect>
-
-                @if (_newCriterionAttribute != null)
-                {
-                    <MudSelect T="SearchComparisonType?"
-                               @bind-Value="NewCriterionComparisonType"
-                               Label="@SearchText.ComparisonType"
-                               Placeholder="@SearchText.SelectComparisonType"
-                               Required="true"
-                               Variant="Variant.Outlined">
-                        @foreach (var op in CriterionOperatorOptions.ForType(_newCriterionAttribute.Type, CriterionContext.PredefinedSearch))
-                        {
-                            <MudSelectItem T="SearchComparisonType?" Value="@op.Operator">@op.Label</MudSelectItem>
-                        }
-                    </MudSelect>
-
-                    <CriterionValueEditor Criterion="_newCriterion" AttributeType="_newCriterionAttribute.Type" OnChanged="StateHasChanged" />
-                }
-                </FieldStack>
-            }
-        </DialogContent>
-        <DialogActions>
-            <MudButton DropShadow="false" OnClick="@(() => _addCriteriaDialogVisible = false)" Class="me-2">@CommonText.Cancel</MudButton>
-            <MudButton Disabled="DisableAddCriteriaButton()" Variant="Variant.Filled" DropShadow="false" Color="Color.Primary" OnClick="HandleSaveCriterionAsync">@(_editingCriterionId.HasValue ? SearchText.Save : SearchText.AddCriteria)</MudButton>
-        </DialogActions>
-    </MudDialog>
 }
 
 @code {
-    private static string BuiltInCriteriaTooltipText => SearchText.BuiltInCriteriaTooltip;
-
     [Parameter]
     public string? Uri { get; set; }
 
@@ -200,340 +122,185 @@
     private Task<AuthenticationState>? AuthenticationStateTask { get; set; }
 
     private PredefinedSearch? _predefinedSearch;
-    private List<BreadcrumbItem> _breadcrumbs = null!;
+    private List<BreadcrumbItem> _breadcrumbs = [];
     private int _changeCount;
 
-    // Attributes of the search's Metaverse Object Type, for the criterion attribute picker.
-    private List<MetaverseAttribute> _objectTypeAttributes = new();
+    // A switch keeps the position it was clicked to even when nothing was saved, so it is drawn afresh after each attempt.
+    private int _switchRevision;
 
-    private readonly DialogOptions _dialogOptions = new() { FullWidth = true };
+    // The search's Metaverse Object Type: its Metaverse Attributes are what criteria and columns are chosen from.
+    private MetaverseObjectType? _objectType;
+    private List<MetaverseAttribute> _objectTypeAttributes = [];
 
-    // Add Criteria Group dialog state.
-    private bool _addGroupDialogVisible;
-    private string? _newGroupType;
-    private int? _addGroupParentId;
+    private string ListPath => PredefinedSearchUriRules.ListPath(_objectType?.PluralName ?? _predefinedSearch!.MetaverseObjectType.PluralName, _predefinedSearch!.Uri);
 
-    // Add/Edit Criteria dialog state.
-    private bool _addCriteriaDialogVisible;
-    private int _addCriteriaGroupId;
-    private int? _editingCriterionId;
-    private PredefinedSearchCriteria? _newCriterion;
-    private MetaverseAttribute? _newCriterionAttribute;
-
-    // Adapter that maps the model's NotSet sentinel to null at the binding boundary, so the
-    // Comparison Type select shows its placeholder (and enforces Required) until the user chooses.
-    private SearchComparisonType? NewCriterionComparisonType
+    private string DefaultSortSummary
     {
-        get => _newCriterion is { ComparisonType: not SearchComparisonType.NotSet } c ? c.ComparisonType : null;
-        set { if (_newCriterion != null) _newCriterion.ComparisonType = value ?? SearchComparisonType.NotSet; }
+        get
+        {
+            var search = _predefinedSearch!;
+            var name = search.DefaultSortProperty is { } property
+                ? ObjectDateNames.Of(property)
+                : search.DefaultSortAttribute?.Name ?? Constants.BuiltInAttributes.DisplayName;
+            var descending = (search.DefaultSortProperty != null || search.DefaultSortAttributeId != null) && search.DefaultSortDescending;
+            return string.Format(CultureInfo.CurrentCulture, descending ? SearchText.SortSummaryDescending : SearchText.SortSummaryAscending, name);
+        }
     }
 
-    // ─── Render helpers (shared by groups at every depth) ───
-
-    // Groups nest to any depth, as the REST API and PowerShell allow, so a group renders its own child groups through
-    // this same fragment and every group offers both adds.
-    private RenderFragment RenderGroup(PredefinedSearchCriteriaGroup group, bool builtIn, bool nested) =>@<MudPaper Class="@(nested ? "pa-5 ml-6" : "pa-5")" Outlined="true">
-        <SectionStack>
-        @RenderGroupHeader(group, builtIn)
-        @RenderCriteria(group, builtIn)
-
-        <div>
-            <MudTooltip Text="@BuiltInCriteriaTooltipText" Arrow="true" Placement="Placement.Top" Disabled="!builtIn">
-                <MudButton StartIcon="@Icons.Material.Filled.Add" Variant="Variant.Filled" Class="me-3"
-                           OnClick="@(() => HandleOpenAddCriteriaDialog(group.Id))" DropShadow="false" Disabled="builtIn">@SearchText.AddCriteria</MudButton>
-            </MudTooltip>
-            <MudTooltip Text="@BuiltInCriteriaTooltipText" Arrow="true" Placement="Placement.Top" Disabled="!builtIn">
-                <MudButton StartIcon="@Icons.Material.Filled.AccountTree" Variant="Variant.Filled"
-                           OnClick="@(() => HandleOpenAddChildGroupDialog(group.Id))" DropShadow="false" Disabled="builtIn">@SearchText.AddCriteriaGroup</MudButton>
-            </MudTooltip>
-        </div>
-
-        @foreach (var childGroup in group.ChildGroups.OrderBy(g => g.Position))
-        {
-            @RenderGroup(childGroup, builtIn, nested: true)
-        }
-        </SectionStack>
-    </MudPaper>;
-
-    private RenderFragment RenderGroupHeader(PredefinedSearchCriteriaGroup group, bool builtIn) =>@<div class="d-flex justify-space-between align-center">
-        <MudText Typo="Typo.overline"><span class="mud-text-secondary">@SearchText.CriteriaGroupHeading</span> @group.Type.ForDisplay().ToUpper()</MudText>
-        <MudTooltip Text="@(builtIn ? BuiltInCriteriaTooltipText : SearchText.DeleteGroupTooltip)" Arrow="true" Placement="Placement.Top">
-            <MudIconButton Icon="@Icons.Material.Outlined.Delete" Variant="Variant.Filled" Color="Color.Error" Size="Size.Small" DropShadow="false"
-                           aria-label="@SearchText.DeleteGroupAriaLabel" OnClick="@(() => HandleDeleteGroupAsync(group.Id))" Disabled="builtIn" />
-        </MudTooltip>
-    </div>;
-
-    private RenderFragment RenderCriteria(PredefinedSearchCriteriaGroup group, bool builtIn) =>@<FieldStack>
-        @if (group.Criteria.Count == 0)
-        {
-            <MudAlert Severity="Severity.Info">@SearchText.NoCriteriaInGroup</MudAlert>
-        }
-        @foreach (var criteria in group.Criteria)
-        {
-            <div class="d-flex align-center">
-                <MudChip T="string">
-                    <AvatarContent>
-                        @* object-chip: exempt - names an Attribute, not an object; AttributeChip migration debt *@
-                        <MudTooltip Text="@SearchText.MetaverseAttribute" Arrow="true" Placement="Placement.Top">
-                            <MudAvatar Color="Color.Primary">MV</MudAvatar>
-                        </MudTooltip>
-                    </AvatarContent>
-                    <ChildContent>@criteria.GetAttributeName()</ChildContent>
-                </MudChip>
-                <MudChip T="string">@FriendlyComparison(criteria)</MudChip>
-                @if (SearchComparisonOperators.TakesValue(criteria.ComparisonType))
-                {
-                    <MudChip T="string">@criteria.ToString()</MudChip>
-                }
-                <MudTooltip Text="@(builtIn ? BuiltInCriteriaTooltipText : SearchText.EditCriteriaTooltip)" Arrow="true" Placement="Placement.Top">
-                    <MudIconButton Icon="@Icons.Material.Outlined.Edit" Size="Size.Small" DropShadow="false"
-                                   aria-label="@SearchText.EditCriteriaAriaLabel" OnClick="@(() => HandleOpenEditCriteriaDialog(criteria))" Disabled="builtIn" />
-                </MudTooltip>
-                <MudTooltip Text="@(builtIn ? BuiltInCriteriaTooltipText : SearchText.DeleteCriteriaTooltip)" Arrow="true" Placement="Placement.Top">
-                    <MudIconButton Icon="@Icons.Material.Outlined.Delete" Size="Size.Small" DropShadow="false" Disabled="builtIn"
-                                   aria-label="@SearchText.DeleteCriteriaAriaLabel" OnClick="@(() => HandleDeleteCriterionAsync(criteria.Id))" />
-                </MudTooltip>
-            </div>
-        }
-    </FieldStack>;
-
-    protected override async Task OnInitializedAsync()
+    protected override async Task OnParametersSetAsync()
     {
+        // An edit that changes the URI moves this page to the new address with the search already in hand.
+        if (_predefinedSearch != null && string.Equals(_predefinedSearch.Uri, Uri, StringComparison.OrdinalIgnoreCase))
+            return;
+
         if (string.IsNullOrEmpty(Uri))
         {
-            // no predefined search parameter passed in, redirect to index page
-            NavManager.NavigateTo("../");
+            NavManager.NavigateTo("/admin/predefined-searches");
             return;
         }
 
         using var jim = JimFactory.Create();
-        _predefinedSearch = await jim.Search.GetPredefinedSearchAsync(Uri);
-        if (_predefinedSearch == null)
+        var search = await jim.Search.GetPredefinedSearchAsync(Uri);
+        if (search == null)
         {
-            // predefined search not found, redirect to index page
-            NavManager.NavigateTo("../");
+            NavManager.NavigateTo("/admin/predefined-searches");
             return;
         }
 
-        // Load the object type's attributes so the criterion editor can offer them.
-        var objectType = await jim.Metaverse.GetMetaverseObjectTypeAsync(_predefinedSearch.MetaverseObjectType.Id, includeChildObjects: true);
-        _objectTypeAttributes = objectType?.Attributes ?? new List<MetaverseAttribute>();
+        await ShowAsync(jim, search);
+    }
 
-        _breadcrumbs = new List<BreadcrumbItem>
-        {
+    private async Task ShowAsync(JimApplication jim, PredefinedSearch search)
+    {
+        _predefinedSearch = search;
+        _objectType = await jim.Metaverse.GetMetaverseObjectTypeAsync(search.MetaverseObjectType.Id, includeChildObjects: true);
+        _objectTypeAttributes = _objectType?.Attributes ?? [];
+        _breadcrumbs =
+        [
             new(LayoutText.NavHome, href: "/", icon: Icons.Material.Filled.Home),
             new(LayoutText.NavAdministration, href: "/admin"),
             new(SearchText.PredefinedSearches, href: "/admin/predefined-searches/"),
-            new(_predefinedSearch.Name, href: null, disabled: true)
-        };
-
-        _changeCount = (await jim.ChangeHistory.GetConfigurationChangeHistoryAsync(ActivityTargetType.PredefinedSearch, _predefinedSearch.Id, 1, 1)).TotalResults;
+            new(search.Name, href: null, disabled: true)
+        ];
+        await LoadChangeCountAsync(jim);
     }
 
+    private async Task LoadChangeCountAsync(JimApplication jim) =>
+        _changeCount = (await jim.ChangeHistory.GetConfigurationChangeHistoryAsync(ActivityTargetType.PredefinedSearch, _predefinedSearch!.Id, 1, 1)).TotalResults;
+
+    // By id, so a URI changed elsewhere does not lose the page its search.
     private async Task ReloadAsync()
     {
-        if (string.IsNullOrEmpty(Uri))
-            return;
-
         using var jim = JimFactory.Create();
-        _predefinedSearch = await jim.Search.GetPredefinedSearchAsync(Uri);
-        if (_predefinedSearch != null)
+        var search = await jim.Search.GetPredefinedSearchAsync(_predefinedSearch!.Id);
+        if (search == null)
         {
-            // Criteria group/criterion edits roll up into the owning search's configuration history too, so refresh
-            // the Changes tab badge whenever the search is reloaded, not just after the main Save.
-            _changeCount = (await jim.ChangeHistory.GetConfigurationChangeHistoryAsync(ActivityTargetType.PredefinedSearch, _predefinedSearch.Id, 1, 1)).TotalResults;
-        }
-    }
-
-    // ─── Criteria group operations ───
-
-    private void HandleOpenAddGroupDialog()
-    {
-        _addGroupParentId = null;
-        _newGroupType = SearchGroupType.All.ToString();
-        _addGroupDialogVisible = true;
-    }
-
-    private void HandleOpenAddChildGroupDialog(int parentGroupId)
-    {
-        _addGroupParentId = parentGroupId;
-        _newGroupType = SearchGroupType.Any.ToString();
-        _addGroupDialogVisible = true;
-    }
-
-    private async Task HandleAddGroupAsync()
-    {
-        if (_predefinedSearch == null || string.IsNullOrEmpty(_newGroupType))
+            Snackbar.Add(SearchText.SearchNoLongerExists, Severity.Error);
+            NavManager.NavigateTo("/admin/predefined-searches");
             return;
-
-        var type = (SearchGroupType)Enum.Parse(typeof(SearchGroupType), _newGroupType);
-
-        // Position among siblings: child groups order within their parent, top-level groups among themselves.
-        int position;
-        if (_addGroupParentId.HasValue)
-        {
-            var parent = FindGroup(_predefinedSearch.CriteriaGroups, _addGroupParentId.Value);
-            position = parent?.ChildGroups.Count ?? 0;
-        }
-        else
-        {
-            position = _predefinedSearch.CriteriaGroups.Count;
         }
 
+        await ShowAsync(jim, search);
+    }
+
+    // ─── Criteria ───
+
+    private Task<bool> AddGroupAsync(PredefinedSearchCriteriaGroup? parent, SearchGroupType type)
+    {
+        var siblings = parent?.ChildGroups ?? _predefinedSearch!.CriteriaGroups;
+        return ChangeCriteriaAsync((jim, user) => jim.Search.CreatePredefinedSearchCriteriaGroupAsync(_predefinedSearch!.Id, parent?.Id, type, siblings.Count, user),
+            SearchText.CriteriaGroupAdded, SearchText.AddGroupFailed);
+    }
+
+    private Task RemoveGroupAsync(PredefinedSearchCriteriaGroup group) =>
+        ChangeCriteriaAsync((jim, user) => jim.Search.DeletePredefinedSearchCriteriaGroupAsync(group.Id, user),
+            SearchText.CriteriaGroupDeleted, SearchText.DeleteGroupFailed);
+
+    private Task<bool> AddCriterionAsync(PredefinedSearchCriteriaGroup? group, PredefinedSearchCriteria criterion)
+    {
+        // Saved by the Metaverse Attribute's id; the object it came with belongs to the page, not to this save.
+        criterion.MetaverseAttribute = null!;
+        return ChangeCriteriaAsync(async (jim, user) =>
+        {
+            var groupId = group?.Id ?? (await jim.Search.CreatePredefinedSearchCriteriaGroupAsync(_predefinedSearch!.Id, null, SearchGroupType.All, 0, user)).Id;
+            await jim.Search.CreatePredefinedSearchCriterionAsync(groupId, criterion, user);
+        }, SearchText.CriteriaAdded, SearchText.SaveCriteriaFailed);
+    }
+
+    private Task<bool> UpdateCriterionAsync(PredefinedSearchCriteria existing, PredefinedSearchCriteria edited)
+    {
+        edited.MetaverseAttribute = null!;
+        return ChangeCriteriaAsync((jim, user) => jim.Search.UpdatePredefinedSearchCriterionAsync(edited, user),
+            SearchText.CriteriaUpdated, SearchText.SaveCriteriaFailed);
+    }
+
+    private Task RemoveCriterionAsync((PredefinedSearchCriteriaGroup Group, PredefinedSearchCriteria Criterion) target) =>
+        ChangeCriteriaAsync((jim, user) => jim.Search.DeletePredefinedSearchCriterionAsync(target.Criterion.Id, user),
+            SearchText.CriteriaDeleted, SearchText.DeleteCriteriaFailed);
+
+    private async Task<bool> ChangeCriteriaAsync(Func<JimApplication, MetaverseObject, Task> change, string succeeded, string failedFormat)
+    {
+        var changed = false;
         try
         {
             using var jim = JimFactory.Create();
-            await jim.Search.CreatePredefinedSearchCriteriaGroupAsync(_predefinedSearch.Id, _addGroupParentId, type, position);
-            _addGroupDialogVisible = false;
-            await ReloadAsync();
-            Snackbar.Add(SearchText.CriteriaGroupAdded, Severity.Success);
+            await change(jim, await Helpers.GetUserAsync(jim, AuthenticationStateTask));
+            changed = true;
         }
         catch (ArgumentException ex)
         {
-            Snackbar.Add(string.Format(CultureInfo.CurrentCulture, SearchText.AddGroupFailed, ex.Message), Severity.Error);
+            Snackbar.Add(string.Format(CultureInfo.CurrentCulture, failedFormat, ex.ToDisplayText()), Severity.Error);
         }
+
+        // Reloaded on a refusal too: adding the first criterion makes its group first, which may have been saved.
+        await ReloadAsync();
+        StateHasChanged();
+        if (changed)
+            Snackbar.Add(succeeded, Severity.Success);
+        return changed;
     }
 
-    private static PredefinedSearchCriteriaGroup? FindGroup(IEnumerable<PredefinedSearchCriteriaGroup> groups, int groupId)
-    {
-        foreach (var group in groups)
-        {
-            if (group.Id == groupId)
-                return group;
-            var match = FindGroup(group.ChildGroups, groupId);
-            if (match != null)
-                return match;
-        }
-        return null;
-    }
+    // ─── The search itself ───
 
-    private async Task HandleDeleteGroupAsync(int groupId)
+    private async Task EditAsync()
     {
-        try
-        {
-            using var jim = JimFactory.Create();
-            await jim.Search.DeletePredefinedSearchCriteriaGroupAsync(groupId);
-            await ReloadAsync();
-            Snackbar.Add(SearchText.CriteriaGroupDeleted, Severity.Success);
-        }
-        catch (ArgumentException ex)
-        {
-            Snackbar.Add(string.Format(CultureInfo.CurrentCulture, SearchText.DeleteGroupFailed, ex.Message), Severity.Error);
-        }
-    }
-
-    // ─── Criterion operations ───
-
-    private void HandleOpenAddCriteriaDialog(int groupId)
-    {
-        _addCriteriaGroupId = groupId;
-        _editingCriterionId = null;
-        _newCriterion = new PredefinedSearchCriteria();
-        _newCriterionAttribute = null;
-        _addCriteriaDialogVisible = true;
-    }
-
-    private void HandleOpenEditCriteriaDialog(PredefinedSearchCriteria criteria)
-    {
-        _editingCriterionId = criteria.Id;
-        // Work on a copy so cancelling the dialog leaves the displayed criterion untouched.
-        _newCriterion = new PredefinedSearchCriteria
-        {
-            Id = criteria.Id,
-            ComparisonType = criteria.ComparisonType,
-            MetaverseAttributeId = criteria.MetaverseAttribute?.Id ?? criteria.MetaverseAttributeId,
-            StringValue = criteria.StringValue,
-            IntValue = criteria.IntValue,
-            LongValue = criteria.LongValue,
-            DecimalValue = criteria.DecimalValue,
-            DateTimeValue = criteria.DateTimeValue,
-            BoolValue = criteria.BoolValue,
-            GuidValue = criteria.GuidValue,
-            CaseSensitive = criteria.CaseSensitive,
-            ValueMode = criteria.ValueMode,
-            RelativeCount = criteria.RelativeCount,
-            RelativeUnit = criteria.RelativeUnit,
-            RelativeDirection = criteria.RelativeDirection
-        };
-        var attributeId = criteria.MetaverseAttribute?.Id ?? criteria.MetaverseAttributeId;
-        _newCriterionAttribute = _objectTypeAttributes.FirstOrDefault(a => a.Id == attributeId) ?? criteria.MetaverseAttribute;
-        _addCriteriaDialogVisible = true;
-    }
-
-    private void HandleAttributeSelection(MetaverseAttribute attribute)
-    {
-        _newCriterionAttribute = attribute;
-        if (_newCriterion != null)
-        {
-            // Reset operator/value when the attribute (and therefore its data type) changes.
-            _newCriterion.ComparisonType = SearchComparisonType.NotSet;
-            _newCriterion.StringValue = null;
-            _newCriterion.IntValue = null;
-            _newCriterion.LongValue = null;
-            _newCriterion.DecimalValue = null;
-            _newCriterion.DateTimeValue = null;
-            _newCriterion.BoolValue = null;
-            _newCriterion.GuidValue = null;
-        }
-    }
-
-    private async Task HandleSaveCriterionAsync()
-    {
-        if (_predefinedSearch == null || _newCriterion == null || _newCriterionAttribute == null)
+        var saved = await EditPredefinedSearchDialog.ShowAsync(DialogService, _predefinedSearch!, _objectType!, AuthenticationStateTask);
+        if (!saved)
             return;
 
-        _newCriterion.MetaverseAttributeId = _newCriterionAttribute.Id;
-        CriterionValidation.ClearValues(_newCriterion);
-        var editing = _editingCriterionId.HasValue;
+        await ReloadAsync();
+        if (_predefinedSearch != null && !string.Equals(_predefinedSearch.Uri, Uri, StringComparison.OrdinalIgnoreCase))
+        {
+            var query = new System.Uri(NavManager.Uri).Query;
+            NavManager.NavigateTo($"/admin/predefined-searches/{_predefinedSearch.Uri}{query}", replace: true);
+        }
+    }
+
+    private async Task DeleteAsync()
+    {
+        var search = _predefinedSearch!;
+        var (cancelled, changeReason) = await DeletePredefinedSearchDialog.ShowAsync(DialogService, search.Name,
+            _objectType?.PluralName ?? search.MetaverseObjectType.PluralName, search.IsDefaultForMetaverseObjectType);
+        if (cancelled)
+            return;
+
         try
         {
             using var jim = JimFactory.Create();
-            if (editing)
-                await jim.Search.UpdatePredefinedSearchCriterionAsync(_newCriterion);
+            var user = await Helpers.GetUserAsync(jim, AuthenticationStateTask);
+            if (await jim.Search.DeletePredefinedSearchAsync(search.Id, user, changeReason))
+                Snackbar.Add(InlineCode.Format(SearchText.SearchDeleted, search.Name), Severity.Success);
             else
-                await jim.Search.CreatePredefinedSearchCriterionAsync(_addCriteriaGroupId, _newCriterion);
-
-            _addCriteriaDialogVisible = false;
-            _newCriterion = null;
-            _newCriterionAttribute = null;
-            _editingCriterionId = null;
-            await ReloadAsync();
-            Snackbar.Add(editing ? SearchText.CriteriaUpdated : SearchText.CriteriaAdded, Severity.Success);
+                Snackbar.Add(SearchText.SearchNoLongerExists, Severity.Warning);
         }
-        catch (ArgumentException ex)
+        catch (BuiltInPredefinedSearchException ex)
         {
-            Snackbar.Add(string.Format(CultureInfo.CurrentCulture, SearchText.SaveCriteriaFailed, ex.Message), Severity.Error);
+            Snackbar.Add(string.Format(CultureInfo.CurrentCulture, SearchText.DeleteFailed, ex.ToDisplayText()), Severity.Error);
+            return;
         }
-    }
 
-    private async Task HandleDeleteCriterionAsync(int criterionId)
-    {
-        try
-        {
-            using var jim = JimFactory.Create();
-            await jim.Search.DeletePredefinedSearchCriterionAsync(criterionId);
-            await ReloadAsync();
-            Snackbar.Add(SearchText.CriteriaDeleted, Severity.Success);
-        }
-        catch (ArgumentException ex)
-        {
-            Snackbar.Add(string.Format(CultureInfo.CurrentCulture, SearchText.DeleteCriteriaFailed, ex.Message), Severity.Error);
-        }
+        NavManager.NavigateTo("/admin/predefined-searches");
     }
-
-    private bool DisableAddCriteriaButton()
-    {
-        if (_newCriterion == null || _newCriterionAttribute == null)
-            return true;
-        // The same rule the REST API applies (#2053).
-        return CriterionValidation.Validate(_newCriterion, _newCriterionAttribute.Type, CriterionContext.PredefinedSearch, _newCriterionAttribute.Name) != null;
-    }
-
-    /// <summary>
-    /// Renders a criterion's comparison operator in friendly wording (DateTime uses the prior-art labels).
-    /// </summary>
-    private static string FriendlyComparison(PredefinedSearchCriteria criteria) =>
-        CriterionOperatorOptions.FriendlyComparison(criteria.ComparisonType, criteria.GetAttributeDataType());
 
     private async Task ToggleEnabledAsync(bool isEnabled)
     {
@@ -543,7 +310,10 @@
         // offer an optional reason for the configuration change history; cancelling aborts the save
         var (cancelled, changeReason) = await ChangeReasonDialog.ShowAsync(DialogService);
         if (cancelled)
+        {
+            _switchRevision++;
             return;
+        }
 
         try
         {
@@ -559,12 +329,16 @@
             var user = await Helpers.GetUserAsync(jim, AuthenticationStateTask);
             await jim.Search.UpdatePredefinedSearchAsync(core, user, changeReason);
             _predefinedSearch.IsEnabled = isEnabled;
-            _changeCount = (await jim.ChangeHistory.GetConfigurationChangeHistoryAsync(ActivityTargetType.PredefinedSearch, _predefinedSearch.Id, 1, 1)).TotalResults;
+            await LoadChangeCountAsync(jim);
             Snackbar.Add(string.Format(CultureInfo.CurrentCulture, isEnabled ? SearchText.SearchEnabledSnackbar : SearchText.SearchDisabledSnackbar, _predefinedSearch.Name), Severity.Success);
         }
-        catch (InvalidOperationException ex)
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
         {
-            Snackbar.Add(string.Format(CultureInfo.CurrentCulture, SearchText.UpdateFailed, ex.Message), Severity.Error);
+            Snackbar.Add(string.Format(CultureInfo.CurrentCulture, SearchText.UpdateFailed, ex.ToDisplayText()), Severity.Error);
+        }
+        finally
+        {
+            _switchRevision++;
         }
     }
 }
