@@ -162,7 +162,7 @@ Describe 'ChangeReason on configuration write cmdlets' {
         'Add-JIMCertificate', 'Set-JIMCertificate', 'Remove-JIMCertificate',
         'New-JIMApiKey', 'Set-JIMApiKey', 'Remove-JIMApiKey',
         'Add-JIMRoleMember', 'Remove-JIMRoleMember',
-        'Set-JIMPredefinedSearch',
+        'New-JIMPredefinedSearch', 'Set-JIMPredefinedSearch', 'Remove-JIMPredefinedSearch',
         'New-JIMPredefinedSearchCriteriaGroup', 'Set-JIMPredefinedSearchCriteriaGroup', 'Remove-JIMPredefinedSearchCriteriaGroup',
         'New-JIMPredefinedSearchCriterion', 'Set-JIMPredefinedSearchCriterion', 'Remove-JIMPredefinedSearchCriterion',
         'New-JIMExampleDataSet', 'Set-JIMExampleDataSet', 'Remove-JIMExampleDataSet'

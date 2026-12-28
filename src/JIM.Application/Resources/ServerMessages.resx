@@ -485,4 +485,64 @@
     <value>The Predefined Search '{0}' cannot be sorted by '{1}': only a single-valued Text, Number, LongNumber, Decimal, DateTime, Boolean or Guid Metaverse Attribute can be sorted by.</value>
     <comment>{0} is the search name, {1} the attribute name. The type names are identifiers and are not translated.</comment>
   </data>
+  <data name="SearchNameRequired" xml:space="preserve">
+    <value>A Predefined Search needs a name.</value>
+    <comment>Refusal when saving a Predefined Search.</comment>
+  </data>
+  <data name="SearchNameTooLong" xml:space="preserve">
+    <value>A Predefined Search name can be at most {0} characters.</value>
+    <comment>{0} is the limit.</comment>
+  </data>
+  <data name="SearchNameExists" xml:space="preserve">
+    <value>There is already a Predefined Search named '{0}'. Predefined Search names must be unique, ignoring case and leading or trailing spaces.</value>
+    <comment>{0} is the existing name.</comment>
+  </data>
+  <data name="SearchUriRequired" xml:space="preserve">
+    <value>A Predefined Search needs a URI.</value>
+    <comment>Refusal when saving a Predefined Search.</comment>
+  </data>
+  <data name="SearchUriInvalid" xml:space="preserve">
+    <value>'{0}' cannot be used as a URI. Use lower case letters and digits, in words joined by single hyphens, for example 'all-managers'.</value>
+    <comment>{0} is the value given.</comment>
+  </data>
+  <data name="SearchUriTooLong" xml:space="preserve">
+    <value>A Predefined Search URI can be at most {0} characters.</value>
+    <comment>{0} is the limit.</comment>
+  </data>
+  <data name="SearchUriExists" xml:space="preserve">
+    <value>Another Predefined Search already uses the URI '{0}'. URIs must be unique, ignoring case.</value>
+    <comment>{0} is the existing URI.</comment>
+  </data>
+  <data name="SearchUnknownObjectType" xml:space="preserve">
+    <value>There is no Metaverse Object Type with ID {0}.</value>
+    <comment>{0} is the ID given.</comment>
+  </data>
+  <data name="SearchColumnsRequired" xml:space="preserve">
+    <value>A Predefined Search needs at least one column.</value>
+    <comment>Refusal when saving a Predefined Search.</comment>
+  </data>
+  <data name="SearchColumnNotBound" xml:space="preserve">
+    <value>Metaverse Attribute {0} cannot be a column: it is not assigned to the Metaverse Object Type '{1}'.</value>
+    <comment>{0} is the attribute ID, {1} the Object Type name.</comment>
+  </data>
+  <data name="SearchColumnDuplicate" xml:space="preserve">
+    <value>Metaverse Attribute '{0}' is given as a column more than once.</value>
+    <comment>{0} is the attribute name.</comment>
+  </data>
+  <data name="SearchColumnBinary" xml:space="preserve">
+    <value>Metaverse Attribute '{0}' is Binary, and a Binary attribute cannot be a column.</value>
+    <comment>{0} is the attribute name. Binary is a type identifier and is not translated.</comment>
+  </data>
+  <data name="SearchSortColumnRemoved" xml:space="preserve">
+    <value>The Predefined Search '{0}' is sorted by '{1}', which is not among the new columns. Give a new default sort, or clear it, in the same change.</value>
+    <comment>{0} is the search name, {1} the column name.</comment>
+  </data>
+  <data name="SearchBuiltInCannotDelete" xml:space="preserve">
+    <value>The Predefined Search '{0}' is built in and cannot be deleted. Disable it to hide it.</value>
+    <comment>{0} is the search name.</comment>
+  </data>
+  <data name="SearchBuiltInFixed" xml:space="preserve">
+    <value>The Predefined Search '{0}' is built in: its name and URI cannot be changed.</value>
+    <comment>{0} is the search name.</comment>
+  </data>
 </root>

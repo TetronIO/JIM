@@ -9,13 +9,30 @@ function Set-JIMPredefinedSearch {
     .DESCRIPTION
         Applies a partial update to a Predefined Search identified by its ID. Only the
         parameters that are explicitly provided are sent to the server; omitted fields
-        are left unchanged.
+        are left unchanged. Everything given in one call is recorded as one change.
+
+        A built-in search's name and URI cannot be changed; its columns, default sort and enabled state can.
 
         Disabled searches are hidden from the portal and from the end-user search API
         (Search-JIMMetaverseObject). They remain visible in the admin UI and to this cmdlet.
 
     .PARAMETER Id
         The ID of the Predefined Search to update.
+
+    .PARAMETER Name
+        A new name for the search, unique among Predefined Searches, ignoring case; at most 200 characters.
+
+    .PARAMETER Uri
+        A new URI: lower case letters and digits, in words joined by single hyphens, unique among Predefined Searches.
+        Anything that runs the search by its old URI stops finding it.
+
+    .PARAMETER ColumnAttributeId
+        The IDs of the Metaverse Attributes to show as columns, in display order, replacing all of the search's columns.
+        If the list leaves out the attribute the search is sorted by, give a new default sort, or -ClearDefaultSort, in
+        the same call.
+
+    .PARAMETER ColumnAttributeName
+        The names of the Metaverse Attributes to show as columns, instead of their IDs.
 
     .PARAMETER IsEnabled
         Whether end users can see and run the search: $true to enable it, $false to disable it. Left as it is when
@@ -53,6 +70,11 @@ function Set-JIMPredefinedSearch {
         Disables the Predefined Search with ID 3.
 
     .EXAMPLE
+        Set-JIMPredefinedSearch -Id 12 -Name 'New starters' -ColumnAttributeName 'Display Name', 'Department'
+
+        Renames a custom search and replaces its columns.
+
+    .EXAMPLE
         Get-JIMPredefinedSearch -Uri 'distribution-groups' | Set-JIMPredefinedSearch -IsEnabled $false
 
         Disables the 'distribution-groups' Predefined Search by piping its header in.
@@ -87,6 +109,16 @@ function Set-JIMPredefinedSearch {
         [Parameter(Mandatory, ValueFromPipelineByPropertyName)]
         [int]$Id,
 
+        [ValidateNotNullOrEmpty()]
+        [string]$Name,
+
+        [ValidateNotNullOrEmpty()]
+        [string]$Uri,
+
+        [int[]]$ColumnAttributeId,
+
+        [string[]]$ColumnAttributeName,
+
         [Parameter()]
         [bool]$IsEnabled,
 
@@ -118,18 +150,13 @@ function Set-JIMPredefinedSearch {
             return
         }
 
-        $sortTargets = @('DefaultSortAttributeId', 'DefaultSortAttributeName', 'DefaultSortProperty' |
-            Where-Object { $PSBoundParameters.ContainsKey($_) })
-        if ($sortTargets.Count -gt 1) {
-            Write-Error "Provide only one of -DefaultSortAttributeId, -DefaultSortAttributeName and -DefaultSortProperty."
+        if ($PSBoundParameters.ContainsKey('ColumnAttributeId') -and $PSBoundParameters.ContainsKey('ColumnAttributeName')) {
+            Write-Error "Provide only one of -ColumnAttributeId and -ColumnAttributeName."
             return
         }
-        if ($ClearDefaultSort -and ($sortTargets.Count -gt 0 -or $PSBoundParameters.ContainsKey('DefaultSortDirection'))) {
+        $setsSort = $PSBoundParameters.Keys | Where-Object { $_ -like 'DefaultSort*' }
+        if ($ClearDefaultSort -and $setsSort) {
             Write-Error "-ClearDefaultSort cannot be combined with the parameters that set a default sort."
-            return
-        }
-        if ($PSBoundParameters.ContainsKey('DefaultSortDirection') -and $sortTargets.Count -eq 0) {
-            Write-Error "-DefaultSortDirection needs -DefaultSortAttributeId, -DefaultSortAttributeName or -DefaultSortProperty."
             return
         }
 
@@ -140,27 +167,30 @@ function Set-JIMPredefinedSearch {
         if ($PSBoundParameters.ContainsKey('IsEnabled')) {
             $body.isEnabled = $IsEnabled
         }
+        if ($PSBoundParameters.ContainsKey('Name')) {
+            $body.name = $Name
+        }
+        if ($PSBoundParameters.ContainsKey('Uri')) {
+            $body.uri = $Uri
+        }
         if ($ClearDefaultSort) {
             $body.clearDefaultSort = $true
         }
-        elseif ($sortTargets.Count -gt 0) {
-            $sort = @{ descending = $DefaultSortDirection -eq 'desc' }
-            if ($PSBoundParameters.ContainsKey('DefaultSortProperty')) {
-                $sort.objectProperty = $DefaultSortProperty
+        try {
+            $sort = Get-JIMPredefinedSearchDefaultSort -Bound $PSBoundParameters
+            if ($sort) {
+                $body.defaultSort = $sort
             }
-            elseif ($PSBoundParameters.ContainsKey('DefaultSortAttributeId')) {
-                $sort.metaverseAttributeId = $DefaultSortAttributeId
+            if ($PSBoundParameters.ContainsKey('ColumnAttributeName')) {
+                $body.columnAttributeIds = @($ColumnAttributeName | ForEach-Object { (Resolve-JIMMetaverseAttribute -Name $_).id })
             }
-            else {
-                try {
-                    $sort.metaverseAttributeId = (Resolve-JIMMetaverseAttribute -Name $DefaultSortAttributeName).id
-                }
-                catch {
-                    Write-Error $_
-                    return
-                }
+            elseif ($PSBoundParameters.ContainsKey('ColumnAttributeId')) {
+                $body.columnAttributeIds = @($ColumnAttributeId)
             }
-            $body.defaultSort = $sort
+        }
+        catch {
+            Write-Error $_
+            return
         }
         if ($ChangeReason) {
             $body.changeReason = $ChangeReason

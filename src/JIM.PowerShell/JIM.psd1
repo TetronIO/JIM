@@ -169,7 +169,9 @@
 
         # Predefined Searches
         'Get-JIMPredefinedSearch',
+        'New-JIMPredefinedSearch',
         'Set-JIMPredefinedSearch',
+        'Remove-JIMPredefinedSearch',
         'Get-JIMPredefinedSearchCriteriaGroup',
         'New-JIMPredefinedSearchCriteriaGroup',
         'Set-JIMPredefinedSearchCriteriaGroup',

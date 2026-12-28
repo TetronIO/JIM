@@ -1,6 +1,6 @@
 ---
 title: Predefined Searches
-description: "The cmdlets that list, read and change Predefined Searches, and add, change and remove their criteria."
+description: "The cmdlets that list, read, create, change and delete Predefined Searches, and add, change and remove their criteria."
 type: reference
 audience: automation-author
 ---
@@ -120,6 +120,104 @@ Get-JIMPredefinedSearch | Where-Object { -not $_.IsEnabled }
 
 ---
 
+## :material-plus-circle-outline: New-JIMPredefinedSearch
+
+Creates a Predefined Search with its columns. Add criteria to it afterwards. See [Create, change and delete](../configuration/predefined-searches.md#create-change-delete) for the rules a search must meet.
+
+<!-- BEGIN GENERATED: New-JIMPredefinedSearch -->
+### Syntax
+
+```powershell
+# ByTypeIdColumnId (default)
+New-JIMPredefinedSearch -Name <string> -Uri <string> -ObjectTypeId <int> -ColumnAttributeId <int[]> [-DefaultSortAttributeId <int>] [-DefaultSortAttributeName <string>] [-DefaultSortProperty <string>] [-DefaultSortDirection <string>] [-IsEnabled <bool>] [-ChangeReason <string>] [-WhatIf] [-Confirm]
+
+# ByTypeIdColumnName
+New-JIMPredefinedSearch -Name <string> -Uri <string> -ObjectTypeId <int> -ColumnAttributeName <string[]> [-DefaultSortAttributeId <int>] [-DefaultSortAttributeName <string>] [-DefaultSortProperty <string>] [-DefaultSortDirection <string>] [-IsEnabled <bool>] [-ChangeReason <string>] [-WhatIf] [-Confirm]
+
+# ByTypeNameColumnName
+New-JIMPredefinedSearch -Name <string> -Uri <string> -ObjectTypeName <string> -ColumnAttributeName <string[]> [-DefaultSortAttributeId <int>] [-DefaultSortAttributeName <string>] [-DefaultSortProperty <string>] [-DefaultSortDirection <string>] [-IsEnabled <bool>] [-ChangeReason <string>] [-WhatIf] [-Confirm]
+
+# ByTypeNameColumnId
+New-JIMPredefinedSearch -Name <string> -Uri <string> -ObjectTypeName <string> -ColumnAttributeId <int[]> [-DefaultSortAttributeId <int>] [-DefaultSortAttributeName <string>] [-DefaultSortProperty <string>] [-DefaultSortDirection <string>] [-IsEnabled <bool>] [-ChangeReason <string>] [-WhatIf] [-Confirm]
+```
+
+### Parameters
+
+| Name | Type | Required | Default | Description |
+|------|------|----------|---------|-------------|
+| `Name` | `string` | Yes |  | The name users see. Unique among Predefined Searches, ignoring case; at most 200 characters. |
+| `Uri` | `string` | Yes |  | What the search is run by: lower case letters and digits, in words joined by single hyphens, unique among Predefined Searches; at most 200 characters. |
+| `ObjectTypeId` | `int` | Yes (ByTypeIdColumnId, ByTypeIdColumnName) |  | The ID of the Metaverse Object Type whose objects the search returns. |
+| `ObjectTypeName` | `string` | Yes (ByTypeNameColumnName, ByTypeNameColumnId) |  | The name of the Metaverse Object Type, instead of its ID. |
+| `ColumnAttributeId` | `int[]` | Yes (ByTypeIdColumnId, ByTypeNameColumnId) |  | The IDs of the Metaverse Attributes to show as columns, in display order. Each must be assigned to the Object Type, and none may be Binary. |
+| `ColumnAttributeName` | `string[]` | Yes (ByTypeIdColumnName, ByTypeNameColumnName) |  | The names of the Metaverse Attributes to show as columns, in display order, instead of their IDs. |
+| `DefaultSortAttributeId` | `int` | No |  | Sorts the search's list in the portal by this Metaverse Attribute when it opens. It must be one of the columns, and single-valued Text, Number, LongNumber, Decimal, DateTime, Boolean or Guid. |
+| `DefaultSortAttributeName` | `string` | No |  | The name of the Metaverse Attribute to sort by, instead of its ID. |
+| `DefaultSortProperty` | `string` | No |  | Sorts by a date of the Metaverse Object itself instead of an attribute: Created. One of `Created`. |
+| `DefaultSortDirection` | `string` | No | `'asc'` | The direction of the default sort given by one of the three parameters above: asc, which is the default, or desc. Without a default sort, the list opens by Display Name, ascending. One of `asc` or `desc`. |
+| `IsEnabled` | `bool` | No |  | Whether end users can see and run the search. `$true` when omitted. |
+| `ChangeReason` | `string` | No |  | Why the search was created, recorded on the audit Activity and shown in the search's Configuration Change History. |
+
+### Output
+
+The created search in full, as `Get-JIMPredefinedSearch -Id` returns it.
+
+Properties as under [Get-JIMPredefinedSearch](#get-jimpredefinedsearch).
+<!-- END GENERATED: New-JIMPredefinedSearch -->
+
+### Examples
+
+```powershell title="Create a search of Users"
+New-JIMPredefinedSearch -Name 'Starters' -Uri 'starters' -ObjectTypeName 'User' `
+    -ColumnAttributeName 'Display Name', 'Department'
+```
+
+```powershell title="Create a disabled search, sorted by date"
+New-JIMPredefinedSearch -Name 'Leavers by date' -Uri 'leavers-by-date' -ObjectTypeName 'User' `
+    -ColumnAttributeName 'Display Name', 'Employee End Date' `
+    -DefaultSortAttributeName 'Employee End Date' -DefaultSortDirection desc -IsEnabled $false
+```
+
+---
+
+## :material-trash-can-outline: Remove-JIMPredefinedSearch
+
+Deletes a custom Predefined Search with its columns and criteria. Built-in searches cannot be deleted; disable one to hide it.
+
+<!-- BEGIN GENERATED: Remove-JIMPredefinedSearch -->
+### Syntax
+
+```powershell
+Remove-JIMPredefinedSearch -Id <int> [-ChangeReason <string>] [-Force] [-WhatIf] [-Confirm]
+```
+
+It asks for confirmation before it acts: `-WhatIf` shows what it would do, and `-Force` or `-Confirm:$false` skips the prompt.
+
+### Parameters
+
+| Name | Type | Required | Default | Description |
+|------|------|----------|---------|-------------|
+| `Id` | `int` | Yes |  | The ID of the Predefined Search to delete. Accepts pipeline input by property name. |
+| `ChangeReason` | `string` | No |  | Why the search was deleted, recorded on the audit Activity. |
+| `Force` | `switch` | No |  | Suppresses the confirmation prompt. |
+
+### Output
+
+None.
+<!-- END GENERATED: Remove-JIMPredefinedSearch -->
+
+### Examples
+
+```powershell title="Delete a search, after confirmation"
+Remove-JIMPredefinedSearch -Id 12
+```
+
+```powershell title="Delete a search by its URI, without a prompt"
+Get-JIMPredefinedSearch -Uri 'starters' | Remove-JIMPredefinedSearch -Force -ChangeReason "Retired (CHG0128)"
+```
+
+---
+
 ## :material-pencil-outline: Set-JIMPredefinedSearch
 
 Applies a partial update to a Predefined Search. Only parameters explicitly provided are sent; omitted fields are left unchanged.
@@ -128,7 +226,7 @@ Applies a partial update to a Predefined Search. Only parameters explicitly prov
 ### Syntax
 
 ```powershell
-Set-JIMPredefinedSearch -Id <int> [-IsEnabled <bool>] [-DefaultSortAttributeId <int>] [-DefaultSortAttributeName <string>] [-DefaultSortProperty <string>] [-DefaultSortDirection <string>] [-ClearDefaultSort] [-ChangeReason <string>] [-PassThru] [-WhatIf] [-Confirm]
+Set-JIMPredefinedSearch -Id <int> [-Name <string>] [-Uri <string>] [-ColumnAttributeId <int[]>] [-ColumnAttributeName <string[]>] [-IsEnabled <bool>] [-DefaultSortAttributeId <int>] [-DefaultSortAttributeName <string>] [-DefaultSortProperty <string>] [-DefaultSortDirection <string>] [-ClearDefaultSort] [-ChangeReason <string>] [-PassThru] [-WhatIf] [-Confirm]
 ```
 
 ### Parameters
@@ -136,6 +234,10 @@ Set-JIMPredefinedSearch -Id <int> [-IsEnabled <bool>] [-DefaultSortAttributeId <
 | Name | Type | Required | Default | Description |
 |------|------|----------|---------|-------------|
 | `Id` | `int` | Yes |  | The ID of the Predefined Search to update. Accepts pipeline input by property name. |
+| `Name` | `string` | No |  | A new name for the search, unique among Predefined Searches, ignoring case; at most 200 characters. |
+| `Uri` | `string` | No |  | A new URI: lower case letters and digits, in words joined by single hyphens, unique among Predefined Searches. Anything that runs the search by its old URI stops finding it. |
+| `ColumnAttributeId` | `int[]` | No |  | The IDs of the Metaverse Attributes to show as columns, in display order, replacing all of the search's columns. If the list leaves out the attribute the search is sorted by, give a new default sort, or `-ClearDefaultSort`, in the same call. |
+| `ColumnAttributeName` | `string[]` | No |  | The names of the Metaverse Attributes to show as columns, instead of their IDs. |
 | `IsEnabled` | `bool` | No |  | Whether end users can see and run the search: `$true` to enable it, `$false` to disable it. Left as it is when omitted. |
 | `DefaultSortAttributeId` | `int` | No |  | Sorts the search's list in the portal by this Metaverse Attribute when it opens. It must be one of the search's columns, and single-valued Text, Number, LongNumber, Decimal, DateTime, Boolean or Guid. |
 | `DefaultSortAttributeName` | `string` | No |  | The name of the Metaverse Attribute to sort by, instead of its ID. |
@@ -180,6 +282,10 @@ Set-JIMPredefinedSearch -Id 3 -ClearDefaultSort
 
 ```powershell title="Disable a search and record why, for the Configuration Change History"
 Set-JIMPredefinedSearch -Id 3 -IsEnabled $false -ChangeReason "Retiring in favour of new search (CHG0128)"
+```
+
+```powershell title="Rename a custom search and replace its columns"
+Set-JIMPredefinedSearch -Id 12 -Name 'New starters' -ColumnAttributeName 'Display Name', 'Department'
 ```
 
 ### Notes

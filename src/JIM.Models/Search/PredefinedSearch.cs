@@ -31,6 +31,17 @@ public class PredefinedSearch : IAuditable
     /// </summary>
     public const string LeftButStillEnabledUri = "left-but-still-enabled";
 
+    /// <summary>The longest a search's name can be.</summary>
+    public const int MaxNameLength = 200;
+
+    /// <summary>The longest a search's URI can be.</summary>
+    public const int MaxUriLength = 200;
+
+    /// <summary>
+    /// What a URI given to a search must look like: lower case letters and digits, in words joined by single hyphens.
+    /// </summary>
+    public const string UriPattern = @"^[a-z0-9]+(-[a-z0-9]+)*\z";
+
     public int Id { get; set; }
 
     /// <summary>

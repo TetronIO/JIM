@@ -97,3 +97,138 @@ Describe 'Set-JIMPredefinedSearch default sort' {
         Should -Invoke -ModuleName JIM Resolve-JIMMetaverseAttribute -Times 0 -Exactly
     }
 }
+
+Describe 'New-JIMPredefinedSearch' {
+
+    BeforeAll {
+        InModuleScope JIM { $script:JIMConnection = @{ Url = 'https://jim.example.com' } }
+    }
+
+    AfterAll {
+        InModuleScope JIM { $script:JIMConnection = $null }
+    }
+
+    BeforeEach {
+        Mock -ModuleName JIM Invoke-JIMApi { [pscustomobject]@{ id = 42; name = 'Starters' } }
+        Mock -ModuleName JIM Resolve-JIMMetaverseObjectType { [pscustomobject]@{ id = 1; name = $Name } }
+        Mock -ModuleName JIM Resolve-JIMMetaverseAttribute { [pscustomobject]@{ id = @{ 'Display Name' = 8; 'Department' = 9 }[$Name]; name = $Name } }
+    }
+
+    It 'Posts the search with its columns in the order given and returns it' {
+        $result = New-JIMPredefinedSearch -Name 'Starters' -Uri 'starters' -ObjectTypeId 1 -ColumnAttributeId 9, 8 -Confirm:$false
+
+        $result.id | Should -Be 42
+        Should -Invoke -ModuleName JIM Invoke-JIMApi -Times 1 -Exactly -ParameterFilter {
+            $Method -eq 'POST' -and $Endpoint -eq '/api/v1/predefined-searches' -and $Body.name -eq 'Starters' -and $Body.uri -eq 'starters' -and
+                $Body.metaverseObjectTypeId -eq 1 -and ($Body.columnAttributeIds -join ',') -eq '9,8' -and
+                -not $Body.ContainsKey('isEnabled') -and -not $Body.ContainsKey('defaultSort') -and -not $Body.ContainsKey('changeReason')
+        }
+    }
+
+    It 'Resolves the Object Type, the columns and the sort by name' {
+        New-JIMPredefinedSearch -Name 'Starters' -Uri 'starters' -ObjectTypeName 'User' -ColumnAttributeName 'Display Name', 'Department' `
+            -DefaultSortAttributeName 'Department' -DefaultSortDirection desc -IsEnabled $false -ChangeReason 'CHG1' -Confirm:$false
+
+        Should -Invoke -ModuleName JIM Invoke-JIMApi -Times 1 -Exactly -ParameterFilter {
+            $Body.metaverseObjectTypeId -eq 1 -and ($Body.columnAttributeIds -join ',') -eq '8,9' -and
+                $Body.defaultSort.metaverseAttributeId -eq 9 -and $Body.defaultSort.descending -eq $true -and
+                $Body.isEnabled -eq $false -and $Body.changeReason -eq 'CHG1'
+        }
+    }
+
+    It 'Creates nothing under -WhatIf' {
+        New-JIMPredefinedSearch -Name 'Starters' -Uri 'starters' -ObjectTypeId 1 -ColumnAttributeId 8 -WhatIf
+
+        Should -Invoke -ModuleName JIM Invoke-JIMApi -Times 0 -Exactly
+    }
+
+    It 'Refuses two kinds of default sort' {
+        New-JIMPredefinedSearch -Name 'S' -Uri 's' -ObjectTypeId 1 -ColumnAttributeId 8 -DefaultSortAttributeId 8 -DefaultSortProperty Created `
+            -ErrorVariable failure -ErrorAction SilentlyContinue -Confirm:$false
+
+        $failure | Should -Not -BeNullOrEmpty
+        Should -Invoke -ModuleName JIM Invoke-JIMApi -Times 0 -Exactly
+    }
+}
+
+Describe 'Set-JIMPredefinedSearch name, URI and columns' {
+
+    BeforeAll {
+        InModuleScope JIM { $script:JIMConnection = @{ Url = 'https://jim.example.com' } }
+    }
+
+    AfterAll {
+        InModuleScope JIM { $script:JIMConnection = $null }
+    }
+
+    BeforeEach {
+        Mock -ModuleName JIM Invoke-JIMApi { }
+        Mock -ModuleName JIM Resolve-JIMMetaverseAttribute { [pscustomobject]@{ id = @{ 'Display Name' = 8; 'Department' = 9 }[$Name]; name = $Name } }
+    }
+
+    It 'Sends the name, URI and columns by ID' {
+        Set-JIMPredefinedSearch -Id 3 -Name 'Starters' -Uri 'starters' -ColumnAttributeId 9, 8 -Confirm:$false
+
+        Should -Invoke -ModuleName JIM Invoke-JIMApi -Times 1 -Exactly -ParameterFilter {
+            $Method -eq 'PATCH' -and $Body.name -eq 'Starters' -and $Body.uri -eq 'starters' -and ($Body.columnAttributeIds -join ',') -eq '9,8'
+        }
+    }
+
+    It 'Resolves columns by name, keeping one column as a list' {
+        Set-JIMPredefinedSearch -Id 3 -ColumnAttributeName 'Department' -Confirm:$false
+
+        Should -Invoke -ModuleName JIM Invoke-JIMApi -Times 1 -Exactly -ParameterFilter {
+            $Body.columnAttributeIds -is [array] -and ($Body.columnAttributeIds -join ',') -eq '9' -and -not $Body.ContainsKey('name')
+        }
+    }
+
+    It 'Refuses columns given both by ID and by name' {
+        Set-JIMPredefinedSearch -Id 3 -ColumnAttributeId 8 -ColumnAttributeName 'Department' -ErrorVariable failure -ErrorAction SilentlyContinue -Confirm:$false
+
+        $failure | Should -Not -BeNullOrEmpty
+        Should -Invoke -ModuleName JIM Invoke-JIMApi -Times 0 -Exactly
+    }
+}
+
+Describe 'Remove-JIMPredefinedSearch' {
+
+    BeforeAll {
+        InModuleScope JIM { $script:JIMConnection = @{ Url = 'https://jim.example.com' } }
+    }
+
+    AfterAll {
+        InModuleScope JIM { $script:JIMConnection = $null }
+    }
+
+    BeforeEach {
+        Mock -ModuleName JIM Invoke-JIMApi { if ($Method -ne 'DELETE') { [pscustomobject]@{ id = 3; name = 'Starters' } } }
+    }
+
+    It 'Deletes by ID, with the reason on the query string' {
+        Remove-JIMPredefinedSearch -Id 3 -ChangeReason 'No longer used (CHG 1)' -Force
+
+        Should -Invoke -ModuleName JIM Invoke-JIMApi -Times 1 -Exactly -ParameterFilter {
+            $Method -eq 'DELETE' -and $Endpoint -eq '/api/v1/predefined-searches/3?changeReason=No%20longer%20used%20%28CHG%201%29'
+        }
+    }
+
+    It 'Accepts a search from the pipeline' {
+        [pscustomobject]@{ Id = 3 } | Remove-JIMPredefinedSearch -Force
+
+        Should -Invoke -ModuleName JIM Invoke-JIMApi -Times 1 -Exactly -ParameterFilter {
+            $Method -eq 'DELETE' -and $Endpoint -eq '/api/v1/predefined-searches/3'
+        }
+    }
+
+    It 'Deletes nothing under -WhatIf, even with -Force' {
+        Remove-JIMPredefinedSearch -Id 3 -Force -WhatIf
+
+        Should -Invoke -ModuleName JIM Invoke-JIMApi -Times 0 -Exactly -ParameterFilter { $Method -eq 'DELETE' }
+    }
+
+    It 'Is a high impact action' {
+        $attribute = (Get-Command Remove-JIMPredefinedSearch).ScriptBlock.Attributes.Where({ $_ -is [System.Management.Automation.CmdletBindingAttribute] })
+
+        $attribute.ConfirmImpact | Should -Be 'High'
+    }
+}

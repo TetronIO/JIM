@@ -8,8 +8,9 @@ namespace JIM.Application.Exceptions;
 
 /// <summary>
 /// Thrown when a Connected System, Synchronisation Rule, Schedule (#3271, #3272), Metaverse Attribute, Metaverse Object
-/// Type or Data Generation Template (#3298) is created with, or renamed to, a name another one of its kind already has; a
-/// Metaverse Object Type's plural name is held to the same rule. Names are compared ignoring case and leading or trailing
+/// Type, Data Generation Template (#3298) or Predefined Search (#3401) is created with, or renamed to, a name another one
+/// of its kind already has. A Metaverse Object Type's plural name and a Predefined Search's URI are held to the same rule.
+/// Names are compared ignoring case and leading or trailing
 /// spaces, so "Nightly" and " nightly " clash; they are stored as given. The REST API answers it with 409 Conflict, and
 /// the portal shows it against the name field.
 /// </summary>
@@ -36,14 +37,21 @@ public class NameConflictException : InvalidOperationException, IJimMessageCarri
     /// </summary>
     public bool IsPluralName { get; }
 
+    /// <summary>
+    /// True when the clash is on a Predefined Search's URI rather than its name, so the portal can show the refusal
+    /// against the right field.
+    /// </summary>
+    public bool IsUri { get; }
+
     private NameConflictException(string requestedName, string existingName, JimMessage detail, Exception? innerException,
-        bool isPluralName = false)
+        bool isPluralName = false, bool isUri = false)
         : base(detail.ToEnglish(), innerException)
     {
         RequestedName = requestedName;
         ExistingName = existingName;
         Detail = detail;
         IsPluralName = isPluralName;
+        IsUri = isUri;
     }
 
     /// <summary>
@@ -94,6 +102,22 @@ public class NameConflictException : InvalidOperationException, IJimMessageCarri
         new(requestedName, existingName,
             ServerMessage.Create(nameof(Resources.ServerMessages.ObjectTypePluralNameExists), existingName),
             innerException, isPluralName: true);
+
+    /// <summary>
+    /// A Predefined Search name another Predefined Search already has (#3401).
+    /// </summary>
+    public static NameConflictException PredefinedSearch(string requestedName, string existingName, Exception? innerException = null) =>
+        new(requestedName, existingName,
+            ServerMessage.Create(nameof(Resources.ServerMessages.SearchNameExists), existingName),
+            innerException);
+
+    /// <summary>
+    /// A Predefined Search URI another Predefined Search already has (#3401), ignoring case.
+    /// </summary>
+    public static NameConflictException PredefinedSearchUri(string requestedUri, string existingUri, Exception? innerException = null) =>
+        new(requestedUri, existingUri,
+            ServerMessage.Create(nameof(Resources.ServerMessages.SearchUriExists), existingUri),
+            innerException, isUri: true);
 
     /// <summary>
     /// A Data Generation Template name another Data Generation Template already has (#3298).

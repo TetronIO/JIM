@@ -295,6 +295,193 @@ public class PredefinedSearchesControllerTests
         _mockActivityRepo.Verify(r => r.CreateActivityAsync(It.IsAny<Activity>()), Times.Never);
     }
 
+    // ─── Create, edit and delete (#3401) ───
+
+    private const int PersonTypeId = 1;
+
+    private void SetUpAuthoring()
+    {
+        _mockSearchRepo.Setup(r => r.GetPredefinedSearchHeadersAsync()).ReturnsAsync(new List<PredefinedSearchHeader>
+        {
+            new() { Id = 3, Name = "Leavers", Uri = "leavers" }
+        });
+        _mockMetaverseRepo.Setup(r => r.GetMetaverseObjectTypeAsync(PersonTypeId, true)).ReturnsAsync(new MetaverseObjectType
+        {
+            Id = PersonTypeId,
+            Name = "Person",
+            PluralName = "People",
+            Attributes =
+            [
+                new MetaverseAttribute { Id = 8, Name = "Display Name", Type = AttributeDataType.Text },
+                new MetaverseAttribute { Id = 9, Name = "Department", Type = AttributeDataType.Text }
+            ]
+        });
+    }
+
+    private static CreatePredefinedSearchRequest CreateRequest(string name = "Starters", string uri = "starters",
+        int typeId = PersonTypeId, params int[] columns) => new()
+    {
+        Name = name,
+        Uri = uri,
+        MetaverseObjectTypeId = typeId,
+        ColumnAttributeIds = columns.Length == 0 ? [8, 9] : [.. columns]
+    };
+
+    [Test]
+    public async Task CreateAsync_ValidRequest_Returns201WithTheSearchAndWhereToFindItAsync()
+    {
+        SetUpAuthoring();
+        PredefinedSearch? created = null;
+        _mockSearchRepo.Setup(r => r.CreatePredefinedSearchAsync(It.IsAny<PredefinedSearch>(), PersonTypeId, It.IsAny<IReadOnlyList<int>>()))
+            .Callback<PredefinedSearch, int, IReadOnlyList<int>>((search, _, _) =>
+            {
+                search.Id = 42;
+                created = search;
+            })
+            .Returns(Task.CompletedTask);
+        _mockSearchRepo.Setup(r => r.GetPredefinedSearchAsync(42)).ReturnsAsync(BuildSearch(42, isEnabled: false));
+        var request = CreateRequest(columns: [9, 8]);
+        request.IsEnabled = false;
+        request.DefaultSort = new UpdatePredefinedSearchDefaultSortRequest { MetaverseAttributeId = 9, Descending = true };
+
+        var result = await _controller.CreateAsync(request) as CreatedAtRouteResult;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result?.RouteName, Is.EqualTo("GetPredefinedSearchById"));
+            Assert.That(result?.RouteValues?["id"], Is.EqualTo(42));
+            Assert.That((result?.Value as PredefinedSearchDetailDto)?.Id, Is.EqualTo(42));
+            Assert.That((created?.Name, created?.Uri, created?.IsEnabled), Is.EqualTo(((string?)"Starters", (string?)"starters", (bool?)false)));
+            Assert.That((created?.DefaultSortAttributeId, created?.DefaultSortDescending), Is.EqualTo(((int?)9, (bool?)true)));
+        }
+        _mockSearchRepo.Verify(r => r.CreatePredefinedSearchAsync(It.IsAny<PredefinedSearch>(), PersonTypeId,
+            It.Is<IReadOnlyList<int>>(c => c.SequenceEqual(new[] { 9, 8 }))), Times.Once);
+    }
+
+    private static IEnumerable<TestCaseData> RefusedCreates()
+    {
+        yield return new TestCaseData(CreateRequest(name: " "), StatusCodes.Status400BadRequest, "needs a name").SetArgDisplayNames("no name");
+        yield return new TestCaseData(CreateRequest(uri: "Not A Uri"), StatusCodes.Status400BadRequest, "Not A Uri").SetArgDisplayNames("bad URI");
+        yield return new TestCaseData(CreateRequest(typeId: 77), StatusCodes.Status400BadRequest, "77").SetArgDisplayNames("unknown type");
+        yield return new TestCaseData(CreateRequest(columns: [99]), StatusCodes.Status400BadRequest, "99").SetArgDisplayNames("unknown column");
+        yield return new TestCaseData(CreateRequest(name: "leavers"), StatusCodes.Status409Conflict, "Leavers").SetArgDisplayNames("name taken");
+        yield return new TestCaseData(CreateRequest(uri: "leavers"), StatusCodes.Status409Conflict, "leavers").SetArgDisplayNames("URI taken");
+    }
+
+    [TestCaseSource(nameof(RefusedCreates))]
+    public async Task CreateAsync_Refused_SaysWhyAndWritesNothingAsync(CreatePredefinedSearchRequest request, int status, string expectedInMessage)
+    {
+        SetUpAuthoring();
+
+        var result = await _controller.CreateAsync(request) as ObjectResult;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result?.StatusCode, Is.EqualTo(status));
+            Assert.That((result?.Value as ApiErrorResponse)?.Message, Does.Contain(expectedInMessage));
+        }
+        _mockSearchRepo.Verify(r => r.CreatePredefinedSearchAsync(It.IsAny<PredefinedSearch>(), It.IsAny<int>(), It.IsAny<IReadOnlyList<int>>()), Times.Never);
+        _mockActivityRepo.Verify(r => r.CreateActivityAsync(It.IsAny<Activity>()), Times.Never);
+    }
+
+    [Test]
+    public async Task UpdateAsync_NameUriAndColumns_AreSavedTogetherAsOneActivityAsync()
+    {
+        SetUpAuthoring();
+        var existing = SetUpSearchWithColumns(42);
+
+        var result = await _controller.UpdateAsync(42, new UpdatePredefinedSearchRequest
+        {
+            Name = "Starters",
+            Uri = "starters",
+            ColumnAttributeIds = [9, 8]
+        });
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result, Is.InstanceOf<NoContentResult>());
+            Assert.That((existing.Name, existing.Uri), Is.EqualTo(("Starters", "starters")));
+        }
+        _mockSearchRepo.Verify(r => r.UpdatePredefinedSearchAsync(existing,
+            It.Is<IReadOnlyList<int>>(c => c.SequenceEqual(new[] { 9, 8 }))), Times.Once);
+        _mockActivityRepo.Verify(r => r.CreateActivityAsync(It.IsAny<Activity>()), Times.Once);
+    }
+
+    private static IEnumerable<TestCaseData> RefusedEdits()
+    {
+        yield return new TestCaseData(new UpdatePredefinedSearchRequest { Name = "" }, false, StatusCodes.Status400BadRequest, "needs a name")
+            .SetArgDisplayNames("empty name");
+        yield return new TestCaseData(new UpdatePredefinedSearchRequest { ColumnAttributeIds = [] }, false, StatusCodes.Status400BadRequest, "at least one column")
+            .SetArgDisplayNames("no columns");
+        yield return new TestCaseData(new UpdatePredefinedSearchRequest { Uri = "leavers" }, false, StatusCodes.Status409Conflict, "leavers")
+            .SetArgDisplayNames("URI taken");
+        yield return new TestCaseData(new UpdatePredefinedSearchRequest { Name = "Staff" }, true, StatusCodes.Status409Conflict, "built in")
+            .SetArgDisplayNames("built-in rename");
+    }
+
+    [TestCaseSource(nameof(RefusedEdits))]
+    public async Task UpdateAsync_RefusedEdit_SaysWhyAndWritesNothingAsync(UpdatePredefinedSearchRequest request, bool builtIn, int status,
+        string expectedInMessage)
+    {
+        SetUpAuthoring();
+        SetUpSearchWithColumns(42);
+        var stored = BuildSearch(42, isEnabled: true);
+        stored.BuiltIn = builtIn;
+        _mockSearchRepo.Setup(r => r.GetPredefinedSearchWithColumnsAsync(42)).ReturnsAsync(stored);
+
+        var result = await _controller.UpdateAsync(42, request) as ObjectResult;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result?.StatusCode, Is.EqualTo(status));
+            Assert.That((result?.Value as ApiErrorResponse)?.Message, Does.Contain(expectedInMessage));
+        }
+        _mockSearchRepo.Verify(r => r.UpdatePredefinedSearchAsync(It.IsAny<PredefinedSearch>()), Times.Never);
+        _mockSearchRepo.Verify(r => r.UpdatePredefinedSearchAsync(It.IsAny<PredefinedSearch>(), It.IsAny<IReadOnlyList<int>>()), Times.Never);
+    }
+
+    [Test]
+    public async Task DeleteAsync_CustomSearch_Returns204AndRecordsTheReasonAsync()
+    {
+        Activity? recorded = null;
+        _mockActivityRepo.Setup(r => r.CreateActivityAsync(It.IsAny<Activity>())).Callback<Activity>(a => recorded = a).Returns(Task.CompletedTask);
+        _mockSearchRepo.Setup(r => r.GetPredefinedSearchCoreAsync(42)).ReturnsAsync(BuildSearch(42, isEnabled: true));
+        _mockSearchRepo.Setup(r => r.DeletePredefinedSearchAsync(42)).ReturnsAsync(true);
+        _mockRepository.Setup(r => r.ServiceSettings).Returns(new Mock<IServiceSettingsRepository>().Object);
+
+        var result = await _controller.DeleteAsync(42, "not needed");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result, Is.InstanceOf<NoContentResult>());
+            Assert.That(recorded?.TargetOperationType, Is.EqualTo(ActivityTargetOperationType.Delete));
+            Assert.That(recorded?.ChangeReason, Is.EqualTo("not needed"));
+        }
+        _mockSearchRepo.Verify(r => r.DeletePredefinedSearchAsync(42), Times.Once);
+    }
+
+    [Test]
+    public async Task DeleteAsync_UnknownSearch_Returns404Async()
+    {
+        var result = await _controller.DeleteAsync(42);
+
+        Assert.That(result, Is.InstanceOf<NotFoundObjectResult>());
+        _mockSearchRepo.Verify(r => r.DeletePredefinedSearchAsync(It.IsAny<int>()), Times.Never);
+    }
+
+    [Test]
+    public async Task DeleteAsync_BuiltInSearch_Returns409Async()
+    {
+        var builtIn = BuildSearch(42, isEnabled: true);
+        builtIn.BuiltIn = true;
+        _mockSearchRepo.Setup(r => r.GetPredefinedSearchCoreAsync(42)).ReturnsAsync(builtIn);
+
+        var result = await _controller.DeleteAsync(42) as ConflictObjectResult;
+
+        Assert.That((result?.Value as ApiErrorResponse)?.Message, Does.Contain("built in"));
+        _mockSearchRepo.Verify(r => r.DeletePredefinedSearchAsync(It.IsAny<int>()), Times.Never);
+    }
+
     // ─── Criteria groups and criteria ───
 
     private const int SearchId = 7;

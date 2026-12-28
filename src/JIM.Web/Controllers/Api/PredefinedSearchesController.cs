@@ -3,9 +3,11 @@
 
 using Asp.Versioning;
 using JIM.Application;
+using JIM.Application.Exceptions;
 using JIM.Models.Activities;
 using JIM.Models.Activities.DTOs;
 using JIM.Models.Core;
+using JIM.Models.Exceptions;
 using JIM.Models.Search;
 using JIM.Models.Search.DTOs;
 using JIM.Utilities;
@@ -111,20 +113,110 @@ public class PredefinedSearchesController(ILogger<PredefinedSearchesController> 
     }
 
     /// <summary>
+    /// Create a predefined search.
+    /// </summary>
+    /// <remarks>
+    /// Creates a custom predefined search of a Metaverse Object Type, with its columns. Add criteria to it afterwards
+    /// with the criteria-group endpoints. Everything is validated before anything is written.
+    /// </remarks>
+    /// <param name="request">The search to create.</param>
+    /// <returns>201 Created with the search; 400 Bad Request if a value is not acceptable; 409 Conflict if the name or
+    /// URI belongs to another search.</returns>
+    [HttpPost(Name = "CreatePredefinedSearch")]
+    [ProducesResponseType(typeof(PredefinedSearchDetailDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> CreateAsync([FromBody] CreatePredefinedSearchRequest request)
+    {
+        _logger.LogInformation("Creating predefined search {Name}", LogSanitiser.Sanitise(request.Name));
+
+        if (request.MetaverseObjectTypeId is not { } typeId)
+            return BadRequest(ApiErrorResponse.BadRequest("metaverseObjectTypeId is required."));
+
+        var search = new PredefinedSearch { Name = request.Name, Uri = request.Uri, IsEnabled = request.IsEnabled ?? true };
+        var sortError = ApplyDefaultSort(search, request.DefaultSort, clear: false);
+        if (sortError != null)
+            return BadRequest(ApiErrorResponse.BadRequest(sortError));
+
+        var columns = request.ColumnAttributeIds ?? [];
+        var apiKey = await GetCurrentApiKeyAsync();
+        try
+        {
+            if (apiKey != null)
+                await _application.Search.CreatePredefinedSearchAsync(search, typeId, columns, apiKey, request.ChangeReason);
+            else
+                await _application.Search.CreatePredefinedSearchAsync(search, typeId, columns, await GetCurrentUserAsync(), request.ChangeReason);
+        }
+        catch (Exception ex) when (ex is NameConflictException or NameNotUniqueException)
+        {
+            return Conflict(ApiErrorResponse.Conflict(ex.Message));
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(ApiErrorResponse.BadRequest(ex.Message));
+        }
+
+        var created = await _application.Search.GetPredefinedSearchAsync(search.Id);
+        return CreatedAtRoute("GetPredefinedSearchById", new { id = search.Id }, PredefinedSearchDetailDto.FromEntity(created ?? search));
+    }
+
+    /// <summary>
+    /// Delete a predefined search.
+    /// </summary>
+    /// <remarks>
+    /// Deletes a custom predefined search with its columns and criteria. Built-in searches cannot be deleted; disable
+    /// one to hide it.
+    /// </remarks>
+    /// <param name="id">The unique identifier of the predefined search.</param>
+    /// <param name="changeReason">Optional reason for the change, recorded on the audit Activity and configuration
+    /// change history.</param>
+    /// <returns>204 No Content when deleted; 404 Not Found if no search has that ID; 409 Conflict if it is built in.</returns>
+    [HttpDelete("{id:int}", Name = "DeletePredefinedSearch")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> DeleteAsync([FromRoute] int id, [FromQuery] string? changeReason = null)
+    {
+        _logger.LogInformation("Deleting predefined search {Id}", id);
+
+        var apiKey = await GetCurrentApiKeyAsync();
+        try
+        {
+            var deleted = apiKey != null
+                ? await _application.Search.DeletePredefinedSearchAsync(id, apiKey, changeReason)
+                : await _application.Search.DeletePredefinedSearchAsync(id, await GetCurrentUserAsync(), changeReason);
+            if (!deleted)
+                return NotFound(ApiErrorResponse.NotFound($"Predefined search with ID {id} not found."));
+        }
+        catch (BuiltInPredefinedSearchException ex)
+        {
+            return Conflict(ApiErrorResponse.Conflict(ex.Message));
+        }
+
+        return NoContent();
+    }
+
+    /// <summary>
     /// Update a predefined search.
     /// </summary>
     /// <remarks>
     /// Partial update: only the fields provided in the request body are applied. Everything is validated before anything
-    /// is written.
+    /// is written, and one request is recorded as one change. A built-in search's name and URI cannot be changed.
     /// </remarks>
     /// <param name="id">The unique identifier of the predefined search.</param>
     /// <param name="request">The fields to update (all optional).</param>
-    /// <returns>204 No Content when the search was updated; 400 Bad Request if the default sort cannot be applied;
-    /// 404 Not Found if no search has that ID.</returns>
+    /// <returns>204 No Content when the search was updated; 400 Bad Request if a value is not acceptable; 404 Not Found
+    /// if no search has that ID; 409 Conflict if the name or URI belongs to another search, or the change is to the
+    /// name or URI of a built-in one.</returns>
     [HttpPatch("{id:int}", Name = "UpdatePredefinedSearch")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> UpdateAsync([FromRoute] int id, [FromBody] UpdatePredefinedSearchRequest request)
@@ -137,8 +229,12 @@ public class PredefinedSearchesController(ILogger<PredefinedSearchesController> 
 
         if (request.IsEnabled.HasValue)
             existing.IsEnabled = request.IsEnabled.Value;
+        if (request.Name != null)
+            existing.Name = request.Name;
+        if (request.Uri != null)
+            existing.Uri = request.Uri;
 
-        var sortError = ApplyDefaultSort(existing, request);
+        var sortError = ApplyDefaultSort(existing, request.DefaultSort, request.ClearDefaultSort == true);
         if (sortError != null)
             return BadRequest(ApiErrorResponse.BadRequest(sortError));
 
@@ -146,11 +242,15 @@ public class PredefinedSearchesController(ILogger<PredefinedSearchesController> 
         try
         {
             if (apiKey != null)
-                await _application.Search.UpdatePredefinedSearchAsync(existing, apiKey, request.ChangeReason);
+                await _application.Search.UpdatePredefinedSearchAsync(existing, apiKey, request.ChangeReason, request.ColumnAttributeIds);
             else
-                await _application.Search.UpdatePredefinedSearchAsync(existing, await GetCurrentUserAsync(), request.ChangeReason);
+                await _application.Search.UpdatePredefinedSearchAsync(existing, await GetCurrentUserAsync(), request.ChangeReason, request.ColumnAttributeIds);
         }
-        catch (ArgumentException ex) when (request.DefaultSort != null)
+        catch (Exception ex) when (ex is NameConflictException or NameNotUniqueException or BuiltInPredefinedSearchException)
+        {
+            return Conflict(ApiErrorResponse.Conflict(ex.Message));
+        }
+        catch (ArgumentException ex)
         {
             return BadRequest(ApiErrorResponse.BadRequest(ex.Message));
         }
@@ -162,10 +262,9 @@ public class PredefinedSearchesController(ILogger<PredefinedSearchesController> 
     /// Puts the request's default sort change on <paramref name="search"/>, returning why its shape is unusable, or
     /// null. Whether the search can be sorted that way is the application layer's rule.
     /// </summary>
-    private static string? ApplyDefaultSort(PredefinedSearch search, UpdatePredefinedSearchRequest request)
+    private static string? ApplyDefaultSort(PredefinedSearch search, UpdatePredefinedSearchDefaultSortRequest? sort, bool clear)
     {
-        var sort = request.DefaultSort;
-        if (request.ClearDefaultSort == true)
+        if (clear)
         {
             if (sort != null)
                 return "Provide either defaultSort or clearDefaultSort, not both.";

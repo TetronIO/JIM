@@ -1204,6 +1204,11 @@ public class ConfigurationSnapshotService
             Add(children, "defaultSortDescending", Render(search.DefaultSortDescending), "Default sort descending");
         }
         children.Add(BuildPredefinedSearchResultAttributes(search.Attributes));
+        // Collection items are compared by id, ignoring order, so a reorder needs a value of its own. It is recorded only
+        // when the columns are not in the order they were added, so that earlier snapshots do not read as changed.
+        var columns = search.Attributes.OrderBy(a => a.Position).ThenBy(a => a.Id).ToList();
+        if (!columns.Select(a => a.Id).SequenceEqual(columns.Select(a => a.Id).Order()))
+            Add(children, "resultAttributeOrder", string.Join(", ", columns.Select(a => a.MetaverseAttribute.Name)), "Result Attribute order");
         children.Add(BuildPredefinedSearchCriteriaGroups(search.CriteriaGroups));
 
         return new ConfigurationSnapshot

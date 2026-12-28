@@ -16,6 +16,23 @@ public class UpdatePredefinedSearchRequest
     public bool? IsEnabled { get; set; }
 
     /// <summary>
+    /// When set, the search's new name, unique among Predefined Searches. A built-in search's name cannot be changed.
+    /// </summary>
+    public string? Name { get; set; }
+
+    /// <summary>
+    /// When set, the search's new URI: lower case letters and digits, in words joined by single hyphens, unique among
+    /// Predefined Searches. A built-in search's URI cannot be changed.
+    /// </summary>
+    public string? Uri { get; set; }
+
+    /// <summary>
+    /// When set, the ids of the Metaverse Attributes to show as columns, in display order, replacing all of the search's
+    /// columns.
+    /// </summary>
+    public List<int>? ColumnAttributeIds { get; set; }
+
+    /// <summary>
     /// When set, the column and direction the search opens sorted by in the portal, replacing any it had.
     /// </summary>
     public UpdatePredefinedSearchDefaultSortRequest? DefaultSort { get; set; }

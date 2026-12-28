@@ -26,6 +26,7 @@ namespace JIM.Worker.Tests.Migrations;
 public class AddPredefinedSearchDefaultSortMigrationDatabaseTests
 {
     private const string ScratchDatabaseName = "jim_3402_migration_test";
+    private const string MigrationId = "20261228091827_AddPredefinedSearchDefaultSort";
     private const string PreviousMigrationId = "20261227081231_RemoveServicePrincipalsPredefinedSearch";
 
     private string _adminConnectionString = null!;
@@ -81,7 +82,9 @@ public class AddPredefinedSearchDefaultSortMigrationDatabaseTests
 
         await using (var headContext = NewScratchContext())
         {
-            await headContext.Database.MigrateAsync();
+            // The migration under test, not the latest: the unique index on URIs added after it (#3401) refuses the pair
+            // below that differ only in case, which this migration must still tell apart.
+            await headContext.GetService<IMigrator>().MigrateAsync(MigrationId);
         }
 
         await using var verifyContext = NewScratchContext();

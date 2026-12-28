@@ -45,7 +45,7 @@ Each search has a URI that is what consumers refer to. Treat the URI as a stable
 
 ## :material-account-group-outline: Built-in vs administrator-defined
 
-Searches that ship with JIM are marked **built-in** and cannot be deleted; they can however be enabled, disabled, and customised in some cases. Administrator-defined searches are first-class and can be created, edited, and removed.
+Searches that ship with JIM are marked **built-in**. Their name, URI and Metaverse Object Type are fixed and they cannot be deleted; their columns, default sort and enabled state can be changed. Searches you create can be changed in every respect except their Metaverse Object Type, and can be deleted.
 
 ### The built-in searches {#built-in-searches}
 
@@ -75,6 +75,21 @@ When no User has a value for an attribute a search reads, its list in the portal
 
 Days run from midnight to midnight UTC.
 
+## :material-plus-circle-outline: Create, change and delete {#create-change-delete}
+
+Create your own searches with [`New-JIMPredefinedSearch`](../powershell/predefined-searches.md#new-jimpredefinedsearch) or the REST API. A search needs:
+
+- **A name**<br /> Unique among Predefined Searches, ignoring case and leading or trailing spaces; at most 200 characters.
+- **A URI**<br /> Lower case letters and digits, in words joined by single hyphens (such as `all-managers`); unique, ignoring case; at most 200 characters.
+- **A Metaverse Object Type**<br /> The type of object the search returns. It cannot be changed later.
+- **At least one column**<br /> Metaverse Attributes assigned to that type, in the order they are shown. Binary attributes cannot be columns.
+
+It can also have a [default sort](#default-sort), and can start disabled. Add [criteria](#filtering-with-criteria) once it exists; until then it returns every object of its type. A search you create is never the default for its Object Type.
+
+When you change a search's columns you give the whole list, in order. If the new list leaves out the attribute the search is sorted by, give a new default sort, or clear it, in the same change. Changing a URI stops anything that runs the search by the old one from finding it.
+
+Deleting a search removes its columns and criteria, and cannot be undone; [disable](#enabled-flag) it instead if you may want it again. A factory reset deletes the searches you created. A built-in search whose columns were all attributes of your own is left with no columns, because the reset deletes those attributes; give it new ones.
+
 ## :material-sort: Default sort {#default-sort}
 
 A search can name what the portal's list opens sorted by, ascending or descending: one of its columns, or the date each Metaverse Object was created. Without one, it opens by Display Name, ascending. An attribute must be single-valued and Text, Number, Long Number, Decimal, Date/Time, Boolean or GUID. If it is deleted, or unassigned from the search's Metaverse Object Type, the search returns to Display Name.
@@ -97,7 +112,7 @@ You can change the sort of any search, built-in ones included, with [`Set-JIMPre
 
 Each Metaverse Object Type may have one default predefined search. The default is what the portal uses when navigating to that object type without a specific search selection.
 
-## :material-toggle-switch-outline: Enabled flag
+## :material-toggle-switch-outline: Enabled flag {#enabled-flag}
 
 Disabling a search hides it from end users in the portal, the end-user search API, and the sidebar navigation. It remains discoverable through the admin surfaces (this configuration view, the admin UI, and PowerShell) so it can be re-enabled at any time.
 
@@ -125,7 +140,7 @@ The administrative surface is what this page describes. The running surface is p
 1. Browse the catalogue (which still includes disabled searches)
 2. Update the relevant search with the enabled flag set to true
 
-## :material-filter-outline: Filtering with criteria
+## :material-filter-outline: Filtering with criteria {#filtering-with-criteria}
 
 A predefined search can filter its results with **criteria**: conditions tested against a Metaverse Object's attribute values. Criteria live in **criteria groups**; a search can have one or more groups, and each group holds one or more criteria.
 
@@ -177,14 +192,14 @@ On the Predefined Search detail page in the portal, the **Criteria** panel lets 
 
 ## :material-history: Change history
 
-Changes to a Predefined Search, including its criteria groups and criteria, are tracked as versioned [Configuration Change History](activities.md#configuration-change-history): who changed what, and when. A **Changes** tab on the Predefined Search detail page shows each change as an audit-style field history, and lets you compare any two versions.
+Creating, changing and deleting a Predefined Search, including changes to its criteria groups and criteria, are tracked as versioned [Configuration Change History](activities.md#configuration-change-history): who changed what, and when. A **Changes** tab on the Predefined Search detail page shows each change as an audit-style field history, and lets you compare any two versions.
 
 Retrieve the same history with `Get-JIMConfigurationChangeHistory -Type PredefinedSearch` or the equivalent `change-history` endpoint in the [interactive API reference](../../api/reference/). Enabling or disabling a search from the admin portal offers an optional "Reason for change" prompt; automation can pass the same reason with `-ChangeReason` on `Set-JIMPredefinedSearch` or the corresponding REST request field. Adding, editing, or removing a criteria group or criterion is captured as its own version rolled up into the owning search's history, without prompting for a reason on each edit.
 
 ## :material-cog-outline: Manage Predefined Searches
 
 - **JIM portal**<br /> Predefined Searches area of the admin UI
-- **PowerShell**<br /> [Predefined Searches cmdlets](../powershell/predefined-searches.md) (`Get-JIMPredefinedSearch`, `Set-JIMPredefinedSearch`, and the criteria cmdlets such as `New-JIMPredefinedSearchCriterion`)
+- **PowerShell**<br /> [Predefined Searches cmdlets](../powershell/predefined-searches.md) (`Get-JIMPredefinedSearch`, `New-JIMPredefinedSearch`, `Set-JIMPredefinedSearch`, `Remove-JIMPredefinedSearch`, and the criteria cmdlets such as `New-JIMPredefinedSearchCriterion`)
 - **REST API**<br /> Predefined Searches endpoints in the [interactive API reference](../../api/reference/), including the criteria-group and criteria endpoints
 
 ## :material-book-open-variant-outline: Related

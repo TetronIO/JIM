@@ -946,7 +946,9 @@ public partial class MetaverseRepository : IMetaverseRepository
 
         // Predefined Search display columns and criteria, and Example Data template attributes and dependencies. These
         // would be removed by database cascade anyway, but we remove them explicitly so nothing changes unaudited.
-        var predefinedSearchAttributes = await db.PredefinedSearchAttributes.Where(x => x.MetaverseAttribute.Id == attributeId).ToListAsync();
+        // Tracked, because a column's foreign key to the attribute is a shadow property: without it EF Core does not know
+        // to delete the column before the attribute, and the database's cascade removes the row first (#3401).
+        var predefinedSearchAttributes = await db.PredefinedSearchAttributes.AsTracking().Where(x => x.MetaverseAttribute.Id == attributeId).ToListAsync();
         db.PredefinedSearchAttributes.RemoveRange(predefinedSearchAttributes);
 
         await ClearPredefinedSearchDefaultSortsAsync(attributeId, objectTypeId: null);
