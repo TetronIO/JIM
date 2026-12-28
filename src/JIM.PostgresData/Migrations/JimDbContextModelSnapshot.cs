@@ -3188,6 +3188,15 @@ namespace JIM.PostgresData.Migrations
                     b.Property<int>("CreatedByType")
                         .HasColumnType("integer");
 
+                    b.Property<int?>("DefaultSortAttributeId")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("DefaultSortDescending")
+                        .HasColumnType("boolean");
+
+                    b.Property<int?>("DefaultSortProperty")
+                        .HasColumnType("integer");
+
                     b.Property<bool>("IsDefaultForMetaverseObjectType")
                         .HasColumnType("boolean");
 
@@ -3218,6 +3227,8 @@ namespace JIM.PostgresData.Migrations
                         .HasColumnType("text");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("DefaultSortAttributeId");
 
                     b.HasIndex("MetaverseObjectTypeId");
 
@@ -6663,11 +6674,18 @@ namespace JIM.PostgresData.Migrations
 
             modelBuilder.Entity("JIM.Models.Search.PredefinedSearch", b =>
                 {
+                    b.HasOne("JIM.Models.Core.MetaverseAttribute", "DefaultSortAttribute")
+                        .WithMany()
+                        .HasForeignKey("DefaultSortAttributeId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("JIM.Models.Core.MetaverseObjectType", "MetaverseObjectType")
                         .WithMany("PredefinedSearches")
                         .HasForeignKey("MetaverseObjectTypeId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("DefaultSortAttribute");
 
                     b.Navigation("MetaverseObjectType");
                 });

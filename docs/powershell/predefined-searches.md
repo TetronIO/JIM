@@ -93,6 +93,7 @@ The list and a wildcard `-Uri` return a header per search; `-Id` and a literal `
 | `LastUpdatedByName` | `string` | The display name of the principal that last modified the search. |
 | `Attributes` | `object[]` | The attributes surfaced as columns in the search results, ordered by Position. Each has `Id`, `MetaverseAttributeId`, `MetaverseAttributeName` and `Position`. |
 | `CriteriaGroups` | `object[]` | The criteria groups that filter which objects match the search, ordered by Position. Each has `Id`, `Type`, `Position`, `Criteria` and `ChildGroups`. |
+| `DefaultSort` | `object` | What the search opens sorted by in the portal. Empty when none is set, in which case the list opens by Display Name, ascending. It has `MetaverseAttributeId`, `MetaverseAttributeName`, `ObjectProperty` and `Descending`. |
 <!-- END GENERATED: Get-JIMPredefinedSearch -->
 
 ### Examples
@@ -127,7 +128,7 @@ Applies a partial update to a Predefined Search. Only parameters explicitly prov
 ### Syntax
 
 ```powershell
-Set-JIMPredefinedSearch -Id <int> [-IsEnabled <bool>] [-ChangeReason <string>] [-PassThru] [-WhatIf] [-Confirm]
+Set-JIMPredefinedSearch -Id <int> [-IsEnabled <bool>] [-DefaultSortAttributeId <int>] [-DefaultSortAttributeName <string>] [-DefaultSortProperty <string>] [-DefaultSortDirection <string>] [-ClearDefaultSort] [-ChangeReason <string>] [-PassThru] [-WhatIf] [-Confirm]
 ```
 
 ### Parameters
@@ -136,6 +137,11 @@ Set-JIMPredefinedSearch -Id <int> [-IsEnabled <bool>] [-ChangeReason <string>] [
 |------|------|----------|---------|-------------|
 | `Id` | `int` | Yes |  | The ID of the Predefined Search to update. Accepts pipeline input by property name. |
 | `IsEnabled` | `bool` | No |  | Whether end users can see and run the search: `$true` to enable it, `$false` to disable it. Left as it is when omitted. |
+| `DefaultSortAttributeId` | `int` | No |  | Sorts the search's list in the portal by this Metaverse Attribute when it opens. It must be one of the search's columns, and single-valued Text, Number, LongNumber, Decimal, DateTime, Boolean or Guid. |
+| `DefaultSortAttributeName` | `string` | No |  | The name of the Metaverse Attribute to sort by, instead of its ID. |
+| `DefaultSortProperty` | `string` | No |  | Sorts by a date of the Metaverse Object itself instead of an attribute: Created. One of `Created`. |
+| `DefaultSortDirection` | `string` | No | `'asc'` | The direction of the default sort given by one of the three parameters above: asc, which is the default, or desc. One of `asc` or `desc`. |
+| `ClearDefaultSort` | `switch` | No |  | Removes the default sort, so the search's list opens by Display Name, ascending. |
 | `ChangeReason` | `string` | No |  | Why the change was made, recorded on the audit Activity and shown in the search's Configuration Change History. |
 | `PassThru` | `switch` | No |  | Returns the updated search. |
 
@@ -162,6 +168,14 @@ Set-JIMPredefinedSearch -Id 3 -IsEnabled $true -PassThru
 
 ```powershell title="Preview what the change would do without applying it"
 Set-JIMPredefinedSearch -Id 3 -IsEnabled $false -WhatIf
+```
+
+```powershell title="Open a search with the latest end date first"
+Set-JIMPredefinedSearch -Id 3 -DefaultSortAttributeName "Employee End Date" -DefaultSortDirection desc
+```
+
+```powershell title="Return a search to opening by Display Name"
+Set-JIMPredefinedSearch -Id 3 -ClearDefaultSort
 ```
 
 ```powershell title="Disable a search and record why, for the Configuration Change History"

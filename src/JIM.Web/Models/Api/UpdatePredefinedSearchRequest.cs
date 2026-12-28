@@ -16,7 +16,41 @@ public class UpdatePredefinedSearchRequest
     public bool? IsEnabled { get; set; }
 
     /// <summary>
+    /// When set, the column and direction the search opens sorted by in the portal, replacing any it had.
+    /// </summary>
+    public UpdatePredefinedSearchDefaultSortRequest? DefaultSort { get; set; }
+
+    /// <summary>
+    /// When true, removes the default sort, so the search opens sorted by Display Name, ascending. Cannot be combined
+    /// with <see cref="DefaultSort"/>.
+    /// </summary>
+    public bool? ClearDefaultSort { get; set; }
+
+    /// <summary>
     /// Optional reason for the change, recorded on the audit Activity and configuration change history.
     /// </summary>
     public string? ChangeReason { get; set; }
+}
+
+/// <summary>
+/// A default sort to give a predefined search. Set exactly one of <see cref="MetaverseAttributeId"/> and
+/// <see cref="ObjectProperty"/>.
+/// </summary>
+public class UpdatePredefinedSearchDefaultSortRequest
+{
+    /// <summary>
+    /// The id of a single-valued Text, Number, LongNumber, Decimal, DateTime, Boolean or Guid Metaverse Attribute that
+    /// is one of the search's columns.
+    /// </summary>
+    public int? MetaverseAttributeId { get; set; }
+
+    /// <summary>
+    /// A date of the Metaverse Object itself: "Created".
+    /// </summary>
+    public string? ObjectProperty { get; set; }
+
+    /// <summary>
+    /// Whether to sort descending. Ascending when omitted.
+    /// </summary>
+    public bool Descending { get; set; }
 }

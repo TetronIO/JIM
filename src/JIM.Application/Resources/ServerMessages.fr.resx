@@ -410,4 +410,16 @@
   <data name="AccumulatedValuesRemovedOther" xml:space="preserve">
     <value>{0} valeurs supprimées de « {1} ».</value>
   </data>
+  <data name="SearchSortBothKinds" xml:space="preserve">
+    <value>Un tri par défaut désigne soit un attribut Metaverse, soit une date de l’objet Metaverse, pas les deux.</value>
+  </data>
+  <data name="SearchSortUnknownDate" xml:space="preserve">
+    <value>« {0} » n’est pas une date d’un objet Metaverse permettant de trier une liste.</value>
+  </data>
+  <data name="SearchSortAttributeNotColumn" xml:space="preserve">
+    <value>La recherche prédéfinie « {0} » ne peut pas être triée selon l’attribut Metaverse {1}, qui ne fait pas partie de ses colonnes.</value>
+  </data>
+  <data name="SearchSortAttributeNotSortable" xml:space="preserve">
+    <value>La recherche prédéfinie « {0} » ne peut pas être triée selon « {1} » : seul un attribut Metaverse à valeur unique de type Text, Number, LongNumber, Decimal, DateTime, Boolean ou Guid permet le tri.</value>
+  </data>
 </root>

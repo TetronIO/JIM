@@ -21,6 +21,22 @@ function Set-JIMPredefinedSearch {
         Whether end users can see and run the search: $true to enable it, $false to disable it. Left as it is when
         omitted.
 
+    .PARAMETER DefaultSortAttributeId
+        Sorts the search's list in the portal by this Metaverse Attribute when it opens. It must be one of the search's
+        columns, and single-valued Text, Number, LongNumber, Decimal, DateTime, Boolean or Guid.
+
+    .PARAMETER DefaultSortAttributeName
+        The name of the Metaverse Attribute to sort by, instead of its ID.
+
+    .PARAMETER DefaultSortProperty
+        Sorts by a date of the Metaverse Object itself instead of an attribute: Created.
+
+    .PARAMETER DefaultSortDirection
+        The direction of the default sort given by one of the three parameters above: asc, which is the default, or desc.
+
+    .PARAMETER ClearDefaultSort
+        Removes the default sort, so the search's list opens by Display Name, ascending.
+
     .PARAMETER ChangeReason
         Why the change was made, recorded on the audit Activity and shown in the search's Configuration Change
         History.
@@ -51,6 +67,16 @@ function Set-JIMPredefinedSearch {
 
         Disables the search and records the reason on its Configuration Change History.
 
+    .EXAMPLE
+        Set-JIMPredefinedSearch -Id 3 -DefaultSortAttributeName 'Employee End Date' -DefaultSortDirection desc
+
+        Opens the search with the latest Employee End Date first.
+
+    .EXAMPLE
+        Set-JIMPredefinedSearch -Id 3 -ClearDefaultSort
+
+        Opens the search by Display Name again.
+
     .LINK
         Get-JIMPredefinedSearch
         Search-JIMMetaverseObject
@@ -64,6 +90,22 @@ function Set-JIMPredefinedSearch {
         [Parameter()]
         [bool]$IsEnabled,
 
+        [Parameter()]
+        [int]$DefaultSortAttributeId,
+
+        [ValidateNotNullOrEmpty()]
+        [string]$DefaultSortAttributeName,
+
+        [Parameter()]
+        [ValidateSet('Created')]
+        [string]$DefaultSortProperty,
+
+        [Parameter()]
+        [ValidateSet('asc', 'desc')]
+        [string]$DefaultSortDirection = 'asc',
+
+        [switch]$ClearDefaultSort,
+
         [ValidateNotNullOrEmpty()]
         [string]$ChangeReason,
 
@@ -76,12 +118,49 @@ function Set-JIMPredefinedSearch {
             return
         }
 
+        $sortTargets = @('DefaultSortAttributeId', 'DefaultSortAttributeName', 'DefaultSortProperty' |
+            Where-Object { $PSBoundParameters.ContainsKey($_) })
+        if ($sortTargets.Count -gt 1) {
+            Write-Error "Provide only one of -DefaultSortAttributeId, -DefaultSortAttributeName and -DefaultSortProperty."
+            return
+        }
+        if ($ClearDefaultSort -and ($sortTargets.Count -gt 0 -or $PSBoundParameters.ContainsKey('DefaultSortDirection'))) {
+            Write-Error "-ClearDefaultSort cannot be combined with the parameters that set a default sort."
+            return
+        }
+        if ($PSBoundParameters.ContainsKey('DefaultSortDirection') -and $sortTargets.Count -eq 0) {
+            Write-Error "-DefaultSortDirection needs -DefaultSortAttributeId, -DefaultSortAttributeName or -DefaultSortProperty."
+            return
+        }
+
         # Build a partial update body that only contains fields the caller explicitly bound.
         # Checking $PSBoundParameters distinguishes "-IsEnabled $false" (intentional) from
         # "-IsEnabled not provided" (leave unchanged) — [bool] alone cannot express this.
         $body = @{}
         if ($PSBoundParameters.ContainsKey('IsEnabled')) {
             $body.isEnabled = $IsEnabled
+        }
+        if ($ClearDefaultSort) {
+            $body.clearDefaultSort = $true
+        }
+        elseif ($sortTargets.Count -gt 0) {
+            $sort = @{ descending = $DefaultSortDirection -eq 'desc' }
+            if ($PSBoundParameters.ContainsKey('DefaultSortProperty')) {
+                $sort.objectProperty = $DefaultSortProperty
+            }
+            elseif ($PSBoundParameters.ContainsKey('DefaultSortAttributeId')) {
+                $sort.metaverseAttributeId = $DefaultSortAttributeId
+            }
+            else {
+                try {
+                    $sort.metaverseAttributeId = (Resolve-JIMMetaverseAttribute -Name $DefaultSortAttributeName).id
+                }
+                catch {
+                    Write-Error $_
+                    return
+                }
+            }
+            $body.defaultSort = $sort
         }
         if ($ChangeReason) {
             $body.changeReason = $ChangeReason

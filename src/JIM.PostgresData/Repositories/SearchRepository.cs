@@ -79,6 +79,7 @@ public class SearchRepository : ISearchRepository
             Include(q => q.Attributes).
             ThenInclude(a => a.MetaverseAttribute).
             Include(q => q.MetaverseObjectType).
+            Include(q => q.DefaultSortAttribute).
             SingleOrDefaultAsync(predicate);
 
         // Criteria groups nest to any depth, which no Include chain can express; see PredefinedSearchCriteriaTreeLoader.
@@ -94,9 +95,22 @@ public class SearchRepository : ISearchRepository
             .SingleOrDefaultAsync(ps => ps.Id == id);
     }
 
+    public async Task<PredefinedSearch?> GetPredefinedSearchWithColumnsAsync(int id)
+    {
+        return await Repository.Database.PredefinedSearches
+            .AsNoTracking()
+            .Include(s => s.Attributes)
+            .ThenInclude(a => a.MetaverseAttribute)
+            .SingleOrDefaultAsync(s => s.Id == id);
+    }
+
     public async Task UpdatePredefinedSearchAsync(PredefinedSearch predefinedSearch)
     {
-        Repository.Database.PredefinedSearches.Update(predefinedSearch);
+        // The search's own values only: whatever graph the caller's object carries is not this method's to write, and
+        // the Metaverse Object Type's foreign key, which the object does not hold, keeps its stored value.
+        var stored = await Repository.Database.PredefinedSearches.AsTracking().SingleAsync(s => s.Id == predefinedSearch.Id);
+        Repository.Database.RequireTracked(stored, nameof(UpdatePredefinedSearchAsync), Remedy);
+        Repository.Database.Entry(stored).CurrentValues.SetValues(predefinedSearch);
         await Repository.Database.SaveChangesAsync();
     }
 

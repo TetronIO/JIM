@@ -5,6 +5,7 @@ using JIM.Application.Resources;
 using JIM.Application.Localisation;
 using JIM.Models.Activities;
 using JIM.Models.Core;
+using JIM.Models.Localisation;
 using JIM.Models.Search;
 using JIM.Models.Search.DTOs;
 using JIM.Models.Security;
@@ -118,6 +119,8 @@ public class SearchServer
 
     private async Task UpdatePredefinedSearchCoreAsync(PredefinedSearch predefinedSearch, string? changeReason, Func<Activity, Task> createActivityAsync)
     {
+        await ValidateDefaultSortAsync(predefinedSearch);
+
         var activity = new Activity
         {
             TargetName = predefinedSearch.Name,
@@ -141,6 +144,36 @@ public class SearchServer
             await Application.Activities.FailActivityWithErrorAsync(activity, ex);
             throw;
         }
+    }
+
+    /// <summary>
+    /// Refuses a default sort the search cannot open with. A sort by an attribute is only checked when it changes, so
+    /// that one which stopped being sortable since does not block every other change to the search.
+    /// </summary>
+    private async Task ValidateDefaultSortAsync(PredefinedSearch predefinedSearch)
+    {
+        var attributeId = predefinedSearch.DefaultSortAttributeId;
+        if (predefinedSearch.DefaultSortProperty is { } property)
+        {
+            if (attributeId != null)
+                throw LocalisedExceptions.Argument(ServerMessage.Create(nameof(ServerMessages.SearchSortBothKinds)));
+
+            if (!Enum.IsDefined(property))
+                throw LocalisedExceptions.Argument(ServerMessage.Create(nameof(ServerMessages.SearchSortUnknownDate), ((int)property).ToString()));
+        }
+
+        if (attributeId == null)
+            return;
+
+        var stored = await Application.Repository.Search.GetPredefinedSearchWithColumnsAsync(predefinedSearch.Id);
+        if (stored == null || stored.DefaultSortAttributeId == attributeId)
+            return;
+
+        var column = stored.Attributes.FirstOrDefault(a => a.MetaverseAttribute.Id == attributeId)?.MetaverseAttribute
+            ?? throw LocalisedExceptions.Argument(ServerMessage.Create(nameof(ServerMessages.SearchSortAttributeNotColumn), stored.Name, attributeId.Value.ToString()));
+
+        if (!PredefinedSearch.CanSortBy(column))
+            throw LocalisedExceptions.Argument(ServerMessage.Create(nameof(ServerMessages.SearchSortAttributeNotSortable), stored.Name, column.Name));
     }
 
     private static PredefinedSearch PostProcessPredefinedSearch(PredefinedSearch predefinedSearch)

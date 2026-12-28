@@ -34,7 +34,9 @@ function Search-JIMMetaverseObject {
         multi-valued attribute counts once. A name JIM does not recognise returns nothing.
 
     .PARAMETER SortBy
-        The attribute to sort by. Without it, objects are sorted by when they were created.
+        The attribute to sort by. Without it, objects are sorted by when they were created. A Predefined Search's
+        default sort applies to the portal only; to get that order, pass it here and in -SortDirection, using the
+        DefaultSort that Get-JIMPredefinedSearch returns (object-created stands for Created).
 
     .PARAMETER SortDirection
         The sort order. desc is the default.

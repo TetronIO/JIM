@@ -408,4 +408,16 @@
   <data name="AccumulatedValuesRemovedOther" xml:space="preserve">
     <value>{0} Werte aus „{1}“ entfernt.</value>
   </data>
+  <data name="SearchSortBothKinds" xml:space="preserve">
+    <value>Eine Standardsortierung benennt entweder ein Metaverse-Attribut oder ein Datum des Metaverse-Objekts, nicht beides.</value>
+  </data>
+  <data name="SearchSortUnknownDate" xml:space="preserve">
+    <value>„{0}“ ist kein Datum eines Metaverse-Objekts, nach dem eine Liste sortiert werden kann.</value>
+  </data>
+  <data name="SearchSortAttributeNotColumn" xml:space="preserve">
+    <value>Die vordefinierte Suche „{0}“ kann nicht nach dem Metaverse-Attribut {1} sortiert werden, da es nicht zu ihren Spalten gehört.</value>
+  </data>
+  <data name="SearchSortAttributeNotSortable" xml:space="preserve">
+    <value>Die vordefinierte Suche „{0}“ kann nicht nach „{1}“ sortiert werden: Sortiert werden kann nur nach einem einwertigen Metaverse-Attribut vom Typ Text, Number, LongNumber, Decimal, DateTime, Boolean oder Guid.</value>
+  </data>
 </root>

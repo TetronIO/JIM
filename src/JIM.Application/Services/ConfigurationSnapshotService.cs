@@ -1194,6 +1194,15 @@ public class ConfigurationSnapshotService
         Add(children, "enabled", Render(search.IsEnabled), "Enabled");
         Add(children, "isDefaultForMetaverseObjectType", Render(search.IsDefaultForMetaverseObjectType), "Default for Metaverse Object Type");
         AddReference(children, "metaverseObjectTypeId", search.MetaverseObjectType?.Id, search.MetaverseObjectType?.Name, "Metaverse Object Type");
+        // Recorded only when set, so a snapshot taken before searches had a default sort does not read as changed.
+        if (search.DefaultSortAttributeId != null || search.DefaultSortProperty != null)
+        {
+            if (search.DefaultSortAttributeId != null)
+                AddReference(children, "defaultSortAttributeId", search.DefaultSortAttributeId, search.DefaultSortAttribute?.Name, "Default sort attribute");
+            else
+                AddEnum(children, "defaultSortProperty", search.DefaultSortProperty, "Default sort date");
+            Add(children, "defaultSortDescending", Render(search.DefaultSortDescending), "Default sort descending");
+        }
         children.Add(BuildPredefinedSearchResultAttributes(search.Attributes));
         children.Add(BuildPredefinedSearchCriteriaGroups(search.CriteriaGroups));
 

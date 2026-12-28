@@ -114,13 +114,16 @@ public class PredefinedSearchesController(ILogger<PredefinedSearchesController> 
     /// Update a predefined search.
     /// </summary>
     /// <remarks>
-    /// Partial update: only the fields provided in the request body are applied.
+    /// Partial update: only the fields provided in the request body are applied. Everything is validated before anything
+    /// is written.
     /// </remarks>
     /// <param name="id">The unique identifier of the predefined search.</param>
     /// <param name="request">The fields to update (all optional).</param>
-    /// <returns>204 No Content when the search was updated; 404 Not Found if no search has that ID.</returns>
+    /// <returns>204 No Content when the search was updated; 400 Bad Request if the default sort cannot be applied;
+    /// 404 Not Found if no search has that ID.</returns>
     [HttpPatch("{id:int}", Name = "UpdatePredefinedSearch")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
@@ -135,13 +138,66 @@ public class PredefinedSearchesController(ILogger<PredefinedSearchesController> 
         if (request.IsEnabled.HasValue)
             existing.IsEnabled = request.IsEnabled.Value;
 
+        var sortError = ApplyDefaultSort(existing, request);
+        if (sortError != null)
+            return BadRequest(ApiErrorResponse.BadRequest(sortError));
+
         var apiKey = await GetCurrentApiKeyAsync();
-        if (apiKey != null)
-            await _application.Search.UpdatePredefinedSearchAsync(existing, apiKey, request.ChangeReason);
-        else
-            await _application.Search.UpdatePredefinedSearchAsync(existing, await GetCurrentUserAsync(), request.ChangeReason);
+        try
+        {
+            if (apiKey != null)
+                await _application.Search.UpdatePredefinedSearchAsync(existing, apiKey, request.ChangeReason);
+            else
+                await _application.Search.UpdatePredefinedSearchAsync(existing, await GetCurrentUserAsync(), request.ChangeReason);
+        }
+        catch (ArgumentException ex) when (request.DefaultSort != null)
+        {
+            return BadRequest(ApiErrorResponse.BadRequest(ex.Message));
+        }
 
         return NoContent();
+    }
+
+    /// <summary>
+    /// Puts the request's default sort change on <paramref name="search"/>, returning why its shape is unusable, or
+    /// null. Whether the search can be sorted that way is the application layer's rule.
+    /// </summary>
+    private static string? ApplyDefaultSort(PredefinedSearch search, UpdatePredefinedSearchRequest request)
+    {
+        var sort = request.DefaultSort;
+        if (request.ClearDefaultSort == true)
+        {
+            if (sort != null)
+                return "Provide either defaultSort or clearDefaultSort, not both.";
+
+            search.DefaultSortAttributeId = null;
+            search.DefaultSortProperty = null;
+            search.DefaultSortDescending = false;
+            return null;
+        }
+
+        if (sort == null)
+            return null;
+
+        if (sort.MetaverseAttributeId.HasValue == (sort.ObjectProperty != null))
+            return "A default sort needs exactly one of metaverseAttributeId and objectProperty.";
+
+        MetaverseObjectProperty? property = null;
+        if (sort.ObjectProperty != null)
+        {
+            // By name only: TryParse would also take a number.
+            var name = Enum.GetNames<MetaverseObjectProperty>()
+                .FirstOrDefault(n => n.Equals(sort.ObjectProperty, StringComparison.OrdinalIgnoreCase));
+            if (name == null)
+                return $"Unknown objectProperty '{sort.ObjectProperty}'. Use '{string.Join("', '", Enum.GetNames<MetaverseObjectProperty>())}'.";
+
+            property = Enum.Parse<MetaverseObjectProperty>(name);
+        }
+
+        search.DefaultSortAttributeId = sort.MetaverseAttributeId;
+        search.DefaultSortProperty = property;
+        search.DefaultSortDescending = sort.Descending;
+        return null;
     }
 
     // ─── Criteria groups ───

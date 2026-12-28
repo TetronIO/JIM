@@ -54,7 +54,7 @@ Search-JIMMetaverseObject -PredefinedSearchUri <string> -All [-Search <string>] 
 | `PredefinedSearchUri` | `string` | Yes |  | The URI of the Predefined Search to run, such as users or groups. It decides which Object Type is searched and which attributes are returned. |
 | `Search` | `string` | No |  | Text to look for in the objects' text attribute values, ignoring case; part of a value is enough. |
 | `HasAttribute` | `string` | No |  | Returns only the objects that hold a value for this Metaverse Attribute, named exactly but ignoring case. A multi-valued attribute counts once. A name JIM does not recognise returns nothing. |
-| `SortBy` | `string` | No |  | The attribute to sort by. Without it, objects are sorted by when they were created. |
+| `SortBy` | `string` | No |  | The attribute to sort by. Without it, objects are sorted by when they were created. A Predefined Search's default sort applies to the portal only; to get that order, pass it here and in `-SortDirection`, using the DefaultSort that `Get-JIMPredefinedSearch` returns (object-created stands for Created). |
 | `SortDirection` | `string` | No | `'desc'` | The sort order. desc is the default. One of `asc` or `desc`. |
 | `All` | `switch` | Yes (ListAll) |  | Returns every page of results rather than one. It stops after 1,000 pages, about 100,000 objects at the default page size, with a warning; `-Force` reads on. Cannot be used with `-Page`. |
 | `Force` | `switch` | No (ListAll) |  | With `-All`, reads every page, past the 1,000-page limit. |

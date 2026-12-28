@@ -469,4 +469,20 @@
     <value>Removed {0} values from '{1}'.</value>
     <comment>{0} count, {1} attribute name</comment>
   </data>
+  <data name="SearchSortBothKinds" xml:space="preserve">
+    <value>A default sort names either a Metaverse Attribute or a date of the Metaverse Object, not both.</value>
+    <comment>Refusal when saving a Predefined Search.</comment>
+  </data>
+  <data name="SearchSortUnknownDate" xml:space="preserve">
+    <value>"{0}" is not a date of a Metaverse Object that a list can be sorted by.</value>
+    <comment>{0} is the value given.</comment>
+  </data>
+  <data name="SearchSortAttributeNotColumn" xml:space="preserve">
+    <value>The Predefined Search '{0}' cannot be sorted by Metaverse Attribute {1}, which is not one of its columns.</value>
+    <comment>{0} is the search name, {1} the attribute ID.</comment>
+  </data>
+  <data name="SearchSortAttributeNotSortable" xml:space="preserve">
+    <value>The Predefined Search '{0}' cannot be sorted by '{1}': only a single-valued Text, Number, LongNumber, Decimal, DateTime, Boolean or Guid Metaverse Attribute can be sorted by.</value>
+    <comment>{0} is the search name, {1} the attribute name. The type names are identifiers and are not translated.</comment>
+  </data>
 </root>

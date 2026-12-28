@@ -117,4 +117,39 @@ public class PredefinedSearchDetailDtoTests
             Assert.That(allGroup.Criteria[0].StringValue, Is.EqualTo("Permanent"));
         }
     }
+
+    [Test]
+    public void FromEntity_NoDefaultSort_IsNullWhateverTheDirectionFlagSays()
+    {
+        var search = BuildSearch();
+        search.DefaultSortDescending = true;
+
+        Assert.That(PredefinedSearchDetailDto.FromEntity(search).DefaultSort, Is.Null);
+    }
+
+    [Test]
+    public void FromEntity_AttributeDefaultSort_CarriesItsIdNameAndDirection()
+    {
+        var search = BuildSearch();
+        search.DefaultSortAttributeId = 32;
+        search.DefaultSortAttribute = search.Attributes.Single(a => a.MetaverseAttribute.Id == 32).MetaverseAttribute;
+        search.DefaultSortDescending = true;
+
+        var sort = PredefinedSearchDetailDto.FromEntity(search).DefaultSort!;
+
+        Assert.That((sort.MetaverseAttributeId, sort.MetaverseAttributeName, sort.ObjectProperty, sort.Descending),
+            Is.EqualTo(((int?)32, "Employee Type", (string?)null, true)));
+    }
+
+    [Test]
+    public void FromEntity_PropertyDefaultSort_CarriesThePropertyName()
+    {
+        var search = BuildSearch();
+        search.DefaultSortProperty = MetaverseObjectProperty.Created;
+
+        var sort = PredefinedSearchDetailDto.FromEntity(search).DefaultSort!;
+
+        Assert.That((sort.MetaverseAttributeId, sort.MetaverseAttributeName, sort.ObjectProperty, sort.Descending),
+            Is.EqualTo(((int?)null, (string?)null, "Created", false)));
+    }
 }

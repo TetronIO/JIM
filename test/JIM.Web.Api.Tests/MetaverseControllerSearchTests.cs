@@ -172,6 +172,34 @@ public class MetaverseControllerSearchTests
     }
 
     [Test]
+    public async Task SearchObjectsAsync_SearchWithADefaultSortAndNoSortBy_DoesNotApplyItAsync()
+    {
+        // Changing the order of an existing search's results could break scripts, so the default sort is the
+        // portal's alone until a major version.
+        var search = new PredefinedSearch
+        {
+            Id = 1,
+            Name = "Leaving Soon",
+            Uri = "leaving-soon",
+            IsEnabled = true,
+            MetaverseObjectType = new MetaverseObjectType { Id = 1, Name = "User", PluralName = "Users" },
+            DefaultSortProperty = MetaverseObjectProperty.Created,
+            DefaultSortDescending = true
+        };
+        _mockSearchRepo.Setup(r => r.GetPredefinedSearchAsync("leaving-soon")).ReturnsAsync(search);
+        _mockMetaverseRepo
+            .Setup(r => r.GetMetaverseObjectHeadersPagedAsync(
+                It.IsAny<PredefinedSearch>(), It.IsAny<int>(), It.IsAny<int>(),
+                It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<bool>(), It.IsAny<int?>()))
+            .ReturnsAsync(new PagedResultSet<MetaverseObjectHeader> { Results = [], CurrentPage = 1, PageSize = 20 });
+
+        await _controller.SearchObjectsAsync("leaving-soon", new PaginationRequest());
+
+        _mockMetaverseRepo.Verify(r => r.GetMetaverseObjectHeadersPagedAsync(
+            It.IsAny<PredefinedSearch>(), It.IsAny<int>(), It.IsAny<int>(), null, null, false, null), Times.Once);
+    }
+
+    [Test]
     public async Task SearchObjectsAsync_NonExistentSearch_ReturnsNotFoundAsync()
     {
         _mockSearchRepo

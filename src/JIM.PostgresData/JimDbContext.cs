@@ -1880,6 +1880,14 @@ public class JimDbContext : DbContext
             .HasForeignKey(g => g.PredefinedSearchId)
             .OnDelete(DeleteBehavior.Cascade);
 
+        // Everything that deletes a Metaverse Attribute clears the default sort by it first, direction included; a path
+        // that forgets is refused rather than leaving half a sort behind.
+        modelBuilder.Entity<PredefinedSearch>()
+            .HasOne(ps => ps.DefaultSortAttribute)
+            .WithMany()
+            .HasForeignKey(ps => ps.DefaultSortAttributeId)
+            .OnDelete(DeleteBehavior.Restrict);
+
         // A criteria group owns its nested groups. Without this the cascade above stops at the top level and a
         // nested group holds the whole delete up.
         modelBuilder.Entity<PredefinedSearchCriteriaGroup>()

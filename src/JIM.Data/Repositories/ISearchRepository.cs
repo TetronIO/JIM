@@ -28,6 +28,12 @@ public interface ISearchRepository
     /// </summary>
     public Task UpdatePredefinedSearchAsync(PredefinedSearch predefinedSearch);
 
+    /// <summary>
+    /// The stored search with its result columns and their Metaverse Attributes, untracked, so a proposed change can
+    /// be checked against it. Null when there is no such search.
+    /// </summary>
+    public Task<PredefinedSearch?> GetPredefinedSearchWithColumnsAsync(int id);
+
     #region predefined search criteria groups
 
     /// <summary>

@@ -35,6 +35,7 @@ A predefined search ties together:
 
 - **A target Metaverse Object Type**<br /> The object type whose objects this search returns.
 - **A set of attributes**<br /> The fields surfaced as columns in the result list, in display order. The portal adds a **Created** column after them.
+- **A default sort**<br /> The column and direction the list opens sorted by (see [Default sort](#default-sort)).
 - **Criteria**<br /> Conditions on attribute values that control which objects match (see [Filtering with criteria](#filtering-with-criteria) below).
 - **A stable URI slug**<br /> The human-readable identifier (e.g. `leaving-soon`, `security-groups`) that consuming code uses to invoke the search.
 
@@ -73,6 +74,24 @@ The four joiner and leaver searches find Users only when JIM holds the attribute
 When no User has a value for an attribute a search reads, its list in the portal names that attribute.
 
 Days run from midnight to midnight UTC.
+
+## :material-sort: Default sort {#default-sort}
+
+A search can name what the portal's list opens sorted by, ascending or descending: one of its columns, or the date each Metaverse Object was created. Without one, it opens by Display Name, ascending. An attribute must be single-valued and Text, Number, Long Number, Decimal, Date/Time, Boolean or GUID. If it is deleted, or unassigned from the search's Metaverse Object Type, the search returns to Display Name.
+
+The built-in joiner and leaver searches come sorted by their date:
+
+| Search | Opens sorted by |
+|---|---|
+| Joining Soon | Employee Start Date, soonest first |
+| Leaving Soon | Employee End Date, soonest first |
+| Left but Still Enabled | Employee End Date, longest gone first |
+| Have Left | Employee End Date, most recent leaver first |
+
+You can change the sort of any search, built-in ones included, with [`Set-JIMPredefinedSearch`](../powershell/predefined-searches.md#set-jimpredefinedsearch) or the REST API.
+
+!!! note
+    The default sort applies to the portal. Results from the REST API and `Search-JIMMetaverseObject` keep their own order unless you ask for one with `sortBy` and `sortDirection` (`-SortBy` and `-SortDirection`).
 
 ## :material-bookmark-outline: Default for object type
 

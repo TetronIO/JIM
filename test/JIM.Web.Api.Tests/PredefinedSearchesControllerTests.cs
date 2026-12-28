@@ -196,6 +196,105 @@ public class PredefinedSearchesControllerTests
         _mockSearchRepo.Verify(r => r.UpdatePredefinedSearchAsync(It.IsAny<PredefinedSearch>()), Times.Never);
     }
 
+    // ─── Default sort ───
+
+    private PredefinedSearch SetUpSearchWithColumns(int id, params MetaverseAttribute[] columns)
+    {
+        var existing = BuildSearch(id, isEnabled: true);
+        var stored = BuildSearch(id, isEnabled: true);
+        stored.Attributes.AddRange(columns.Select((c, i) => new PredefinedSearchAttribute { MetaverseAttribute = c, Position = i }));
+        _mockSearchRepo.Setup(r => r.GetPredefinedSearchCoreAsync(id)).ReturnsAsync(existing);
+        _mockSearchRepo.Setup(r => r.GetPredefinedSearchWithColumnsAsync(id)).ReturnsAsync(stored);
+        return existing;
+    }
+
+    [Test]
+    public async Task UpdateAsync_DefaultSortByAColumn_SavesItAsync()
+    {
+        var existing = SetUpSearchWithColumns(42, new MetaverseAttribute { Id = 8, Name = "Employee End Date", Type = AttributeDataType.DateTime });
+
+        var result = await _controller.UpdateAsync(42, new UpdatePredefinedSearchRequest
+        {
+            DefaultSort = new UpdatePredefinedSearchDefaultSortRequest { MetaverseAttributeId = 8, Descending = true }
+        });
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result, Is.InstanceOf<NoContentResult>());
+            Assert.That((existing.DefaultSortAttributeId, existing.DefaultSortProperty, existing.DefaultSortDescending),
+                Is.EqualTo(((int?)8, (MetaverseObjectProperty?)null, true)));
+        }
+        _mockSearchRepo.Verify(r => r.UpdatePredefinedSearchAsync(existing), Times.Once);
+    }
+
+    [Test]
+    public async Task UpdateAsync_DefaultSortByCreated_ReplacesAnAttributeSortAsync()
+    {
+        var existing = SetUpSearchWithColumns(42);
+        existing.DefaultSortAttributeId = 8;
+
+        var result = await _controller.UpdateAsync(42, new UpdatePredefinedSearchRequest
+        {
+            DefaultSort = new UpdatePredefinedSearchDefaultSortRequest { ObjectProperty = "created" }
+        });
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result, Is.InstanceOf<NoContentResult>());
+            Assert.That((existing.DefaultSortAttributeId, existing.DefaultSortProperty, existing.DefaultSortDescending),
+                Is.EqualTo(((int?)null, (MetaverseObjectProperty?)MetaverseObjectProperty.Created, false)));
+        }
+    }
+
+    [Test]
+    public async Task UpdateAsync_ClearDefaultSort_RemovesItAsync()
+    {
+        var existing = SetUpSearchWithColumns(42);
+        existing.DefaultSortAttributeId = 8;
+        existing.DefaultSortDescending = true;
+
+        var result = await _controller.UpdateAsync(42, new UpdatePredefinedSearchRequest { ClearDefaultSort = true });
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result, Is.InstanceOf<NoContentResult>());
+            Assert.That((existing.DefaultSortAttributeId, existing.DefaultSortProperty, existing.DefaultSortDescending),
+                Is.EqualTo(((int?)null, (MetaverseObjectProperty?)null, false)));
+        }
+    }
+
+    private static IEnumerable<TestCaseData> RefusedDefaultSorts()
+    {
+        yield return new TestCaseData(new UpdatePredefinedSearchRequest { ClearDefaultSort = true, DefaultSort = new() { ObjectProperty = "Created" } }, "not both")
+            .SetArgDisplayNames("set and clear");
+        yield return new TestCaseData(new UpdatePredefinedSearchRequest { DefaultSort = new() }, "exactly one")
+            .SetArgDisplayNames("neither kind");
+        yield return new TestCaseData(new UpdatePredefinedSearchRequest { DefaultSort = new() { MetaverseAttributeId = 8, ObjectProperty = "Created" } }, "exactly one")
+            .SetArgDisplayNames("both kinds");
+        yield return new TestCaseData(new UpdatePredefinedSearchRequest { DefaultSort = new() { ObjectProperty = "Deleted" } }, "Deleted")
+            .SetArgDisplayNames("unknown property");
+        yield return new TestCaseData(new UpdatePredefinedSearchRequest { DefaultSort = new() { ObjectProperty = "1" } }, "'1'")
+            .SetArgDisplayNames("numeric property");
+        yield return new TestCaseData(new UpdatePredefinedSearchRequest { DefaultSort = new() { MetaverseAttributeId = 99 } }, "not one of its columns")
+            .SetArgDisplayNames("not a column");
+        yield return new TestCaseData(new UpdatePredefinedSearchRequest { DefaultSort = new() { MetaverseAttributeId = 9 } }, "single-valued")
+            .SetArgDisplayNames("not sortable");
+    }
+
+    [TestCaseSource(nameof(RefusedDefaultSorts))]
+    public async Task UpdateAsync_RefusedDefaultSort_ReturnsBadRequestAndWritesNothingAsync(UpdatePredefinedSearchRequest request, string expectedInMessage)
+    {
+        SetUpSearchWithColumns(42, new MetaverseAttribute { Id = 9, Name = "Manager", Type = AttributeDataType.Reference });
+        request.IsEnabled = false;
+
+        var result = await _controller.UpdateAsync(42, request);
+
+        var error = (result as BadRequestObjectResult)?.Value as ApiErrorResponse;
+        Assert.That(error?.Message, Does.Contain(expectedInMessage));
+        _mockSearchRepo.Verify(r => r.UpdatePredefinedSearchAsync(It.IsAny<PredefinedSearch>()), Times.Never);
+        _mockActivityRepo.Verify(r => r.CreateActivityAsync(It.IsAny<Activity>()), Times.Never);
+    }
+
     // ─── Criteria groups and criteria ───
 
     private const int SearchId = 7;

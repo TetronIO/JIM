@@ -949,6 +949,8 @@ public partial class MetaverseRepository : IMetaverseRepository
         var predefinedSearchAttributes = await db.PredefinedSearchAttributes.Where(x => x.MetaverseAttribute.Id == attributeId).ToListAsync();
         db.PredefinedSearchAttributes.RemoveRange(predefinedSearchAttributes);
 
+        await ClearPredefinedSearchDefaultSortsAsync(attributeId, objectTypeId: null);
+
         var predefinedSearchCriteria = await db.PredefinedSearchCriteria.Where(x => x.MetaverseAttributeId == attributeId).ToListAsync();
         db.PredefinedSearchCriteria.RemoveRange(predefinedSearchCriteria);
 
@@ -1019,6 +1021,8 @@ public partial class MetaverseRepository : IMetaverseRepository
         if (psAttrIds.Count > 0)
             db.PredefinedSearchAttributes.RemoveRange(await db.PredefinedSearchAttributes.Where(x => psAttrIds.Contains(x.Id)).ToListAsync());
 
+        await ClearPredefinedSearchDefaultSortsAsync(attributeId, metaverseObjectTypeId);
+
         var psCriterionIds = IdsOf(AttributeReferenceKind.PredefinedSearchCriterion);
         if (psCriterionIds.Count > 0)
             db.PredefinedSearchCriteria.RemoveRange(await db.PredefinedSearchCriteria.Where(x => psCriterionIds.Contains(x.Id)).ToListAsync());
@@ -1041,6 +1045,23 @@ public partial class MetaverseRepository : IMetaverseRepository
 
         // Single SaveChanges wraps every removal above in one database transaction, leaving nothing dangling.
         await db.SaveChangesAsync();
+    }
+
+    /// <summary>
+    /// Clears the default sort of every Predefined Search (of one Metaverse Object Type, or of any) that sorts by an
+    /// attribute about to stop being one of its columns. The caller saves.
+    /// </summary>
+    private async Task ClearPredefinedSearchDefaultSortsAsync(int attributeId, int? objectTypeId)
+    {
+        var searches = await Repository.Database.PredefinedSearches
+            .AsTracking()
+            .Where(s => s.DefaultSortAttributeId == attributeId && (objectTypeId == null || s.MetaverseObjectType.Id == objectTypeId))
+            .ToListAsync();
+        foreach (var search in searches)
+        {
+            search.DefaultSortAttributeId = null;
+            search.DefaultSortDescending = false;
+        }
     }
 
     public async Task AddAttributeObjectTypeBindingAsync(int attributeId, int metaverseObjectTypeId)

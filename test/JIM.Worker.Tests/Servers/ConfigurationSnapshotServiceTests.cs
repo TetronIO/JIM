@@ -48,6 +48,59 @@ public class ConfigurationSnapshotServiceTests
     [TearDown]
     public void TearDown() => _jim?.Dispose();
 
+    // -- Predefined Search scope ---------------------------------------------------------------------------------------
+
+    [Test]
+    public void CreateSnapshot_PredefinedSearchWithoutADefaultSort_RecordsNothingAboutOne()
+    {
+        // A snapshot taken before searches had a default sort must not read as changed.
+        var search = new PredefinedSearch { Id = 1, Name = "All Users", Uri = "users", DefaultSortDescending = true };
+
+        var snapshot = _service.CreateSnapshot(search, HashKey);
+
+        Assert.That(snapshot.Root.Children!.Select(c => c.Key), Has.None.StartsWith("defaultSort"));
+    }
+
+    [Test]
+    public void CreateSnapshot_PredefinedSearchSortedByAttribute_RecordsTheReferenceAndDirection()
+    {
+        var search = new PredefinedSearch
+        {
+            Id = 1,
+            Name = "Have Left",
+            Uri = "have-left",
+            DefaultSortAttributeId = 12,
+            DefaultSortAttribute = new MetaverseAttribute { Id = 12, Name = "Employee End Date" },
+            DefaultSortDescending = true
+        };
+
+        var snapshot = _service.CreateSnapshot(search, HashKey);
+
+        var attribute = Child(snapshot.Root, "defaultSortAttributeId")!;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(attribute.Value, Is.EqualTo("12"));
+            Assert.That(attribute.DisplayValue, Is.EqualTo("Employee End Date"));
+            Assert.That(Child(snapshot.Root, "defaultSortDescending")!.Value, Is.EqualTo("true"));
+            Assert.That(Child(snapshot.Root, "defaultSortProperty"), Is.Null);
+        }
+    }
+
+    [Test]
+    public void CreateSnapshot_PredefinedSearchSortedByCreated_RecordsTheDateAndDirection()
+    {
+        var search = new PredefinedSearch { Id = 1, Name = "All Users", Uri = "users", DefaultSortProperty = MetaverseObjectProperty.Created };
+
+        var snapshot = _service.CreateSnapshot(search, HashKey);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Child(snapshot.Root, "defaultSortProperty")!.Value, Is.EqualTo("Created"));
+            Assert.That(Child(snapshot.Root, "defaultSortDescending")!.Value, Is.EqualTo("false"));
+            Assert.That(Child(snapshot.Root, "defaultSortAttributeId"), Is.Null);
+        }
+    }
+
     // -- Synchronisation Rule scope ------------------------------------------------------------------------------------
 
     [Test]
