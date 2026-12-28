@@ -843,11 +843,11 @@
         "type": "Project",
         "dependencies": {
           "DynamicExpresso.Core": "[2.19.6, )",
-          "JIM.Connectors": "[1.0.0, )",
-          "JIM.Data": "[1.0.0, )",
-          "JIM.Models": "[1.0.0, )",
-          "JIM.Scim": "[1.0.0, )",
-          "JIM.Utilities": "[1.0.0, )",
+          "JIM.Connectors": "[1.2.0, )",
+          "JIM.Data": "[1.2.0, )",
+          "JIM.Models": "[1.2.0, )",
+          "JIM.Scim": "[1.2.0, )",
+          "JIM.Utilities": "[1.2.0, )",
           "Microsoft.AspNetCore.DataProtection": "[10.0.16, )",
           "Microsoft.AspNetCore.DataProtection.Extensions": "[10.0.16, )",
           "Microsoft.Extensions.Hosting.Abstractions": "[10.0.16, )",
@@ -860,28 +860,28 @@
         "type": "Project",
         "dependencies": {
           "CsvHelper": "[33.1.0, )",
-          "JIM.Models": "[1.0.0, )",
-          "JIM.Scim": "[1.0.0, )",
-          "JIM.Utilities": "[1.0.0, )",
+          "JIM.Models": "[1.2.0, )",
+          "JIM.Scim": "[1.2.0, )",
+          "JIM.Utilities": "[1.2.0, )",
           "Microsoft.Data.SqlClient": "[7.1.2, )",
           "Oracle.ManagedDataAccess.Core": "[23.26.401, )",
           "System.DirectoryServices.Protocols": "[10.0.16, )",
           "System.Security.Cryptography.Pkcs": "[10.0.16, )",
-          "Tetron.PowerShellRemoting": "[1.0.0, )"
+          "Tetron.PowerShellRemoting": "[1.2.0, )"
         }
       },
       "jim.data": {
         "type": "Project",
         "dependencies": {
-          "JIM.Models": "[1.0.0, )"
+          "JIM.Models": "[1.2.0, )"
         }
       },
       "jim.inmemorydata": {
         "type": "Project",
         "dependencies": {
-          "JIM.Data": "[1.0.0, )",
-          "JIM.Models": "[1.0.0, )",
-          "JIM.Utilities": "[1.0.0, )"
+          "JIM.Data": "[1.2.0, )",
+          "JIM.Models": "[1.2.0, )",
+          "JIM.Utilities": "[1.2.0, )"
         }
       },
       "jim.models": {
@@ -894,9 +894,9 @@
       "jim.postgresdata": {
         "type": "Project",
         "dependencies": {
-          "JIM.Data": "[1.0.0, )",
-          "JIM.Models": "[1.0.0, )",
-          "JIM.Utilities": "[1.0.0, )",
+          "JIM.Data": "[1.2.0, )",
+          "JIM.Models": "[1.2.0, )",
+          "JIM.Utilities": "[1.2.0, )",
           "Microsoft.EntityFrameworkCore.Relational": "[10.0.16, )",
           "Npgsql.EntityFrameworkCore.PostgreSQL": "[10.0.4, )",
           "Serilog": "[4.4.2, )"
@@ -905,8 +905,8 @@
       "jim.scim": {
         "type": "Project",
         "dependencies": {
-          "JIM.Models": "[1.0.0, )",
-          "JIM.Utilities": "[1.0.0, )"
+          "JIM.Models": "[1.2.0, )",
+          "JIM.Utilities": "[1.2.0, )"
         }
       },
       "jim.testgraphservice": {
@@ -915,8 +915,8 @@
       "jim.testsupport": {
         "type": "Project",
         "dependencies": {
-          "JIM.Data": "[1.0.0, )",
-          "JIM.Models": "[1.0.0, )",
+          "JIM.Data": "[1.2.0, )",
+          "JIM.Models": "[1.2.0, )",
           "NUnit": "[4.6.1, )",
           "Npgsql": "[10.0.4, )"
         }
@@ -924,17 +924,17 @@
       "jim.utilities": {
         "type": "Project",
         "dependencies": {
-          "JIM.Models": "[1.0.0, )",
+          "JIM.Models": "[1.2.0, )",
           "Serilog": "[4.4.2, )"
         }
       },
       "jim.worker": {
         "type": "Project",
         "dependencies": {
-          "JIM.Application": "[1.0.0, )",
-          "JIM.Models": "[1.0.0, )",
-          "JIM.PostgresData": "[1.0.0, )",
-          "JIM.Utilities": "[1.0.0, )",
+          "JIM.Application": "[1.2.0, )",
+          "JIM.Models": "[1.2.0, )",
+          "JIM.PostgresData": "[1.2.0, )",
+          "JIM.Utilities": "[1.2.0, )",
           "Microsoft.AspNetCore.DataProtection.Extensions": "[10.0.16, )",
           "Microsoft.Extensions.Hosting": "[10.0.16, )",
           "Microsoft.VisualStudio.Azure.Containers.Tools.Targets": "[1.23.0, )",
