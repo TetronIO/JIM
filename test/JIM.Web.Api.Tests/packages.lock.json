@@ -662,8 +662,8 @@
       },
       "MudBlazor": {
         "type": "Transitive",
-        "resolved": "9.16.0",
-        "contentHash": "nFXZLEAaVGGhnDqjHP86Z8kiuEzpkGvUD4FPaDxrrsWPGGoctI6KhTQjjdhy4pwcxiv4uXd1BHXzWm2piDDefw==",
+        "resolved": "9.17.0",
+        "contentHash": "hFcmF+9KTbREuzF5Pk8rDwNK1jb1npoVmxVR800F26fS5aO+v0hdQLRBN6HgIgguAtKUe2FhnH/Ehu1lsTibqQ==",
         "dependencies": {
           "Microsoft.AspNetCore.Components": "10.0.1",
           "Microsoft.AspNetCore.Components.Web": "10.0.1",
@@ -912,11 +912,11 @@
         "type": "Project",
         "dependencies": {
           "DynamicExpresso.Core": "[2.19.6, )",
-          "JIM.Connectors": "[1.0.0, )",
-          "JIM.Data": "[1.0.0, )",
-          "JIM.Models": "[1.0.0, )",
-          "JIM.Scim": "[1.0.0, )",
-          "JIM.Utilities": "[1.0.0, )",
+          "JIM.Connectors": "[1.2.0, )",
+          "JIM.Data": "[1.2.0, )",
+          "JIM.Models": "[1.2.0, )",
+          "JIM.Scim": "[1.2.0, )",
+          "JIM.Utilities": "[1.2.0, )",
           "Microsoft.AspNetCore.DataProtection": "[10.0.16, )",
           "Microsoft.AspNetCore.DataProtection.Extensions": "[10.0.16, )",
           "Microsoft.Extensions.Hosting.Abstractions": "[10.0.16, )",
@@ -929,28 +929,28 @@
         "type": "Project",
         "dependencies": {
           "CsvHelper": "[33.1.0, )",
-          "JIM.Models": "[1.0.0, )",
-          "JIM.Scim": "[1.0.0, )",
-          "JIM.Utilities": "[1.0.0, )",
+          "JIM.Models": "[1.2.0, )",
+          "JIM.Scim": "[1.2.0, )",
+          "JIM.Utilities": "[1.2.0, )",
           "Microsoft.Data.SqlClient": "[7.1.2, )",
           "Oracle.ManagedDataAccess.Core": "[23.26.401, )",
           "System.DirectoryServices.Protocols": "[10.0.16, )",
           "System.Security.Cryptography.Pkcs": "[10.0.16, )",
-          "Tetron.PowerShellRemoting": "[1.0.0, )"
+          "Tetron.PowerShellRemoting": "[1.2.0, )"
         }
       },
       "jim.data": {
         "type": "Project",
         "dependencies": {
-          "JIM.Models": "[1.0.0, )"
+          "JIM.Models": "[1.2.0, )"
         }
       },
       "jim.inmemorydata": {
         "type": "Project",
         "dependencies": {
-          "JIM.Data": "[1.0.0, )",
-          "JIM.Models": "[1.0.0, )",
-          "JIM.Utilities": "[1.0.0, )"
+          "JIM.Data": "[1.2.0, )",
+          "JIM.Models": "[1.2.0, )",
+          "JIM.Utilities": "[1.2.0, )"
         }
       },
       "jim.models": {
@@ -963,9 +963,9 @@
       "jim.postgresdata": {
         "type": "Project",
         "dependencies": {
-          "JIM.Data": "[1.0.0, )",
-          "JIM.Models": "[1.0.0, )",
-          "JIM.Utilities": "[1.0.0, )",
+          "JIM.Data": "[1.2.0, )",
+          "JIM.Models": "[1.2.0, )",
+          "JIM.Utilities": "[1.2.0, )",
           "Microsoft.EntityFrameworkCore.Relational": "[10.0.16, )",
           "Npgsql.EntityFrameworkCore.PostgreSQL": "[10.0.4, )",
           "Serilog": "[4.4.2, )"
@@ -974,15 +974,15 @@
       "jim.scim": {
         "type": "Project",
         "dependencies": {
-          "JIM.Models": "[1.0.0, )",
-          "JIM.Utilities": "[1.0.0, )"
+          "JIM.Models": "[1.2.0, )",
+          "JIM.Utilities": "[1.2.0, )"
         }
       },
       "jim.testsupport": {
         "type": "Project",
         "dependencies": {
-          "JIM.Data": "[1.0.0, )",
-          "JIM.Models": "[1.0.0, )",
+          "JIM.Data": "[1.2.0, )",
+          "JIM.Models": "[1.2.0, )",
           "NUnit": "[4.6.1, )",
           "Npgsql": "[10.0.4, )"
         }
@@ -990,7 +990,7 @@
       "jim.utilities": {
         "type": "Project",
         "dependencies": {
-          "JIM.Models": "[1.0.0, )",
+          "JIM.Models": "[1.2.0, )",
           "Serilog": "[4.4.2, )"
         }
       },
@@ -1002,10 +1002,10 @@
           "Humanizer.Core": "[3.0.10, )",
           "Humanizer.Core.de": "[3.0.10, )",
           "Humanizer.Core.fr": "[3.0.10, )",
-          "JIM.Application": "[1.0.0, )",
-          "JIM.Models": "[1.0.0, )",
-          "JIM.PostgresData": "[1.0.0, )",
-          "JIM.Utilities": "[1.0.0, )",
+          "JIM.Application": "[1.2.0, )",
+          "JIM.Models": "[1.2.0, )",
+          "JIM.PostgresData": "[1.2.0, )",
+          "JIM.Utilities": "[1.2.0, )",
           "Microsoft.AspNetCore.Authentication.JwtBearer": "[10.0.16, )",
           "Microsoft.AspNetCore.Authentication.OpenIdConnect": "[10.0.16, )",
           "Microsoft.AspNetCore.OpenApi": "[10.0.16, )",
@@ -1018,7 +1018,7 @@
           "Microsoft.IdentityModel.Tokens": "[8.25.0, )",
           "Microsoft.OpenApi": "[2.13.1, )",
           "Microsoft.VisualStudio.Azure.Containers.Tools.Targets": "[1.23.0, )",
-          "MudBlazor": "[9.16.0, )",
+          "MudBlazor": "[9.17.0, )",
           "Scalar.AspNetCore": "[2.21.0, )",
           "Serilog.AspNetCore": "[10.0.0, )",
           "Serilog.Sinks.Console": "[6.1.2, )",
