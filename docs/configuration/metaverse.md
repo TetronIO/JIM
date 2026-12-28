@@ -213,7 +213,7 @@ The filter is available with the same behaviour across all three interfaces:
 ## :material-cog-outline: Manage the Metaverse
 
 - **JIM portal**<br /> Metaverse area of the admin UI for objects, object types, attributes, and pending deletions
-- **PowerShell**<br /> [Metaverse cmdlets](../powershell/metaverse.md) for Metaverse Objects (`Get-JIMMetaverseObject`, `Search-JIMMetaverseObject` and the rest), with the [Metaverse Object Type](../powershell/metaverse-object-types.md) and [Metaverse Attribute](../powershell/metaverse-attributes.md) cmdlets for the schema
+- **PowerShell**<br /> [Metaverse cmdlets](../powershell/metaverse.md) for Metaverse Objects (`Get-JIMMetaverseObject`, `Search-JIMMetaverseObject` and the rest) and [Metaverse Object Explanations](../powershell/metaverse-object-explanations.md) for their changes, value sources and connections, with the [Metaverse Object Type](../powershell/metaverse-object-types.md) and [Metaverse Attribute](../powershell/metaverse-attributes.md) cmdlets for the schema
 - **REST API**<br /> Metaverse endpoints in the [interactive API reference](../../api/reference/)
 
 ## :material-book-open-variant-outline: Related
