@@ -57,10 +57,10 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-# lychee 0.24.2, the official multi-architecture image, pinned by digest.
+# lychee 0.25.0, the official multi-architecture image, pinned by digest.
 # Docker verifies the digest; the tag is kept beside it for readability. tooling-pin-check
 # watches the pin and proposes the next release's tag and digest together.
-$LycheeImage = 'lycheeverse/lychee:0.24.2@sha256:e2d19e57cf6ab037026f20b8e449a1f30d9d7f81eef4194763aab2eab20bd28d'
+$LycheeImage = 'lycheeverse/lychee:0.25.0@sha256:8ee9f98d9812310c5b20b14b8f805df0360acce988ea3cb50fcb3a6a8505643f'
 
 if (-not (Test-Path -LiteralPath 'mkdocs.yml')) {
     Write-Error "mkdocs.yml not found; run this script from the repository root."
