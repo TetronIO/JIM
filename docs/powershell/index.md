@@ -251,7 +251,7 @@ Setting `$WhatIfPreference` or `$ConfirmPreference` in the script does the same.
 
 Trusting a certificate the identity provider presents, or changing one that sign-in depends on, needs a person's decision, so those prompts appear unless you give `-Force`, whatever `$ConfirmPreference` says.
 
-!!! warning "v1.2.0 or earlier"
+!!! warning "v1.1.1 or earlier"
     Most cmdlets in these releases do not see a preference set by the script that calls them, so a script run with `-WhatIf` changes JIM. Give `-WhatIf` to each cmdlet instead, without `-Force`.
 
 ## :material-book-open-variant-outline: Further Reading

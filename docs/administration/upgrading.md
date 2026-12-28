@@ -209,7 +209,7 @@ The web interface is briefly unavailable while JIM starts:
 
 Most database upgrades are near-instant; one that rewrites a large table scales with your object count, so time it in a production-sized staging environment.
 
-From v1.2.0 or earlier, filling the [**Updated** column](../configuration/metaverse.md#sort-by-when-objects-were-created-or-updated) takes a minute per million objects.
+From v1.1.1 or earlier, filling the [**Updated** column](../configuration/metaverse.md#sort-by-when-objects-were-created-or-updated) takes a minute per million objects.
 
 !!! warning "If the database upgrade fails"
     The worker logs the full error and JIM stays unready, so the web interface never opens. Fix the cause (usually a permissions problem on the database user) and restart the services. Do not restore a backup unless the upgrade has left the schema in a state you cannot move forwards from.

@@ -4,7 +4,7 @@
 >
 > **Repository**: https://github.com/TetronIO/JIM
 >
-> **Document Version**: 2.7
+> **Document Version**: 2.8
 >
 > **Last Updated**: 2026-12-27
 >
@@ -332,7 +332,7 @@ Full interactive Scalar API reference available at `/api/reference` in all envir
 
 ### PowerShell Module
 
-219 cmdlets for automation:
+221 cmdlets for automation:
 
 ```powershell
 # Connect interactively (opens browser for SSO)
@@ -398,9 +398,9 @@ New-JIMConnectedSystem -Name "AD" -ConnectorDefinitionId 1
 - ✅ Admin UI (operations, config, monitoring)
 - ✅ Dashboard home page with system overview
 - ✅ API with JWT and API key auth (27 controllers)
-- ✅ PowerShell module (219 cmdlets)
+- ✅ PowerShell module (221 cmdlets)
 - ✅ Docker and Podman deployment (rootful or rootless, systemd, Ansible) with air-gapped bundles and HTTPS by default
-- ✅ Integration testing framework (41 scenarios, Scenarios 001-041, including an Active Directory lab with AD FS and Exchange servers, and Microsoft Entra ID test tenants, one of them hybrid)
+- ✅ Integration testing framework (42 scenarios, Scenarios 001-042, including an Active Directory lab with AD FS and Exchange servers, and Microsoft Entra ID test tenants, one of them hybrid)
 - ✅ Credential encryption
 - ✅ Change history/audit with timeline UI and deleted objects view
 - ✅ Real-time progress indication on Operations page
@@ -410,6 +410,11 @@ New-JIMConnectedSystem -Name "AD" -ConnectorDefinitionId 1
 
 - ✅ **Workloads** (#3350) - A built-in Metaverse Object Type for service accounts and other software that signs in, with its own attributes, navigation, Predefined Search and Example Data Template; it replaces the Service Principals search
 - ✅ **Import Rules Keep to Their Own Type** (#3391) - A rule never joins or writes to a Metaverse Object of another type; JIM reports a Metaverse Object Type Conflict instead
+- ✅ **Your Own Predefined Searches** (#3400, #3401, #3402) - Create, change and delete them in the portal, with PowerShell or with the REST API, with a default sort and criteria on the dates an object was created or last updated
+- ✅ **Joiner and Leaver Searches** (#3404) - Built-in Joining Soon, Leaving Soon, Have Left, and Left but Still Enabled searches; the People search (`people`) is deprecated in favour of `users`
+- ✅ **Created and Updated Columns** (#3403) - On every Metaverse Object list, sortable in the portal, REST API and PowerShell
+- ✅ **PowerShell Follows the Caller's Preferences** (#3419, #3422) - `-WhatIf` and `-Confirm` set by the calling script reach every cmdlet, and `-Force -WhatIf` always previews
+- ✅ **NTLM Deprecated** (#3299) - The LDAP Connector's NTLM Authentication Type, which never worked in JIM's containers, goes in JIM 2.0; use Simple over LDAPS
 
 ### Recent Enhancements (v1.1.1)
 

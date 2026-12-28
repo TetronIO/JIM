@@ -114,7 +114,7 @@ Deleting a search removes its columns and criteria, and cannot be undone; [disab
 
 ## :material-sort: Default sort {#default-sort}
 
-A search can name what the portal's list opens sorted by, ascending or descending: one of its columns, or the date each Metaverse Object was created or last updated (`LastUpdated` in PowerShell and the REST API, available from v1.3.0). Without one, it opens by Display Name, ascending. An attribute must be single-valued and Text, Number, Long Number, Decimal, Date/Time, Boolean or GUID. If it is deleted, or unassigned from the search's Metaverse Object Type, the search returns to Display Name.
+A search can name what the portal's list opens sorted by, ascending or descending: one of its columns, or the date each Metaverse Object was created or last updated (`LastUpdated` in PowerShell and the REST API, available from v1.2.0). Without one, it opens by Display Name, ascending. An attribute must be single-valued and Text, Number, Long Number, Decimal, Date/Time, Boolean or GUID. If it is deleted, or unassigned from the search's Metaverse Object Type, the search returns to Display Name.
 
 The built-in joiner and leaver searches come sorted by their date:
 
@@ -195,7 +195,7 @@ A Date/Time criterion can compare against either a fixed date (**Absolute**) or 
 
 ### Created and Updated {#object-date-criteria}
 
-Criteria on the dates of the Metaverse Object itself are available from v1.3.0. Name the date in place of an attribute. In the portal, open **Filter by** and choose **Created** or **Updated** under **Object dates**. Over the REST API, give `Created` or `LastUpdated` as `objectProperty`; in PowerShell, as `-ObjectProperty`. They take fixed and relative dates as a Date/Time attribute does, but not *equals* or *does not equal*.
+Criteria on the dates of the Metaverse Object itself are available from v1.2.0. Name the date in place of an attribute. In the portal, open **Filter by** and choose **Created** or **Updated** under **Object dates**. Over the REST API, give `Created` or `LastUpdated` as `objectProperty`; in PowerShell, as `-ObjectProperty`. They take fixed and relative dates as a Date/Time attribute does, but not *equals* or *does not equal*.
 
 An object that has not changed since it was created has no **Updated** date. It matches *has no value*, and is left out by *before* and *after*.
 
