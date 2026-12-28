@@ -16,9 +16,10 @@
    to hold them inline (see AttributeValuesCell); the one set that genuinely can be huge, a single attribute's
    values, is virtualised by the nested table inside its cell. The rows arrive loaded, so the search and the sort
    run in memory, and both keep the same deep-link parameters the virtualised grid wrote. Sortable headers are
-   VirtualisedSortHeaders, which reach this table through the same cascade the grid provides. *@
+   VirtualisedSortHeaders, which reach this table through the same cascade the grid provides; as there, it is not
+   IsFixed, because it is what redraws the other headers' arrows when the sort changes. *@
 
-<CascadingValue Value="(IVirtualisedSortable)this" IsFixed="true">
+<CascadingValue Value="(IVirtualisedSortable)this">
     <MudTable T="TItem" Items="@VisibleItems" Hover="true" Dense="@_dense" Outlined="true" Elevation="0"
               Class="@CssClass" RowClassFunc="@RowClassFunc"
               HeaderContent="@HeaderContent" RowTemplate="@RowTemplate"

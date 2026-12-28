@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 🐛 The status bar no longer describes queued work as running, or leaves a stray comma after work that is not a Run Profile.
 - 🐛 Lists of Metaverse Objects now show date, number and Boolean columns, which appeared empty, and sort by them correctly in the portal, REST API and PowerShell module.
 - 🐛 Sorting a list of Metaverse Objects by a value many of them share, such as Department, no longer repeats some objects and leaves others out as you scroll or page.
+- 🐛 Sorting a list or attribute table in the portal by another column now moves the sort arrow to it, instead of leaving an arrow on every column sorted so far.
 
 ## [1.2.0] - 2026-12-27
 
