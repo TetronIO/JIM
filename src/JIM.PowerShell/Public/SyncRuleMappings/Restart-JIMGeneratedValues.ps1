@@ -58,7 +58,7 @@ function Restart-JIMGeneratedValues {
 
         $target = "Mapping $MappingId in Synchronisation Rule $SyncRuleId"
 
-        if ($PSCmdlet.ShouldProcess($target, "Start generated values again (move the Sequence counter back to its configured Start)")) {
+        if (Confirm-JIMAction -Cmdlet $PSCmdlet -Target $target -Action "Start generated values again (move the Sequence counter back to its configured Start)") {
             Write-Verbose "Restarting generated values for mapping $MappingId of Synchronisation Rule $SyncRuleId"
 
             try {

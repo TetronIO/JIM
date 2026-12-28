@@ -65,7 +65,7 @@ function Remove-JIMScopingCriterion {
             return
         }
 
-        if ($PSCmdlet.ShouldProcess("Criterion $CriterionId in Group $GroupId", "Remove")) {
+        if (Confirm-JIMAction -Cmdlet $PSCmdlet -Target "Criterion $CriterionId in Group $GroupId" -Action "Remove") {
             Write-Verbose "Removing criterion $CriterionId from group $GroupId in Synchronisation Rule $SyncRuleId"
 
             try {

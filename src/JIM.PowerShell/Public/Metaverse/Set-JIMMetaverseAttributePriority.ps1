@@ -78,7 +78,7 @@ function Set-JIMMetaverseAttributePriority {
             return
         }
 
-        if ($PSCmdlet.ShouldProcess("Attribute $AttributeId (Object Type $ObjectTypeId)", "Set priority order")) {
+        if (Confirm-JIMAction -Cmdlet $PSCmdlet -Target "Attribute $AttributeId (Object Type $ObjectTypeId)" -Action "Set priority order") {
             Write-Verbose "Setting attribute priority order for attribute $AttributeId on object type $ObjectTypeId"
 
             $contributors = foreach ($id in $MappingId) {

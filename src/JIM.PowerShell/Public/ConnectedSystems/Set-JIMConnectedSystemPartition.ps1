@@ -83,7 +83,7 @@ function Set-JIMConnectedSystemPartition {
             return
         }
 
-        if ($PSCmdlet.ShouldProcess("Partition $PartitionId in Connected System $ConnectedSystemId", "Update")) {
+        if (Confirm-JIMAction -Cmdlet $PSCmdlet -Target "Partition $PartitionId in Connected System $ConnectedSystemId" -Action "Update") {
             Write-Verbose "Updating Partition: $PartitionId in Connected System: $ConnectedSystemId"
 
             try {

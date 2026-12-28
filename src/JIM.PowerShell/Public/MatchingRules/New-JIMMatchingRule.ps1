@@ -140,7 +140,7 @@ function New-JIMMatchingRule {
             $body.caseSensitive = $CaseSensitive
         }
 
-        if ($PSCmdlet.ShouldProcess("Connected System $ConnectedSystemId, Object Type $ObjectTypeId", "Create Matching Rule")) {
+        if (Confirm-JIMAction -Cmdlet $PSCmdlet -Target "Connected System $ConnectedSystemId, Object Type $ObjectTypeId" -Action "Create Matching Rule") {
             Write-Verbose "Creating Matching Rule for Connected System ID: $ConnectedSystemId"
 
             try {

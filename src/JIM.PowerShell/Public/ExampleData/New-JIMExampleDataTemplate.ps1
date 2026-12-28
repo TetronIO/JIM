@@ -81,7 +81,7 @@ function New-JIMExampleDataTemplate {
             return
         }
 
-        if ($PSCmdlet.ShouldProcess($Name, "Create Data Generation Template")) {
+        if (Confirm-JIMAction -Cmdlet $PSCmdlet -Target $Name -Action "Create Data Generation Template") {
             Write-Verbose "Creating Data Generation Template: $Name"
 
             try {

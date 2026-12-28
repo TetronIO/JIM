@@ -63,7 +63,7 @@ function Enable-JIMSchedule {
             return
         }
 
-        if ($PSCmdlet.ShouldProcess($Id, "Enable Schedule")) {
+        if (Confirm-JIMAction -Cmdlet $PSCmdlet -Target $Id -Action "Enable Schedule") {
             Write-Verbose "Enabling Schedule: $Id"
 
             # The reason travels as a query parameter because the enable action has no request body.

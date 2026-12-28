@@ -72,7 +72,7 @@ function New-JIMExampleDataSet {
             return
         }
 
-        if ($PSCmdlet.ShouldProcess($Name, "Create Example Data Set")) {
+        if (Confirm-JIMAction -Cmdlet $PSCmdlet -Target $Name -Action "Create Example Data Set") {
             Write-Verbose "Creating Example Data Set: $Name"
 
             $body = @{

@@ -347,7 +347,7 @@ function Set-JIMScopingCriterion {
             $body.relativeDirection = $RelativeDirection
         }
 
-        if ($PSCmdlet.ShouldProcess("Criterion $CriterionId in Group $GroupId", "Update")) {
+        if (Confirm-JIMAction -Cmdlet $PSCmdlet -Target "Criterion $CriterionId in Group $GroupId" -Action "Update") {
             try {
                 # The save gate (#2055 Phase 4b): what to do if the change stops configuration test cases passing.
                 if ($SaveAnyway) { $body.saveAnyway = $true }

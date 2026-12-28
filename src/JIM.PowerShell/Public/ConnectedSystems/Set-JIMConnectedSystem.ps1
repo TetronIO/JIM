@@ -214,7 +214,7 @@ function Set-JIMConnectedSystem {
 
         $displayName = $Name ?? $systemId
 
-        if ($PSCmdlet.ShouldProcess($displayName, "Update Connected System")) {
+        if (Confirm-JIMAction -Cmdlet $PSCmdlet -Target $displayName -Action "Update Connected System") {
             Write-Verbose "Updating Connected System: $systemId"
 
             try {

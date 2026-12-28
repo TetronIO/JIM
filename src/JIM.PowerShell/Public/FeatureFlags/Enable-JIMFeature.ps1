@@ -60,7 +60,7 @@ function Enable-JIMFeature {
             return
         }
 
-        if ($PSCmdlet.ShouldProcess($Name, "Enable feature flag")) {
+        if (Confirm-JIMAction -Cmdlet $PSCmdlet -Target $Name -Action "Enable feature flag") {
             Write-Verbose "Enabling feature flag: $Name"
 
             try {

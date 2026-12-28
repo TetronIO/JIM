@@ -128,7 +128,7 @@ function Set-JIMConnectedSystemContainer {
             return
         }
 
-        if ($PSCmdlet.ShouldProcess("Container $ContainerId in Connected System $ConnectedSystemId", "Update")) {
+        if (Confirm-JIMAction -Cmdlet $PSCmdlet -Target "Container $ContainerId in Connected System $ConnectedSystemId" -Action "Update") {
             Write-Verbose "Updating Container: $ContainerId in Connected System: $ConnectedSystemId"
 
             try {

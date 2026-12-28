@@ -123,11 +123,7 @@ function Remove-JIMMetaverseObjectType {
             "Delete Metaverse Object Type"
         }
 
-        if ($Force -and -not $PSBoundParameters.ContainsKey('Confirm')) {
-            $ConfirmPreference = 'None'
-        }
-
-        if ($PSCmdlet.ShouldProcess($impact.objectTypeName, $action)) {
+        if (Confirm-JIMAction -Cmdlet $PSCmdlet -Target $impact.objectTypeName -Action $action -Force:$Force) {
             Write-Verbose "Deleting Metaverse Object Type '$($impact.objectTypeName)'; references to cascade: $cascadeCount"
 
             try {

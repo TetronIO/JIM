@@ -71,7 +71,7 @@ function Set-JIMServiceSetting {
             return
         }
 
-        if ($PSCmdlet.ShouldProcess($Key, "Update service setting to '$Value'")) {
+        if (Confirm-JIMAction -Cmdlet $PSCmdlet -Target $Key -Action "Update service setting to '$Value'") {
             Write-Verbose "Updating service setting: $Key = $Value"
 
             try {

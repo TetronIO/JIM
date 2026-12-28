@@ -132,9 +132,8 @@ foreach ($staleName in @($sourceSystemName, $targetSystemName)) {
     $stale = $existingSystems | Where-Object { $_.name -eq $staleName }
     if ($stale) {
         Write-Host "  Removing existing '$staleName' Connected System..." -ForegroundColor Gray
-        # -Force, not $ConfirmPreference: preference variables do not flow into module scope, so
-        # Remove-JIMConnectedSystem (ConfirmImpact High) would still prompt and, with no
-        # interactive host, fail outright.
+        # -Force: Remove-JIMConnectedSystem (ConfirmImpact High) must never prompt here, because
+        # with no interactive host the prompt fails outright.
         Remove-JIMConnectedSystem -Id $stale.id -DeleteImmediately -Force | Out-Null
         Write-Host "  OK Removed existing '$staleName'" -ForegroundColor Green
     }

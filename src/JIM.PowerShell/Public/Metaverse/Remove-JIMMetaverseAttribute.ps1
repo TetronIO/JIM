@@ -119,11 +119,7 @@ function Remove-JIMMetaverseAttribute {
             "Remove Metaverse Attribute"
         }
 
-        if ($Force -and -not $PSBoundParameters.ContainsKey('Confirm')) {
-            $ConfirmPreference = 'None'
-        }
-
-        if ($PSCmdlet.ShouldProcess($impact.attributeName, $action)) {
+        if (Confirm-JIMAction -Cmdlet $PSCmdlet -Target $impact.attributeName -Action $action -Force:$Force) {
             Write-Verbose "Removing Metaverse Attribute: $($impact.attributeName) (ID $attrId); references to cascade: $refCount"
 
             try {

@@ -74,7 +74,7 @@ function New-JIMScimKey {
             return
         }
 
-        if (-not $PSCmdlet.ShouldProcess("Connected System $ConnectedSystemId", "Create SCIM key '$Name'")) {
+        if (-not (Confirm-JIMAction -Cmdlet $PSCmdlet -Target "Connected System $ConnectedSystemId" -Action "Create SCIM key '$Name'")) {
             return
         }
 

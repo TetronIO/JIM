@@ -86,7 +86,7 @@ function Start-JIMSchedule {
             return
         }
 
-        if ($PSCmdlet.ShouldProcess($Id, "Start Schedule")) {
+        if (Confirm-JIMAction -Cmdlet $PSCmdlet -Target $Id -Action "Start Schedule") {
             Write-Verbose "Starting Schedule: $Id"
 
             try {

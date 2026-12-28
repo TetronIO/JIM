@@ -395,16 +395,16 @@ Every parameter set requires both a Connected System identifier (`-ConnectedSyst
 
 ```powershell
 # ById (default)
-Start-JIMRunProfile -ConnectedSystemId <int> -RunProfileId <int> [-Wait] [-Timeout <int>] [-PreviewActivityId <guid>] [-RunWhilePaused] [-PassThru]
+Start-JIMRunProfile -ConnectedSystemId <int> -RunProfileId <int> [-Wait] [-Timeout <int>] [-PreviewActivityId <guid>] [-RunWhilePaused] [-PassThru] [-WhatIf] [-Confirm]
 
 # ByIdAndName
-Start-JIMRunProfile -ConnectedSystemId <int> -RunProfileName <string> [-Wait] [-Timeout <int>] [-PreviewActivityId <guid>] [-RunWhilePaused] [-PassThru]
+Start-JIMRunProfile -ConnectedSystemId <int> -RunProfileName <string> [-Wait] [-Timeout <int>] [-PreviewActivityId <guid>] [-RunWhilePaused] [-PassThru] [-WhatIf] [-Confirm]
 
 # ByNameAndId
-Start-JIMRunProfile -ConnectedSystemName <string> -RunProfileId <int> [-Wait] [-Timeout <int>] [-PreviewActivityId <guid>] [-RunWhilePaused] [-PassThru]
+Start-JIMRunProfile -ConnectedSystemName <string> -RunProfileId <int> [-Wait] [-Timeout <int>] [-PreviewActivityId <guid>] [-RunWhilePaused] [-PassThru] [-WhatIf] [-Confirm]
 
 # ByName
-Start-JIMRunProfile -ConnectedSystemName <string> -RunProfileName <string> [-Wait] [-Timeout <int>] [-PreviewActivityId <guid>] [-RunWhilePaused] [-PassThru]
+Start-JIMRunProfile -ConnectedSystemName <string> -RunProfileName <string> [-Wait] [-Timeout <int>] [-PreviewActivityId <guid>] [-RunWhilePaused] [-PassThru] [-WhatIf] [-Confirm]
 ```
 
 ### Parameters
@@ -437,6 +437,10 @@ With `-PassThru`, the response to queuing the run; `Get-JIMActivity -Follow` fol
 
 ```powershell title="Start a Run Profile by ID"
 Start-JIMRunProfile -ConnectedSystemId 1 -RunProfileId 42
+```
+
+```powershell title="See what would run, without queuing it"
+Start-JIMRunProfile -ConnectedSystemId 1 -RunProfileId 42 -WhatIf
 ```
 
 ```powershell title="Start by name"

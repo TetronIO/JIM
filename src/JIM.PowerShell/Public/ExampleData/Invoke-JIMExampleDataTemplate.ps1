@@ -114,7 +114,7 @@ function Invoke-JIMExampleDataTemplate {
 
         $displayName = if ($Name) { $Name } else { "Template ID: $Id" }
 
-        if ($PSCmdlet.ShouldProcess($displayName, "Execute Data Generation Template")) {
+        if (Confirm-JIMAction -Cmdlet $PSCmdlet -Target $displayName -Action "Execute Data Generation Template") {
             Write-Verbose "Executing data generation template: $Id"
 
             try {

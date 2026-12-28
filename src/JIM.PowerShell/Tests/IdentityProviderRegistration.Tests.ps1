@@ -335,6 +335,14 @@ Describe 'Register-JIMIdentityProvider -Provider ADFS' {
         }
     }
 
+    # From outside the module: inside InModuleScope, the caller's scope and the module's coincide.
+    It 'Changes nothing when the calling script sets $WhatIfPreference' {
+        $result = & { $WhatIfPreference = $true; Register-JIMIdentityProvider -Provider ADFS -Url 'https://jim.example.com' }
+
+        Should -Invoke -ModuleName JIM Invoke-JIMAdfsRegistrationChange -Times 0
+        $result | Should -BeNullOrEmpty
+    }
+
     It 'Uses the session it is given and leaves it open' {
         InModuleScope JIM {
             $given = [System.Runtime.CompilerServices.RuntimeHelpers]::GetUninitializedObject([System.Management.Automation.Runspaces.PSSession])

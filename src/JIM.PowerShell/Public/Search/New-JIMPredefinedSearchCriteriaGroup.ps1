@@ -106,7 +106,7 @@ function New-JIMPredefinedSearchCriteriaGroup {
             "Predefined Search $PredefinedSearchId"
         }
 
-        if ($PSCmdlet.ShouldProcess($target, "Create Criteria Group ($Type)")) {
+        if (Confirm-JIMAction -Cmdlet $PSCmdlet -Target $target -Action "Create Criteria Group ($Type)") {
             Write-Verbose "Creating criteria group for Predefined Search $PredefinedSearchId"
             try {
                 $result = Invoke-JIMApi -Endpoint $endpoint -Method 'POST' -Body $body

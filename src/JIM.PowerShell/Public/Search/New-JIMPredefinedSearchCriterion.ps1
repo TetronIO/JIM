@@ -218,7 +218,7 @@ function New-JIMPredefinedSearchCriterion {
             $body.changeReason = $ChangeReason
         }
 
-        if ($PSCmdlet.ShouldProcess("Criteria Group $GroupId on Predefined Search $PredefinedSearchId", "Add Criterion (Attribute $attributeId $ComparisonType)")) {
+        if (Confirm-JIMAction -Cmdlet $PSCmdlet -Target "Criteria Group $GroupId on Predefined Search $PredefinedSearchId" -Action "Add Criterion (Attribute $attributeId $ComparisonType)") {
             Write-Verbose "Creating criterion in group $GroupId for Predefined Search $PredefinedSearchId"
             try {
                 $result = Invoke-JIMApi -Endpoint "/api/v1/predefined-searches/$PredefinedSearchId/criteria-groups/$GroupId/criteria" -Method 'POST' -Body $body

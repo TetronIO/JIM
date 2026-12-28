@@ -122,12 +122,8 @@ function Remove-JIMMetaverseObjectTypeAttribute {
             "Unassign Metaverse Attribute from Object Type"
         }
 
-        if ($Force -and -not $PSBoundParameters.ContainsKey('Confirm')) {
-            $ConfirmPreference = 'None'
-        }
-
         $target = "$($impact.attributeName) -> $($impact.metaverseObjectTypeName)"
-        if ($PSCmdlet.ShouldProcess($target, $action)) {
+        if (Confirm-JIMAction -Cmdlet $PSCmdlet -Target $target -Action $action -Force:$Force) {
             Write-Verbose "Unassigning Metaverse Attribute '$($impact.attributeName)' from Object Type '$($impact.metaverseObjectTypeName)'; type-scoped references to cascade: $cascadeCount"
 
             try {

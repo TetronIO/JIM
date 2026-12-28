@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 🔄 The built-in **People** Predefined Search (`people`) has left the menu and is deprecated; it will be removed in JIM 2.0. Use **All Users** (`users`), now that service accounts have their own type.
 - 🔄 The status bar at the top of the portal now makes the running task stand out, shows how far it has got where the run counts its objects, and gives the **Pause** and **Resume** buttons more room.
 - 🔄 The LDAP Connector's **NTLM** Authentication Type, which does not work in JIM's containers, is deprecated and will be removed in JIM 2.0; choosing it now says so and what to use instead: **Simple**, over LDAPS. (#3299)
+- 🔄 JIM's PowerShell cmdlets now follow the `-Confirm` or `$ConfirmPreference` of the script that calls them, so a script that sets `$ConfirmPreference = 'None'` is no longer asked before a deletion. `-Force -Confirm` now asks on every cmdlet that takes both. (#3422)
 
 ### Fixed
 
@@ -27,6 +28,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 🐛 Sorting a list of Metaverse Objects by a value many of them share, such as Department, no longer repeats some objects and leaves others out as you scroll or page.
 - 🐛 Sorting a list or attribute table in the portal by another column now moves the sort arrow to it, instead of leaving an arrow on every column sorted so far.
 - 🐛 PowerShell's `-Force -WhatIf` now previews on every cmdlet that takes both. On 28 of them, including `Reset-JIMSystem` and `Remove-JIMConnectedSystem`, it carried the action out. (#3419)
+- 🐛 A script or function run with `-WhatIf`, or that sets `$WhatIfPreference`, now previews the JIM PowerShell cmdlets it calls. Most ignored it and changed JIM. (#3422)
+- 🐛 `Start-JIMRunProfile` and `Invoke-JIMHistoryCleanup` now support `-WhatIf` and `-Confirm`; neither prompts unless you ask it to. (#3422)
 
 ## [1.2.0] - 2026-12-27
 

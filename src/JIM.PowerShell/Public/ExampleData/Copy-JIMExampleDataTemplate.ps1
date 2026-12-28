@@ -84,7 +84,7 @@ function Copy-JIMExampleDataTemplate {
             }
         }
 
-        if ($PSCmdlet.ShouldProcess($NewName, "Copy Data Generation Template $Id")) {
+        if (Confirm-JIMAction -Cmdlet $PSCmdlet -Target $NewName -Action "Copy Data Generation Template $Id") {
             Write-Verbose "Copying Data Generation Template $Id as: $NewName"
 
             try {
