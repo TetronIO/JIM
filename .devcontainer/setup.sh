@@ -196,25 +196,66 @@ else
     print_warning "postgres-tune.sh not found - skipping auto-tuning"
 fi
 
-# 5. Install PowerShell (.NET global tool)
-# PowerShell is installed as a NuGet global tool under ~/.dotnet/tools (added to
-# PATH after the EF tools install above) rather than relying on the copy bundled
-# in the base image, which is a preview (7.6.0-preview.4) and is stripped by the
-# Dockerfile. The tool package only installs on an SDK of the .NET major it
-# targets, so the version is held to the PowerShell line built on the SDK in the
-# Dockerfile: 7.6.x targets .NET 10. Left unpinned, `dotnet tool install` picks
-# the latest stable release, and 7.7 (December 2026) targets .NET 11, which fails
-# on the .NET 10 SDK with "Settings file 'DotnetToolSettings.xml' was not found in
-# the package". Move PWSH_VERSION_RANGE forward together with the SDK major.
-# Update a running container in place with:
-#   dotnet tool update --global PowerShell --version '7.6.*'
-PWSH_VERSION_RANGE='7.6.*'
-print_step "Installing PowerShell ${PWSH_VERSION_RANGE} (.NET global tool)..."
-if dotnet tool install --global PowerShell --version "$PWSH_VERSION_RANGE" \
-    || dotnet tool update --global PowerShell --version "$PWSH_VERSION_RANGE"; then
+# 5. Install PowerShell (Microsoft's build for this CPU architecture)
+# Not the PowerShell .NET global tool: its package is labelled architecture-
+# independent, but the `pwsh` program inside it is x64 only. On an ARM container
+# (Apple Silicon) `pwsh` itself works, because the tool's launcher is native, but
+# every Start-Job launches the inner x64 program, which cannot run, and the job
+# hangs without an error. The copy bundled in the base image is stripped by the
+# Dockerfile, so this is the only `pwsh`.
+#
+# The version and checksums are kept current by the tooling-pin-check workflow,
+# which holds PowerShell to the 7.6 line. To repin by hand, take the version and
+# both SHA-256 values from https://github.com/PowerShell/PowerShell/releases.
+PWSH_VERSION="7.6.11"
+PWSH_SHA256_ARM64="92e565d57588b625d3f086b94101bc5b1250cc22d07f50b02b1f7313fee7ebb0"
+PWSH_SHA256_X64="8c0150127a24e1d2058b725d205fde9c64217934f9ff7bb1b5e14ccc68a2d798"
+
+install_powershell() {
+    local arch sha256 archive work
+    case "$(uname -m)" in
+        aarch64|arm64) arch="arm64"; sha256="$PWSH_SHA256_ARM64" ;;
+        x86_64|amd64)  arch="x64";   sha256="$PWSH_SHA256_X64" ;;
+        *) echo "No PowerShell build is pinned for $(uname -m)" >&2; return 1 ;;
+    esac
+    archive="powershell-${PWSH_VERSION}-linux-${arch}.tar.gz"
+    work=$(mktemp -d) || return 1
+
+    # Unpacked beside the live copy and swapped in only once it is verified and runs.
+    if curl -fsSL --retry 3 -o "$work/$archive" "https://github.com/PowerShell/PowerShell/releases/download/v${PWSH_VERSION}/${archive}" \
+        && echo "$sha256  $work/$archive" | sha256sum -c --quiet - \
+        && sudo rm -rf /opt/microsoft/powershell/7.new \
+        && sudo mkdir -p /opt/microsoft/powershell/7.new \
+        && sudo tar -xzf "$work/$archive" --no-same-owner -C /opt/microsoft/powershell/7.new \
+        && sudo chmod 755 /opt/microsoft/powershell/7.new/pwsh \
+        && /opt/microsoft/powershell/7.new/pwsh -NoProfile -Command 'exit 0' \
+        && sudo rm -rf /opt/microsoft/powershell/7 \
+        && sudo mv /opt/microsoft/powershell/7.new /opt/microsoft/powershell/7 \
+        && sudo ln -sfn /opt/microsoft/powershell/7/pwsh /usr/bin/pwsh; then
+        rm -rf "$work"
+    else
+        rm -rf "$work"
+        return 1
+    fi
+
+    # Remove the global tool an earlier version of this script installed.
+    if [ -e "$HOME/.dotnet/tools/pwsh" ]; then
+        dotnet tool uninstall --global PowerShell >/dev/null || return 1
+        hash -r
+    fi
+}
+
+print_step "Installing PowerShell ${PWSH_VERSION} ($(uname -m))..."
+if install_powershell; then
     print_success "PowerShell installed ($(pwsh -NoProfile -Command '$PSVersionTable.PSVersion.ToString()' 2>/dev/null))"
+    # A background job runs a second pwsh, which is what silently broke with the global tool.
+    if [ "$(timeout -k 5 60 pwsh -NoProfile -Command 'Start-Job { 42 } | Wait-Job -Timeout 30 | Receive-Job' 2>/dev/null)" = "42" ]; then
+        print_success "PowerShell background jobs work"
+    else
+        print_warning "PowerShell background jobs do not work here: Start-Job hangs, so integration runs lose their live error watcher"
+    fi
 else
-    print_warning "PowerShell installation failed (see the error above) - install manually: dotnet tool install --global PowerShell --version '${PWSH_VERSION_RANGE}'"
+    print_warning "PowerShell installation failed (see the error above) - rerun .devcontainer/setup.sh, or install ${PWSH_VERSION} by hand from https://github.com/PowerShell/PowerShell/releases"
 fi
 
 # 5a. Install PowerShell Pester module for testing (socat is in the Dockerfile)
