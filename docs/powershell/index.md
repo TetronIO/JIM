@@ -98,54 +98,54 @@ See [Connection](connection.md) for full details on all connection cmdlets.
 
 ## :material-view-grid-outline: Cmdlet Categories
 
-| Category | Cmdlets | Description |
-|----------|---------|-------------|
-| [System](system.md) | 6 | Health checks, Service Health of the Worker and Scheduler, version, auth config, user info, and system reset |
-| [Connection](connection.md) | 3 | Connect, disconnect, and test JIM sessions |
-| [Connected Systems](connected-systems.md) | 7 | Create, configure, clear and delete Connected Systems, and preview what a deletion removes |
-| [Connectors](connectors.md) | 1 | List the Connectors a Connected System can be created from, and read one Connector's settings and capabilities |
-| [Connected System Schema](connected-system-schema.md) | 4 | Import a Connected System's schema, and choose which Object Types and attributes JIM manages |
-| [Auxiliary Object Classes](connected-system-auxiliary-classes.md) | 5 | Choose the auxiliary classes an LDAP Connected System's Object Types carry, and discover which are in use |
-| [Partitions and Containers](partitions-and-containers.md) | 7 | Import a Connected System's hierarchy, and choose which partitions and containers JIM imports from |
-| [Connected System Objects](connected-system-objects.md) | 7 | Read the Connected System Objects in a Connector Space, their history and unresolved references, and set their passwords |
-| [Pending Exports](pending-exports.md) | 1 | Read the Pending Exports waiting to be written to a Connected System |
-| [Run Profiles](run-profiles.md) | 5 | Create and execute import, sync, and export operations |
-| [Synchronisation Rules](synchronisation-rules.md) | 4 | List, create, change and delete Synchronisation Rules |
-| [Attribute Mappings](attribute-mappings.md) | 4 | List, create, change and delete a Synchronisation Rule's Attribute Flows, including generated values |
-| [Scoping Criteria](scoping-criteria.md) | 7 | Decide which objects a Synchronisation Rule processes, with groups of criteria |
-| [Object Matching Rules](object-matching-rules.md) | 9 | Switch a Connected System's matching mode, and manage its Object Matching Rules |
-| [Initial Password](initial-password.md) | 2 | Read and change the initial password a Synchronisation Rule sets on the Connected System Objects it provisions |
-| [Metaverse](metaverse.md) | 4 | Find and read Metaverse Objects, remove values an attribute has kept, and review pending deletions |
-| [Metaverse Object Explanations](metaverse-object-explanations.md) | 3 | Explain what changed a Metaverse Object, where its values came from, and why it is connected where it is |
-| [Metaverse Object Types](metaverse-object-types.md) | 4 | List, create, change and delete Object Types, and set their deletion rules |
-| [Metaverse Attributes](metaverse-attributes.md) | 11 | Manage attributes, bind them to Object Types, and set Attribute Priority |
-| [Password Synchronisation](password-synchronisation.md) | 4 | Set a Metaverse Object's password, and choose which Connected Systems receive synchronised passwords |
-| [Password Queue](password-queue.md) | 3 | List, retry and cancel queued password changes |
-| [Exchange Queue](exchange-queue.md) | 2 | List queued Exchange recipient changes, and retry the ones JIM has stopped trying |
-| [Generated Values](generated-values.md) | 7 | List the values JIM generated and retired, read and restart a Sequence's counter, and decide on values a target rejected |
-| [Predefined Searches](predefined-searches.md) | 9 | List and toggle the searches that drive portal list views and the fast search API, and manage their filter criteria (groups and criteria) |
-| [Schedules](schedules.md) | 9 | Automate synchronisation workflows with scheduled execution, and set what each Schedule and step does when a step fails |
-| [Schedule Executions](schedule-executions.md) | 3 | Run a Schedule now, and watch or stop its runs |
-| [Pausing Synchronisation](synchronisation-state.md) | 3 | Pause and resume synchronisation for the whole of JIM, and read whether it is paused |
-| [Activities](activities.md) | 1 | Monitor operation history |
-| [Activity Children](activity-children.md) | 1 | List the child Activities an operation spawned |
-| [Activity Statistics](activity-statistics.md) | 1 | Read a Run Profile execution's counts of what it processed, changed and failed |
-| [Execution Items](execution-items.md) | 2 | Read what happened to one object in a run, what caused it, and what it went on to cause |
-| [API Keys](api-keys.md) | 4 | Create, manage, and revoke API keys |
-| [Certificates](certificates.md) | 8 | Manage trusted certificates for connector authentication, and approve the certificate a Connected System's server presents |
-| [Identity Providers](identity-providers.md) | 1 | Register JIM with its identity provider, and repair the registration |
-| [Service Settings](service-settings.md) | 3 | View and modify runtime configuration |
-| [Feature Flags](feature-flags.md) | 3 | View and toggle Preview features |
-| [Security](security.md) | 5 | Manage security roles and their memberships, including listing the roles a Metaverse Object is in |
-| [History](history.md) | 4 | Query Configuration Change History, query deleted objects, and manage change history retention |
-| [Previews](previews.md) | 4 | Preview a configuration change before saving it |
-| [Sync Preview](sync-preview.md) | 2 | Preview what synchronising one object would do |
-| [Example Data](example-data.md) | 10 | Generate sample data for testing and evaluation, create, update, and remove reusable Example Data Sets, and build Data Generation Templates including their per-attribute generation configuration |
-| [Expressions](expressions.md) | 1 | Test Synchronisation Rule expressions before deployment |
-| [Worker Tasks](worker-tasks.md) | 2 | Monitor and cancel in-flight background worker tasks |
-| [File System](file-system.md) | 2 | Browse and validate server-side paths when configuring file-based connectors |
-| [Logs](logs.md) | 3 | Query, retrieve, and tail JIM service log files for remote troubleshooting |
-| [Data Flow](data-flow.md) | 1 | List every configured attribute data flow across all Connected Systems (`Get-JIMDataFlow`) |
+| Category | Description |
+|----------|-------------|
+| [System](system.md) | Health checks, Service Health of the Worker and Scheduler, version, auth config, user info, and system reset |
+| [Connection](connection.md) | Connect, disconnect, and test JIM sessions |
+| [Connected Systems](connected-systems.md) | Create, configure, clear and delete Connected Systems, and preview what a deletion removes |
+| [Connectors](connectors.md) | List the Connectors a Connected System can be created from, and read one Connector's settings and capabilities |
+| [Connected System Schema](connected-system-schema.md) | Import a Connected System's schema, and choose which Object Types and attributes JIM manages |
+| [Auxiliary Object Classes](connected-system-auxiliary-classes.md) | Choose the auxiliary classes an LDAP Connected System's Object Types carry, and discover which are in use |
+| [Partitions and Containers](partitions-and-containers.md) | Import a Connected System's hierarchy, and choose which partitions and containers JIM imports from |
+| [Connected System Objects](connected-system-objects.md) | Read the Connected System Objects in a Connector Space, their history and unresolved references, and set their passwords |
+| [Pending Exports](pending-exports.md) | Read the Pending Exports waiting to be written to a Connected System |
+| [Run Profiles](run-profiles.md) | Create and execute import, sync, and export operations |
+| [Synchronisation Rules](synchronisation-rules.md) | List, create, change and delete Synchronisation Rules |
+| [Attribute Mappings](attribute-mappings.md) | List, create, change and delete a Synchronisation Rule's Attribute Flows, including generated values |
+| [Scoping Criteria](scoping-criteria.md) | Decide which objects a Synchronisation Rule processes, with groups of criteria |
+| [Object Matching Rules](object-matching-rules.md) | Switch a Connected System's matching mode, and manage its Object Matching Rules |
+| [Initial Password](initial-password.md) | Read and change the initial password a Synchronisation Rule sets on the Connected System Objects it provisions |
+| [Metaverse](metaverse.md) | Find and read Metaverse Objects, remove values an attribute has kept, and review pending deletions |
+| [Metaverse Object Explanations](metaverse-object-explanations.md) | Explain what changed a Metaverse Object, where its values came from, and why it is connected where it is |
+| [Metaverse Object Types](metaverse-object-types.md) | List, create, change and delete Object Types, and set their deletion rules |
+| [Metaverse Attributes](metaverse-attributes.md) | Manage attributes, bind them to Object Types, and set Attribute Priority |
+| [Password Synchronisation](password-synchronisation.md) | Set a Metaverse Object's password, and choose which Connected Systems receive synchronised passwords |
+| [Password Queue](password-queue.md) | List, retry and cancel queued password changes |
+| [Exchange Queue](exchange-queue.md) | List queued Exchange recipient changes, and retry the ones JIM has stopped trying |
+| [Generated Values](generated-values.md) | List the values JIM generated and retired, read and restart a Sequence's counter, and decide on values a target rejected |
+| [Predefined Searches](predefined-searches.md) | List and toggle the searches that drive portal list views and the fast search API, and manage their filter criteria (groups and criteria) |
+| [Schedules](schedules.md) | Automate synchronisation workflows with scheduled execution, and set what each Schedule and step does when a step fails |
+| [Schedule Executions](schedule-executions.md) | Run a Schedule now, and watch or stop its runs |
+| [Pausing Synchronisation](synchronisation-state.md) | Pause and resume synchronisation for the whole of JIM, and read whether it is paused |
+| [Activities](activities.md) | Monitor operation history |
+| [Activity Children](activity-children.md) | List the child Activities an operation spawned |
+| [Activity Statistics](activity-statistics.md) | Read a Run Profile execution's counts of what it processed, changed and failed |
+| [Execution Items](execution-items.md) | Read what happened to one object in a run, what caused it, and what it went on to cause |
+| [API Keys](api-keys.md) | Create, manage, and revoke API keys |
+| [Certificates](certificates.md) | Manage trusted certificates for connector authentication, and approve the certificate a Connected System's server presents |
+| [Identity Providers](identity-providers.md) | Register JIM with its identity provider, and repair the registration |
+| [Service Settings](service-settings.md) | View and modify runtime configuration |
+| [Feature Flags](feature-flags.md) | View and toggle Preview features |
+| [Security](security.md) | Manage security roles and their memberships, including listing the roles a Metaverse Object is in |
+| [History](history.md) | Query Configuration Change History, query deleted objects, and manage change history retention |
+| [Previews](previews.md) | Preview a configuration change before saving it |
+| [Sync Preview](sync-preview.md) | Preview what synchronising one object would do |
+| [Example Data](example-data.md) | Generate sample data for testing and evaluation, create, update, and remove reusable Example Data Sets, and build Data Generation Templates including their per-attribute generation configuration |
+| [Expressions](expressions.md) | Test Synchronisation Rule expressions before deployment |
+| [Worker Tasks](worker-tasks.md) | Monitor and cancel in-flight background worker tasks |
+| [File System](file-system.md) | Browse and validate server-side paths when configuring file-based connectors |
+| [Logs](logs.md) | Query, retrieve, and tail JIM service log files for remote troubleshooting |
+| [Data Flow](data-flow.md) | List every configured attribute data flow across all Connected Systems (`Get-JIMDataFlow`) |
 
 ## :material-rocket-launch-outline: Quick Start
 
