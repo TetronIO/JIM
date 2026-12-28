@@ -9,5 +9,8 @@ namespace JIM.Models.Core;
 public enum MetaverseObjectProperty
 {
     /// <summary>When the Metaverse Object was created.</summary>
-    Created = 1
+    Created = 1,
+
+    /// <summary>When one of the Metaverse Object's values last changed. Empty until the object first changes.</summary>
+    LastUpdated = 2
 }

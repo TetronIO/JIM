@@ -2999,9 +2999,14 @@ public partial class MetaverseRepository : IMetaverseRepository
     /// the requested comparison operator is validated against that data type. Adds the attribute-id and value
     /// parameters to <paramref name="parameters"/> (no value parameter for "has a value" and "has no value"). Throws <see cref="NotSupportedException"/> for an operator
     /// that does not apply to the attribute's data type (callers validate at the API boundary before reaching here).
+    /// A criterion on a date of the Metaverse Object itself compares the object's own column instead
+    /// (see <see cref="BuildObjectDateCriterionSql"/>).
     /// </summary>
     private static string BuildPredefinedSearchCriterionSql(PredefinedSearchCriteria criteria, int index, List<NpgsqlParameter> parameters, DateTime nowUtc)
     {
+        if (criteria.ObjectProperty is { } objectProperty)
+            return BuildObjectDateCriterionSql(criteria, objectProperty, index, parameters, nowUtc);
+
         var attrParam = $"@criteriaAttrId{index}";
         var valParamName = $"criteriaVal{index}";
         var valParam = $"@{valParamName}";
@@ -3083,12 +3088,7 @@ public partial class MetaverseRepository : IMetaverseRepository
                 parameters.Add(new NpgsqlParameter(valParamName, NpgsqlDbType.Numeric) { Value = (object?)criteria.DecimalValue ?? DBNull.Value });
                 return BuildOrderedComparisonSql(criteria.ComparisonType, "cav.\"DecimalValue\"", valParam, Exists, NoValueMatches, Unsupported);
             case AttributeDataType.DateTime:
-                // Resolve a relative criterion to a literal boundary before binding, so the SQL sees a constant
-                // and the DateTimeValue index stays usable. Absolute criteria use their stored value.
-                var dateBoundary = criteria.ValueMode == DateCriteriaValueMode.Relative && criteria.RelativeCount.HasValue && criteria.RelativeUnit.HasValue && criteria.RelativeDirection.HasValue
-                    ? RelativeDateResolver.Resolve(criteria.RelativeCount.Value, criteria.RelativeUnit.Value, criteria.RelativeDirection.Value, nowUtc)
-                    : NormaliseToUtc(criteria.DateTimeValue);
-                parameters.Add(new NpgsqlParameter(valParamName, NpgsqlDbType.TimestampTz) { Value = (object?)dateBoundary ?? DBNull.Value });
+                parameters.Add(DateBoundaryParameter(valParamName, criteria, nowUtc));
                 return BuildOrderedComparisonSql(criteria.ComparisonType, "cav.\"DateTimeValue\"", valParam, Exists, NoValueMatches, Unsupported);
             case AttributeDataType.Boolean:
                 parameters.Add(new NpgsqlParameter(valParamName, NpgsqlDbType.Boolean) { Value = (object?)criteria.BoolValue ?? DBNull.Value });
@@ -3109,6 +3109,51 @@ public partial class MetaverseRepository : IMetaverseRepository
             default:
                 throw new NotSupportedException($"Predefined search criteria are not supported for {dataType} attributes.");
         }
+    }
+
+    /// <summary>
+    /// Builds the SQL predicate for a criterion on a date of the Metaverse Object itself, which compares the object's own
+    /// column: no attribute value table is involved, and "has no value" is a null column. An object that has never changed
+    /// has a null LastUpdated, so no ordering comparison matches it. The column name comes from the enum, never from input.
+    /// </summary>
+    private static string BuildObjectDateCriterionSql(PredefinedSearchCriteria criteria, MetaverseObjectProperty property, int index, List<NpgsqlParameter> parameters, DateTime nowUtc)
+    {
+        var column = property switch
+        {
+            MetaverseObjectProperty.Created => "m.\"Created\"",
+            MetaverseObjectProperty.LastUpdated => "m.\"LastUpdated\"",
+            _ => throw new NotSupportedException($"Predefined search criteria are not supported for the object date {property}.")
+        };
+
+        var valParamName = $"criteriaVal{index}";
+        var valParam = $"@{valParamName}";
+        var comparison = criteria.ComparisonType switch
+        {
+            SearchComparisonType.HasValue => "IS NOT NULL",
+            SearchComparisonType.HasNoValue => "IS NULL",
+            SearchComparisonType.LessThan => $"< {valParam}",
+            SearchComparisonType.LessThanOrEquals => $"<= {valParam}",
+            SearchComparisonType.GreaterThan => $"> {valParam}",
+            SearchComparisonType.GreaterThanOrEquals => $">= {valParam}",
+            _ => throw new NotSupportedException($"SearchComparisonType.{criteria.ComparisonType} is not supported for the object date {property}.")
+        };
+
+        if (SearchComparisonOperators.TakesValue(criteria.ComparisonType))
+            parameters.Add(DateBoundaryParameter(valParamName, criteria, nowUtc));
+
+        return $"{column} {comparison}";
+    }
+
+    /// <summary>
+    /// The instant a date criterion compares with. A relative criterion is resolved to a literal boundary before binding,
+    /// so the SQL sees a constant and the date's index stays usable; an absolute one uses its stored value.
+    /// </summary>
+    private static NpgsqlParameter DateBoundaryParameter(string name, PredefinedSearchCriteria criteria, DateTime nowUtc)
+    {
+        var dateBoundary = criteria.ValueMode == DateCriteriaValueMode.Relative && criteria.RelativeCount.HasValue && criteria.RelativeUnit.HasValue && criteria.RelativeDirection.HasValue
+            ? RelativeDateResolver.Resolve(criteria.RelativeCount.Value, criteria.RelativeUnit.Value, criteria.RelativeDirection.Value, nowUtc)
+            : NormaliseToUtc(criteria.DateTimeValue);
+        return new NpgsqlParameter(name, NpgsqlDbType.TimestampTz) { Value = (object?)dateBoundary ?? DBNull.Value };
     }
 
     /// <summary>

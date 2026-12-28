@@ -225,6 +225,7 @@ public class SearchRepository : ISearchRepository
         Criteria = group.Criteria.Select(c => new PredefinedSearchCriteria
         {
             MetaverseAttributeId = c.MetaverseAttributeId,
+            ObjectProperty = c.ObjectProperty,
             ComparisonType = c.ComparisonType,
             StringValue = c.StringValue,
             IntValue = c.IntValue,
@@ -286,7 +287,7 @@ public class SearchRepository : ISearchRepository
         return await Repository.Database.PredefinedSearchCriteriaGroups
             .AsSplitQuery()
             .Include(g => g.Criteria)
-            .ThenInclude(c => c.MetaverseAttribute)
+            .ThenInclude(c => c.MetaverseAttribute!)
             .Include(g => g.ChildGroups)
             .Include(g => g.ParentGroup)
             .SingleOrDefaultAsync(g => g.Id == groupId);
@@ -376,7 +377,7 @@ public class SearchRepository : ISearchRepository
     public async Task<PredefinedSearchCriteria?> GetPredefinedSearchCriterionAsync(int criterionId)
     {
         return await Repository.Database.PredefinedSearchCriteria
-            .Include(c => c.MetaverseAttribute)
+            .Include(c => c.MetaverseAttribute!)
             .SingleOrDefaultAsync(c => c.Id == criterionId);
     }
 
@@ -391,7 +392,7 @@ public class SearchRepository : ISearchRepository
 
         Repository.Database.RequireTracked(group, nameof(CreatePredefinedSearchCriterionAsync), Remedy);
         // Persist via the FK scalar only; the navigation is ignored so EF does not try to re-insert the attribute.
-        criterion.MetaverseAttribute = null!;
+        criterion.MetaverseAttribute = null;
         group.Criteria.Add(criterion);
         await Repository.Database.SaveChangesAsync();
         return criterion;
@@ -406,6 +407,7 @@ public class SearchRepository : ISearchRepository
         Repository.Database.RequireTracked(existing, nameof(UpdatePredefinedSearchCriterionAsync), Remedy);
         existing.ComparisonType = criterion.ComparisonType;
         existing.MetaverseAttributeId = criterion.MetaverseAttributeId;
+        existing.ObjectProperty = criterion.ObjectProperty;
         existing.StringValue = criterion.StringValue;
         existing.IntValue = criterion.IntValue;
         existing.LongValue = criterion.LongValue;

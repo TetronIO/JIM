@@ -1254,7 +1254,9 @@ public class ConfigurationSnapshotService
         foreach (var criterion in criteria.OrderBy(c => c.Id))
         {
             var children = new List<ConfigurationSnapshotNode>();
+            // A criterion names one or the other, and only the one it names is recorded.
             AddReference(children, "metaverseAttributeId", criterion.MetaverseAttributeId, criterion.MetaverseAttribute?.Name, "Metaverse Attribute");
+            AddEnum(children, "objectProperty", criterion.ObjectProperty, "Object date");
             AddEnum(children, "comparisonType", criterion.ComparisonType, "Comparison");
             Add(children, "stringValue", criterion.StringValue, "Value");
             Add(children, "intValue", Render(criterion.IntValue), "Value");

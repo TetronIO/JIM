@@ -58,7 +58,8 @@ public class SearchServer
     private static IEnumerable<int> SearchedAttributeIds(PredefinedSearchCriteriaGroup group) =>
         group.Criteria
             .Where(c => c.ComparisonType != SearchComparisonType.HasNoValue)
-            .Select(c => c.MetaverseAttributeId)
+            .Where(c => c.MetaverseAttributeId.HasValue) // the object's own dates are no attribute
+            .Select(c => c.MetaverseAttributeId!.Value)
             .Concat(group.ChildGroups.SelectMany(SearchedAttributeIds));
 
     /// <summary>
@@ -542,18 +543,48 @@ public class SearchServer
 
     private async Task PrepareCriterionAsync(PredefinedSearchCriteria criterion, MetaverseObjectType objectType)
     {
-        var attribute = objectType.Attributes.FirstOrDefault(a => a.Id == criterion.MetaverseAttributeId);
+        ThrowIfSubjectUnusable(criterion);
+        if (criterion.MetaverseAttributeId is not { } attributeId)
+        {
+            PrepareObjectDateCriterion(criterion);
+            return;
+        }
+
+        var attribute = objectType.Attributes.FirstOrDefault(a => a.Id == attributeId);
         var assigned = attribute != null;
 
         // Only to tell an attribute of another type apart from one that does not exist.
-        attribute ??= await Application.Repository.Metaverse.GetMetaverseAttributeAsync(criterion.MetaverseAttributeId);
+        attribute ??= await Application.Repository.Metaverse.GetMetaverseAttributeAsync(attributeId);
 
-        var bindingProblem = PredefinedSearchCriterionRules.DescribeBindingProblem(attribute, criterion.MetaverseAttributeId, assigned, objectType.Name);
+        var bindingProblem = PredefinedSearchCriterionRules.DescribeBindingProblem(attribute, attributeId, assigned, objectType.Name);
         if (bindingProblem != null)
             throw LocalisedExceptions.Argument(bindingProblem);
 
         if (PredefinedSearchCriterionRules.Prepare(criterion, attribute!) is { } reason)
             throw LocalisedExceptions.Argument(ServerMessage.Create(nameof(ServerMessages.SearchCriterionCannotBeSaved), attribute!.Name, reason));
+    }
+
+    /// <summary>
+    /// What a criterion saved on its own is held to here: it names exactly one of an attribute and an object date, and
+    /// one on an object date is made ready to store. An attribute criterion's value is validated by the caller.
+    /// </summary>
+    private static void PrepareSingleCriterion(PredefinedSearchCriteria criterion)
+    {
+        ThrowIfSubjectUnusable(criterion);
+        if (criterion.ObjectProperty.HasValue)
+            PrepareObjectDateCriterion(criterion);
+    }
+
+    private static void ThrowIfSubjectUnusable(PredefinedSearchCriteria criterion)
+    {
+        if (PredefinedSearchCriterionRules.DescribeSubjectProblem(criterion) is { } problem)
+            throw LocalisedExceptions.Argument(problem);
+    }
+
+    private static void PrepareObjectDateCriterion(PredefinedSearchCriteria criterion)
+    {
+        if (PredefinedSearchCriterionRules.PrepareObjectDate(criterion) is { } reason)
+            throw LocalisedExceptions.Argument(ServerMessage.Create(nameof(ServerMessages.SearchCriterionCannotBeSaved), criterion.ObjectProperty.ToString()!, reason));
     }
 
     /// <summary>
@@ -839,6 +870,7 @@ public class SearchServer
 
     private async Task<PredefinedSearchCriteria?> CreatePredefinedSearchCriterionCoreAsync(int groupId, PredefinedSearchCriteria criterion, string? changeReason, Func<Activity, Task> createActivityAsync)
     {
+        PrepareSingleCriterion(criterion);
         var owningSearchId = await Application.Repository.Search.GetOwningPredefinedSearchIdForGroupAsync(groupId);
         if (owningSearchId == null)
             return await Application.Repository.Search.CreatePredefinedSearchCriterionAsync(groupId, criterion);
@@ -896,6 +928,7 @@ public class SearchServer
 
     private async Task<PredefinedSearchCriteria?> UpdatePredefinedSearchCriterionCoreAsync(PredefinedSearchCriteria criterion, string? changeReason, Func<Activity, Task> createActivityAsync)
     {
+        PrepareSingleCriterion(criterion);
         var owningSearchId = await Application.Repository.Search.GetOwningPredefinedSearchIdForCriterionAsync(criterion.Id);
         if (owningSearchId == null)
             return await Application.Repository.Search.UpdatePredefinedSearchCriterionAsync(criterion);

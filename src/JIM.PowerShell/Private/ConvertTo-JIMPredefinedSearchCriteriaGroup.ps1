@@ -8,8 +8,8 @@ function ConvertTo-JIMPredefinedSearchCriteriaGroup {
 
     .DESCRIPTION
         Internal helper. A group has the keys Type ('All', which is the default, or 'Any'), Criteria and ChildGroups.
-        A criterion has MetaverseAttributeId or MetaverseAttributeName, ComparisonType, the value key for the
-        attribute's data type, and for a relative date RelativeCount, RelativeUnit and RelativeDirection.
+        A criterion has one of MetaverseAttributeId, MetaverseAttributeName and ObjectProperty, ComparisonType, the
+        value key for the data type, and for a relative date RelativeCount, RelativeUnit and RelativeDirection.
         An unknown key throws, rather than being ignored and saving a search that filters by less than was asked.
         Whether a criterion is usable is the server's to decide.
 
@@ -51,9 +51,10 @@ function ConvertTo-JIMPredefinedSearchCriteriaGroup {
         'CaseSensitive', 'ValueMode', 'RelativeCount', 'RelativeUnit', 'RelativeDirection')
 
     $criteria = @(foreach ($item in @($source['Criteria'] | Where-Object { $null -ne $_ })) {
-            $criterion = & $toTable $item (@('MetaverseAttributeId', 'MetaverseAttributeName', 'ComparisonType') + $valueKeys) 'criterion'
-            if ($criterion.ContainsKey('MetaverseAttributeId') -eq $criterion.ContainsKey('MetaverseAttributeName')) {
-                throw "Each criterion needs one of MetaverseAttributeId and MetaverseAttributeName."
+            $subjectKeys = @('MetaverseAttributeId', 'MetaverseAttributeName', 'ObjectProperty')
+            $criterion = & $toTable $item ($subjectKeys + 'ComparisonType' + $valueKeys) 'criterion'
+            if (@($subjectKeys | Where-Object { $criterion.ContainsKey($_) }).Count -ne 1) {
+                throw "Each criterion needs one of MetaverseAttributeId, MetaverseAttributeName and ObjectProperty."
             }
             if (-not $criterion['ComparisonType']) {
                 throw "Each criterion needs a ComparisonType."
@@ -69,8 +70,13 @@ function ConvertTo-JIMPredefinedSearchCriteriaGroup {
             }
 
             $request = @{
-                metaverseAttributeId = $attributeId
-                comparisonType       = [string]$criterion['ComparisonType']
+                comparisonType = [string]$criterion['ComparisonType']
+            }
+            if ($criterion.ContainsKey('ObjectProperty')) {
+                $request.objectProperty = [string]$criterion['ObjectProperty']
+            }
+            else {
+                $request.metaverseAttributeId = $attributeId
             }
             foreach ($key in $valueKeys | Where-Object { $criterion.ContainsKey($_) }) {
                 $value = $criterion[$key]

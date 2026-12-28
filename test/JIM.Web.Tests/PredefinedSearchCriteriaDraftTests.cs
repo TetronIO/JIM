@@ -72,6 +72,25 @@ public class PredefinedSearchCriteriaDraftTests
     }
 
     [Test]
+    public void Replace_WithAnObjectDateCriterion_LeavesNothingOfTheAttributeOne()
+    {
+        var existing = Criterion("Active");
+
+        PredefinedSearchCriteriaDraft.Replace(existing, new PredefinedSearchCriteria
+        {
+            ObjectProperty = MetaverseObjectProperty.LastUpdated,
+            ComparisonType = SearchComparisonType.HasNoValue
+        });
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(existing.ObjectProperty, Is.EqualTo(MetaverseObjectProperty.LastUpdated));
+            Assert.That(existing.MetaverseAttributeId, Is.Null);
+            Assert.That(existing.MetaverseAttribute, Is.Null);
+        }
+    }
+
+    [Test]
     public void ForSubmission_NestedCriteria_NumbersPositionsAndCarriesAttributeIdsOnly()
     {
         var groups = new List<PredefinedSearchCriteriaGroup>();

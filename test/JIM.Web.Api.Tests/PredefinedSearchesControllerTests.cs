@@ -14,6 +14,7 @@ using JIM.Models.Exceptions;
 using JIM.Models.Search;
 using JIM.Models.Search.DTOs;
 using JIM.Web.Controllers.Api;
+using JIM.Web.Models;
 using JIM.Web.Models.Api;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -439,7 +440,7 @@ public class PredefinedSearchesControllerTests
         {
             created!.MetaverseObjectType = new MetaverseObjectType { Id = PersonTypeId, Name = "Person", PluralName = "People" };
             foreach (var criterion in created.CriteriaGroups.SelectMany(g => g.Criteria.Concat(g.ChildGroups.SelectMany(c => c.Criteria))))
-                criterion.MetaverseAttribute = new MetaverseAttribute { Id = criterion.MetaverseAttributeId, Name = "A", Type = AttributeDataType.Text };
+                criterion.MetaverseAttribute = new MetaverseAttribute { Id = criterion.MetaverseAttributeId!.Value, Name = "A", Type = AttributeDataType.Text };
             return created;
         });
 
@@ -1116,6 +1117,199 @@ public class PredefinedSearchesControllerTests
         var result = await _controller.UpdateCriterionAsync(SearchId, GroupId, criterionId: 999, request);
 
         Assert.That(result, Is.InstanceOf<NotFoundObjectResult>());
+        _mockSearchRepo.Verify(r => r.UpdatePredefinedSearchCriterionAsync(It.IsAny<PredefinedSearchCriteria>()), Times.Never);
+    }
+
+    // ─── #3400: criteria on a date of the Metaverse Object ───
+
+    private PredefinedSearchCriteria? CaptureCreatedCriterion()
+    {
+        var captured = new PredefinedSearchCriteria();
+        _mockSearchRepo.Setup(r => r.GetPredefinedSearchAsync(SearchId)).ReturnsAsync(BuildSearchWithGroup());
+        _mockSearchRepo.Setup(r => r.CreatePredefinedSearchCriterionAsync(GroupId, It.IsAny<PredefinedSearchCriteria>()))
+            .ReturnsAsync((int _, PredefinedSearchCriteria c) =>
+            {
+                c.Id = 9;
+                PredefinedSearchCriteriaDraft.Replace(captured, c);
+                return c;
+            });
+        return captured;
+    }
+
+    [Test]
+    public async Task CreateCriterionAsync_WithObjectDate_ReturnsItWithNoAttributeAsync()
+    {
+        var captured = CaptureCreatedCriterion()!;
+
+        var result = await _controller.CreateCriterionAsync(SearchId, GroupId, new PredefinedSearchCriterionRequest
+        {
+            ObjectProperty = "lastupdated",
+            ComparisonType = "LessThan",
+            ValueMode = "Relative",
+            RelativeCount = 90,
+            RelativeUnit = "Days",
+            RelativeDirection = "Ago",
+            StringValue = "stale",
+            CaseSensitive = false
+        }) as CreatedAtRouteResult;
+
+        var dto = result?.Value as PredefinedSearchCriteriaDto;
+        Assert.That(dto, Is.Not.Null);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That((dto!.ObjectProperty, dto.MetaverseAttributeId, dto.MetaverseAttributeName, dto.AttributeDataType),
+                Is.EqualTo(((string?)"LastUpdated", (int?)null, (string?)null, "DateTime")));
+            Assert.That((captured.ObjectProperty, captured.MetaverseAttributeId, captured.ValueMode, captured.RelativeCount),
+                Is.EqualTo(((MetaverseObjectProperty?)MetaverseObjectProperty.LastUpdated, (int?)null, DateCriteriaValueMode.Relative, (int?)90)));
+            Assert.That((captured.StringValue, captured.CaseSensitive), Is.EqualTo(((string?)null, true)));
+        }
+    }
+
+    [Test]
+    public async Task CreateCriterionAsync_WithObjectDateAndAbsoluteValue_NormalisesToUtcAsync()
+    {
+        var captured = CaptureCreatedCriterion()!;
+
+        var result = await _controller.CreateCriterionAsync(SearchId, GroupId, new PredefinedSearchCriterionRequest
+        {
+            ObjectProperty = "Created",
+            ComparisonType = "GreaterThanOrEquals",
+            DateTimeValue = new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Unspecified)
+        });
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result, Is.InstanceOf<CreatedAtRouteResult>());
+            Assert.That(captured.DateTimeValue, Is.EqualTo(new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc)));
+            Assert.That(captured.DateTimeValue?.Kind, Is.EqualTo(DateTimeKind.Utc));
+        }
+    }
+
+    private static IEnumerable<TestCaseData> RefusedObjectDateCriteria()
+    {
+        yield return new TestCaseData(new PredefinedSearchCriterionRequest { ComparisonType = "HasValue" }, "exactly one")
+            .SetArgDisplayNames("neither");
+        yield return new TestCaseData(new PredefinedSearchCriterionRequest { MetaverseAttributeId = 20, ObjectProperty = "Created", ComparisonType = "HasValue" }, "exactly one")
+            .SetArgDisplayNames("both");
+        yield return new TestCaseData(new PredefinedSearchCriterionRequest { ObjectProperty = "Deleted", ComparisonType = "HasValue" }, "'Deleted'")
+            .SetArgDisplayNames("unknown date");
+        yield return new TestCaseData(new PredefinedSearchCriterionRequest { ObjectProperty = "2", ComparisonType = "HasValue" }, "'2'")
+            .SetArgDisplayNames("numeric date");
+        yield return new TestCaseData(new PredefinedSearchCriterionRequest { ObjectProperty = "Created", ComparisonType = "Equals", DateTimeValue = DateTime.UtcNow }, "GreaterThanOrEquals")
+            .SetArgDisplayNames("equals");
+        yield return new TestCaseData(new PredefinedSearchCriterionRequest { ObjectProperty = "LastUpdated", ComparisonType = "NotEquals", DateTimeValue = DateTime.UtcNow }, "HasNoValue")
+            .SetArgDisplayNames("not equals");
+        yield return new TestCaseData(new PredefinedSearchCriterionRequest { ObjectProperty = "Created", ComparisonType = "Contains", StringValue = "x" }, "Created")
+            .SetArgDisplayNames("text operator");
+        yield return new TestCaseData(new PredefinedSearchCriterionRequest { ObjectProperty = "Created", ComparisonType = "LessThan" }, "DateTimeValue is required")
+            .SetArgDisplayNames("no value");
+    }
+
+    [TestCaseSource(nameof(RefusedObjectDateCriteria))]
+    public async Task CreateCriterionAsync_RefusedObjectDate_ReturnsBadRequestAndWritesNothingAsync(PredefinedSearchCriterionRequest request, string expectedInMessage)
+    {
+        _mockSearchRepo.Setup(r => r.GetPredefinedSearchAsync(SearchId)).ReturnsAsync(BuildSearchWithGroup());
+        SetUpAttribute(20, "Department", AttributeDataType.Text);
+
+        var result = await _controller.CreateCriterionAsync(SearchId, GroupId, request);
+
+        Assert.That(((result as BadRequestObjectResult)?.Value as ApiErrorResponse)?.Message, Does.Contain(expectedInMessage));
+        _mockSearchRepo.Verify(r => r.CreatePredefinedSearchCriterionAsync(It.IsAny<int>(), It.IsAny<PredefinedSearchCriteria>()), Times.Never);
+        _mockActivityRepo.Verify(r => r.CreateActivityAsync(It.IsAny<Activity>()), Times.Never);
+    }
+
+    [Test]
+    public async Task UpdateCriterionAsync_FromAttributeToObjectDate_ReturnsItWithNoAttributeAsync()
+    {
+        var existing = new PredefinedSearchCriteria { Id = 5, MetaverseAttributeId = 20, ComparisonType = SearchComparisonType.Equals, StringValue = "old", CaseSensitive = false };
+        _mockSearchRepo.Setup(r => r.GetPredefinedSearchAsync(SearchId)).ReturnsAsync(BuildSearchWithGroup(existing));
+        PredefinedSearchCriteria? saved = null;
+        _mockSearchRepo.Setup(r => r.UpdatePredefinedSearchCriterionAsync(It.IsAny<PredefinedSearchCriteria>()))
+            .ReturnsAsync((PredefinedSearchCriteria c) => saved = c);
+
+        var result = await _controller.UpdateCriterionAsync(SearchId, GroupId, criterionId: 5,
+            new PredefinedSearchCriterionRequest { ObjectProperty = "LastUpdated", ComparisonType = "HasNoValue" });
+
+        var dto = (result as OkObjectResult)?.Value as PredefinedSearchCriteriaDto;
+        Assert.That(dto, Is.Not.Null);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That((dto!.ObjectProperty, dto.MetaverseAttributeId), Is.EqualTo(((string?)"LastUpdated", (int?)null)));
+            Assert.That((saved?.MetaverseAttributeId, saved?.StringValue, saved?.CaseSensitive), Is.EqualTo(((int?)null, (string?)null, (bool?)true)));
+        }
+    }
+
+    [Test]
+    public async Task CreateAsync_WithAnObjectDateCriterion_SavesItWithTheSearchAsync()
+    {
+        SetUpAuthoring();
+        PredefinedSearch? created = null;
+        _mockSearchRepo.Setup(r => r.CreatePredefinedSearchAsync(It.IsAny<PredefinedSearch>(), PersonTypeId, It.IsAny<IReadOnlyList<int>>()))
+            .Callback<PredefinedSearch, int, IReadOnlyList<int>>((search, _, _) =>
+            {
+                search.Id = 42;
+                created = search;
+            })
+            .Returns(Task.CompletedTask);
+        _mockSearchRepo.Setup(r => r.GetPredefinedSearchAsync(42)).ReturnsAsync(BuildSearch(42, isEnabled: true));
+
+        var result = await _controller.CreateAsync(WithGroup("All",
+            new PredefinedSearchCriterionRequest { ObjectProperty = "Created", ComparisonType = "HasValue" }));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result, Is.InstanceOf<CreatedAtRouteResult>());
+            var criterion = created?.CriteriaGroups.Single().ChildGroups.Single().Criteria.Single();
+            Assert.That((criterion?.ObjectProperty, criterion?.MetaverseAttributeId),
+                Is.EqualTo(((MetaverseObjectProperty?)MetaverseObjectProperty.Created, (int?)null)));
+        }
+    }
+
+    [Test]
+    public async Task UpdateAsync_DefaultSortByLastUpdated_SavesItAsync()
+    {
+        var existing = SetUpSearchWithColumns(42);
+
+        var result = await _controller.UpdateAsync(42, new UpdatePredefinedSearchRequest
+        {
+            DefaultSort = new UpdatePredefinedSearchDefaultSortRequest { ObjectProperty = "lastUpdated", Descending = true }
+        });
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result, Is.InstanceOf<NoContentResult>());
+            Assert.That((existing.DefaultSortProperty, existing.DefaultSortDescending),
+                Is.EqualTo(((MetaverseObjectProperty?)MetaverseObjectProperty.LastUpdated, true)));
+        }
+    }
+
+    // The portal saves through the application layer, so it keeps the rule there too.
+    [TestCase(false, false, SearchComparisonType.HasValue, "exactly one", TestName = "CreatePredefinedSearchCriterionAsync_NamingNeither_IsRefusedAsync")]
+    [TestCase(true, true, SearchComparisonType.HasValue, "exactly one", TestName = "CreatePredefinedSearchCriterionAsync_NamingBoth_IsRefusedAsync")]
+    [TestCase(false, true, SearchComparisonType.Equals, "Equals", TestName = "CreatePredefinedSearchCriterionAsync_EqualsOnAnObjectDate_IsRefusedAsync")]
+    public void CreatePredefinedSearchCriterionAsync_Unusable_IsRefused(bool attribute, bool objectDate, SearchComparisonType op, string expectedInMessage)
+    {
+        var criterion = new PredefinedSearchCriteria
+        {
+            MetaverseAttributeId = attribute ? 20 : null,
+            ObjectProperty = objectDate ? MetaverseObjectProperty.Created : null,
+            ComparisonType = op,
+            DateTimeValue = DateTime.UtcNow
+        };
+
+        var error = Assert.ThrowsAsync<ArgumentException>(() => _application.Search.CreatePredefinedSearchCriterionAsync(GroupId, criterion));
+
+        Assert.That(error!.Message, Does.Contain(expectedInMessage));
+        _mockSearchRepo.Verify(r => r.CreatePredefinedSearchCriterionAsync(It.IsAny<int>(), It.IsAny<PredefinedSearchCriteria>()), Times.Never);
+    }
+
+    [Test]
+    public void UpdatePredefinedSearchCriterionAsync_NamingNeither_IsRefused()
+    {
+        var criterion = new PredefinedSearchCriteria { Id = 5, ComparisonType = SearchComparisonType.HasValue };
+
+        Assert.ThrowsAsync<ArgumentException>(() => _application.Search.UpdatePredefinedSearchCriterionAsync(criterion));
+
         _mockSearchRepo.Verify(r => r.UpdatePredefinedSearchCriterionAsync(It.IsAny<PredefinedSearchCriteria>()), Times.Never);
     }
 

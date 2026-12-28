@@ -36,7 +36,7 @@ A predefined search ties together:
 - **A target Metaverse Object Type**<br /> The object type whose objects this search returns.
 - **A set of attributes**<br /> The fields surfaced as columns in the result list, in display order. The portal adds **Created** and **Updated** columns after them.
 - **A default sort**<br /> The column and direction the list opens sorted by (see [Default sort](#default-sort)).
-- **Criteria**<br /> Conditions on attribute values that control which objects match (see [Filtering with criteria](#filtering-with-criteria) below).
+- **Criteria**<br /> Conditions on attribute values, or on when an object was created or last updated, that control which objects match (see [Filtering with criteria](#filtering-with-criteria) below).
 - **A stable URI slug**<br /> The human-readable identifier (e.g. `leaving-soon`, `security-groups`) that consuming code uses to invoke the search.
 
 ## :material-tag-outline: Stable URI slug
@@ -114,7 +114,7 @@ Deleting a search removes its columns and criteria, and cannot be undone; [disab
 
 ## :material-sort: Default sort {#default-sort}
 
-A search can name what the portal's list opens sorted by, ascending or descending: one of its columns, or the date each Metaverse Object was created. Without one, it opens by Display Name, ascending. An attribute must be single-valued and Text, Number, Long Number, Decimal, Date/Time, Boolean or GUID. If it is deleted, or unassigned from the search's Metaverse Object Type, the search returns to Display Name.
+A search can name what the portal's list opens sorted by, ascending or descending: one of its columns, or the date each Metaverse Object was created or last updated (`LastUpdated` in PowerShell and the REST API, available from v1.3.0). Without one, it opens by Display Name, ascending. An attribute must be single-valued and Text, Number, Long Number, Decimal, Date/Time, Boolean or GUID. If it is deleted, or unassigned from the search's Metaverse Object Type, the search returns to Display Name.
 
 The built-in joiner and leaver searches come sorted by their date:
 
@@ -170,12 +170,12 @@ The administrative surface is what this page describes. The running surface is p
 
 ## :material-filter-outline: Filtering with criteria {#filtering-with-criteria}
 
-A predefined search can filter its results with **criteria**: conditions tested against a Metaverse Object's attribute values. Criteria live in **criteria groups**; a search can have one or more groups, and each group holds one or more criteria.
+A predefined search can filter its results with **criteria**: conditions tested against a Metaverse Object's attribute values, or against the [dates it was created and last updated](#object-date-criteria). Criteria live in **criteria groups**; a search can have one or more groups, and each group holds one or more criteria.
 
 Each criterion combines:
 
-- **An attribute**<br /> Any attribute of the search's Metaverse Object Type.
-- **A comparison operator**<br /> The operators offered depend on the attribute's data type (see below).
+- **An attribute or an object date**<br /> Any attribute of the search's Metaverse Object Type, or a date of the Metaverse Object itself: **Created** or **Updated**.
+- **A comparison operator**<br /> The operators offered depend on the data type (see below).
 - **A value**<br /> Typed to match the attribute (a number for a Number attribute, a date for a DateTime attribute, and so on). *has a value* and *has no value* take none.
 
 ### Operators by attribute type
@@ -185,12 +185,41 @@ Each criterion combines:
 | Text | equals, does not equal, starts with, does not start with, ends with, does not end with, contains, does not contain, has a value, has no value |
 | Number, Long Number, Decimal, Date/Time | equals, does not equal, less than, less than or equal to, greater than, greater than or equal to, has a value, has no value |
 | Boolean, GUID | equals, does not equal, has a value, has no value |
+| Created, Updated (object dates) | before, on or before, after, on or after, has a value, has no value |
 
 A value means exactly what it says: `%`, `_` and `\` are ordinary characters, so *starts with* `svc_` finds `svc_backup` and not `svcXbackup`. The pattern operators [Synchronisation Rule scoping](scoping-criteria.md#operators) offers are not available here, because a Predefined Search runs in the database, which does not run JIM's regular expressions.
 
 For **Date/Time** attributes the editor shows the operators in calendar wording: *before*, *on or before*, *after*, *on or after*, *equals*, *does not equal*. Date/Time values are stored and compared in UTC.
 
 A Date/Time criterion can compare against either a fixed date (**Absolute**) or a date worked out **Relative** to now (a count, a unit of Hours/Days/Weeks/Months/Years, and a direction of Ago or From now). Relative criteria are re-evaluated every time the search runs, so "expiring within the next 7 days" keeps moving with time. Days and coarser units round to midnight UTC; Hours keeps exact-instant precision; month and year offsets are calendar-correct. See [relative dates in scope filters](scoping-criteria.md#relative-dates-in-scope-filters) for the shared behaviour.
+
+### Created and Updated {#object-date-criteria}
+
+Criteria on the dates of the Metaverse Object itself are available from v1.3.0. Name the date in place of an attribute: `Created` or `LastUpdated`, as `objectProperty` over the REST API and `-ObjectProperty` in PowerShell. They take fixed and relative dates as a Date/Time attribute does, but not *equals* or *does not equal*.
+
+An object that has not changed since it was created has no **Updated** date. It matches *has no value*, and is left out by *before* and *after*.
+
+To list the Users added in the last 7 days:
+
+```powershell
+New-JIMPredefinedSearch -Name 'New Users' -Uri 'new-users' -ObjectTypeName 'User' -ColumnAttributeName 'Display Name' -CriteriaGroup @{
+    Criteria = @{ ObjectProperty = 'Created'; ComparisonType = 'GreaterThanOrEquals'; RelativeCount = 7; RelativeUnit = 'Days'; RelativeDirection = 'Ago' }
+}
+```
+
+To list the Users nothing has changed for 90 days, including those never changed, put both criteria in an **Any** group:
+
+```powershell
+New-JIMPredefinedSearch -Name 'Untouched Users' -Uri 'untouched-users' -ObjectTypeName 'User' -ColumnAttributeName 'Display Name' -CriteriaGroup @{
+    Type     = 'Any'
+    Criteria = @(
+        @{ ObjectProperty = 'LastUpdated'; ComparisonType = 'LessThan'; RelativeCount = 90; RelativeUnit = 'Days'; RelativeDirection = 'Ago' }
+        @{ ObjectProperty = 'LastUpdated'; ComparisonType = 'HasNoValue' }
+    )
+}
+```
+
+The second search also lists Users created in the last 90 days that have never changed. To leave those out, put the two criteria in a child **Any** group of an **All** group that also requires `Created` to be before 90 days ago.
 
 **Text comparisons are case-sensitive by default.** Switch a text criterion to case-insensitive when you want, for example, `Finance` and `finance` to match the same value.
 

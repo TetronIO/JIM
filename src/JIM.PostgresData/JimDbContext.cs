@@ -1897,6 +1897,19 @@ public class JimDbContext : DbContext
             .HasForeignKey(ps => ps.DefaultSortAttributeId)
             .OnDelete(DeleteBehavior.Restrict);
 
+        // A criterion names a Metaverse Attribute or a date of the Metaverse Object, never both and never neither
+        // (CK_PredefinedSearchCriteria_OneAttributeOrDate). The attribute foreign key is optional for that reason, so the
+        // cascade is spelled out: deleting an attribute still deletes the criteria that filter on it.
+        modelBuilder.Entity<PredefinedSearchCriteria>()
+            .HasOne(c => c.MetaverseAttribute)
+            .WithMany()
+            .HasForeignKey(c => c.MetaverseAttributeId)
+            .OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<PredefinedSearchCriteria>()
+            .ToTable(t => t.HasCheckConstraint(
+                "CK_PredefinedSearchCriteria_OneAttributeOrDate",
+                "(\"MetaverseAttributeId\" IS NOT NULL)::int + (\"ObjectProperty\" IS NOT NULL)::int = 1"));
+
         // A criteria group owns its nested groups. Without this the cascade above stops at the top level and a
         // nested group holds the whole delete up.
         modelBuilder.Entity<PredefinedSearchCriteriaGroup>()

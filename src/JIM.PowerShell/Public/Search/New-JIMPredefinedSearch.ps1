@@ -42,7 +42,8 @@ function New-JIMPredefinedSearch {
         The name of the Metaverse Attribute to sort by, instead of its ID.
 
     .PARAMETER DefaultSortProperty
-        Sorts by a date of the Metaverse Object itself instead of an attribute: Created.
+        Sorts by a date of the Metaverse Object itself instead of an attribute: Created, or LastUpdated. Objects that
+        have never changed have no LastUpdated value.
 
     .PARAMETER DefaultSortDirection
         The direction of the default sort given by one of the three parameters above: asc, which is the default, or desc.
@@ -51,8 +52,9 @@ function New-JIMPredefinedSearch {
     .PARAMETER CriteriaGroup
         The criteria the search filters by, as one or more groups, each a hashtable or object. Top-level groups are
         combined with OR. A group has the keys Type ('All', meaning every criterion must match, which is the default,
-        or 'Any'), Criteria, and ChildGroups for groups nested within it. A criterion has MetaverseAttributeName or
-        MetaverseAttributeId, ComparisonType, and the value key for the attribute's data type (StringValue, IntValue,
+        or 'Any'), Criteria, and ChildGroups for groups nested within it. A criterion has one of MetaverseAttributeName,
+        MetaverseAttributeId and ObjectProperty (Created or LastUpdated, a date of the Metaverse Object itself),
+        ComparisonType, and the value key for the data type (StringValue, IntValue,
         LongValue, DecimalValue, DateTimeValue, BoolValue or GuidValue), with the meanings of the parameters of the
         same names on New-JIMPredefinedSearchCriterion. CaseSensitive applies to Text. A relative date is given by
         RelativeCount, RelativeUnit and RelativeDirection.
@@ -91,6 +93,17 @@ function New-JIMPredefinedSearch {
         }
 
         Creates a search, with its criteria, of the Finance Users who started in the last 30 days or are yet to start.
+
+    .EXAMPLE
+        New-JIMPredefinedSearch -Name 'Untouched Users' -Uri 'untouched-users' -ObjectTypeName 'User' -ColumnAttributeName 'Display Name' -DefaultSortProperty LastUpdated -CriteriaGroup @{
+            Type     = 'Any'
+            Criteria = @(
+                @{ ObjectProperty = 'LastUpdated'; ComparisonType = 'LessThan'; RelativeCount = 90; RelativeUnit = 'Days'; RelativeDirection = 'Ago' }
+                @{ ObjectProperty = 'LastUpdated'; ComparisonType = 'HasNoValue' }
+            )
+        }
+
+        Creates a search of the Users nothing has changed for 90 days, including those never changed.
 
     .EXAMPLE
         New-JIMPredefinedSearch -Name 'All Devices' -Uri 'all-devices' -ObjectTypeName 'Device' -ColumnAttributeName 'Asset Tag' -IsDefaultForMetaverseObjectType $true
@@ -137,7 +150,7 @@ function New-JIMPredefinedSearch {
         [string]$DefaultSortAttributeName,
 
         [Parameter()]
-        [ValidateSet('Created')]
+        [ValidateSet('Created', 'LastUpdated')]
         [string]$DefaultSortProperty,
 
         [Parameter()]
@@ -206,7 +219,7 @@ function New-JIMPredefinedSearch {
             $body.changeReason = $ChangeReason
         }
 
-        if (-not $PSCmdlet.ShouldProcess($Name, "Create Predefined Search")) {
+        if (-not (Confirm-JIMAction -Cmdlet $PSCmdlet -Target $Name -Action "Create Predefined Search")) {
             return
         }
 

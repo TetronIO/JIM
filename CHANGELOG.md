@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - ✨ You can create, change and delete your own Predefined Searches, with their columns and criteria, in the portal, with PowerShell or with the REST API, and make one the list for a Metaverse Object Type of your own. Built-in searches keep their name and URI, and cannot be deleted.
 - ✨ A Predefined Search can set the column and direction its list opens sorted by, in the portal, with `Set-JIMPredefinedSearch` or with the REST API; the joiner and leaver searches open by their date. REST API and PowerShell results keep their own order.
 - ✨ The same lists have an **Updated** column, so you can sort to see what changed most recently. The REST API returns the date as `lastUpdated` and sorts by it with `sortBy=object-updated`, as does `Search-JIMMetaverseObject -SortBy "object-updated"`. (#3403)
+- ✨ Predefined Search criteria can use the date a Metaverse Object was created or last updated, so a search can list what was added in the last 7 days, or what nothing has changed for 90 days. A search's list can also open sorted by the date last updated. (#3400)
 
 ### Changed
 

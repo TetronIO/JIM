@@ -35,6 +35,22 @@ public static class PredefinedSearchCriterionRules
     }
 
     /// <summary>
+    /// Why a criterion does not name what it filters on, or null when it does: a Metaverse Attribute or a date of the
+    /// Metaverse Object, exactly one of the two (#3400).
+    /// </summary>
+    public static JimMessage? DescribeSubjectProblem(PredefinedSearchCriteria criterion)
+    {
+        ArgumentNullException.ThrowIfNull(criterion);
+
+        if (criterion.MetaverseAttributeId.HasValue == criterion.ObjectProperty.HasValue)
+            return ServerMessage.Create(nameof(ServerMessages.SearchCriterionNeedsOneSubject));
+
+        return criterion.ObjectProperty is { } property && !Enum.IsDefined(property)
+            ? ServerMessage.Create(nameof(ServerMessages.SearchCriterionUnknownDate), ((int)property).ToString())
+            : null;
+    }
+
+    /// <summary>
     /// Makes a criterion ready to store (only the value its attribute's data type uses, dates in UTC, nothing at all
     /// for an operator that takes no value), and returns why it cannot be saved, or null when it can.
     /// </summary>
@@ -43,9 +59,32 @@ public static class PredefinedSearchCriterionRules
         ArgumentNullException.ThrowIfNull(criterion);
         ArgumentNullException.ThrowIfNull(attribute);
 
+        return PrepareFor(criterion, attribute.Type, attribute.Name);
+    }
+
+    /// <summary>
+    /// <see cref="Prepare"/> for a criterion on a date of the Metaverse Object. It takes a date as a DateTime attribute
+    /// does, but not every operator of one: see <see cref="SearchComparisonOperators.ForObjectDates"/>.
+    /// </summary>
+    public static string? PrepareObjectDate(PredefinedSearchCriteria criterion)
+    {
+        ArgumentNullException.ThrowIfNull(criterion);
+        var property = criterion.ObjectProperty
+            ?? throw new ArgumentException("The criterion does not name a date of the Metaverse Object.", nameof(criterion));
+
+        if (!SearchComparisonOperators.ForObjectDates.Contains(criterion.ComparisonType))
+            return $"Operator '{criterion.ComparisonType}' cannot be used with the object date {property}. Use one of: {string.Join(", ", SearchComparisonOperators.ForObjectDates)}.";
+
+        var reason = PrepareFor(criterion, AttributeDataType.DateTime, property.ToString());
+        criterion.CaseSensitive = true; // there is no text to compare
+        return reason;
+    }
+
+    private static string? PrepareFor(PredefinedSearchCriteria criterion, AttributeDataType dataType, string name)
+    {
         if (criterion.ValueMode == DateCriteriaValueMode.Relative)
         {
-            if (attribute.Type == AttributeDataType.DateTime && criterion.DateTimeValue.HasValue)
+            if (dataType == AttributeDataType.DateTime && criterion.DateTimeValue.HasValue)
                 return "Provide either an absolute date value or relative fields, not both.";
             if (criterion.RelativeCount < 0)
                 return "relativeCount must be zero or positive; use the direction to offset into the past or future.";
@@ -58,17 +97,17 @@ public static class PredefinedSearchCriterionRules
             criterion.RelativeUnit = null;
             criterion.RelativeDirection = null;
 
-            if (attribute.Type is not (AttributeDataType.Text or AttributeDataType.Number or AttributeDataType.LongNumber
+            if (dataType is not (AttributeDataType.Text or AttributeDataType.Number or AttributeDataType.LongNumber
                 or AttributeDataType.Decimal or AttributeDataType.DateTime or AttributeDataType.Boolean or AttributeDataType.Guid))
-                return $"Search criteria are not supported for {attribute.Type} attributes.";
+                return $"Search criteria are not supported for {dataType} attributes.";
 
-            KeepValueFor(criterion, attribute.Type);
+            KeepValueFor(criterion, dataType);
         }
 
         // The operator catalogue decides what this criterion may be (#2053): an operator offered for the attribute's
         // type in a Predefined Search, with the value it compares against. "has a value" and "has no value" store none.
         CriterionValidation.ClearValues(criterion);
-        return CriterionValidation.Validate(criterion, attribute.Type, CriterionContext.PredefinedSearch, attribute.Name);
+        return CriterionValidation.Validate(criterion, dataType, CriterionContext.PredefinedSearch, name);
     }
 
     /// <summary>Keeps only the value carrier for <paramref name="type"/>, or none.</summary>

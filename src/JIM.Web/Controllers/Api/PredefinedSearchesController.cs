@@ -307,19 +307,28 @@ public class PredefinedSearchesController(ILogger<PredefinedSearchesController> 
         MetaverseObjectProperty? property = null;
         if (sort.ObjectProperty != null)
         {
-            // By name only: TryParse would also take a number.
-            var name = Enum.GetNames<MetaverseObjectProperty>()
-                .FirstOrDefault(n => n.Equals(sort.ObjectProperty, StringComparison.OrdinalIgnoreCase));
-            if (name == null)
-                return $"Unknown objectProperty '{sort.ObjectProperty}'. Use '{string.Join("', '", Enum.GetNames<MetaverseObjectProperty>())}'.";
-
-            property = Enum.Parse<MetaverseObjectProperty>(name);
+            (property, var error) = ParseObjectProperty(sort.ObjectProperty);
+            if (error != null)
+                return error;
         }
 
         search.DefaultSortAttributeId = sort.MetaverseAttributeId;
         search.DefaultSortProperty = property;
         search.DefaultSortDescending = sort.Descending;
         return null;
+    }
+
+    /// <summary>
+    /// The date of a Metaverse Object a request names, or why it names none. By name only, whatever the case:
+    /// Enum.TryParse would also take a number.
+    /// </summary>
+    private static (MetaverseObjectProperty? property, string? error) ParseObjectProperty(string value)
+    {
+        var name = Enum.GetNames<MetaverseObjectProperty>()
+            .FirstOrDefault(n => n.Equals(value, StringComparison.OrdinalIgnoreCase));
+        return name == null
+            ? (null, $"Unknown objectProperty '{value}'. Use '{string.Join("', '", Enum.GetNames<MetaverseObjectProperty>())}'.")
+            : (Enum.Parse<MetaverseObjectProperty>(name), null);
     }
 
     // ─── Criteria groups ───
@@ -525,11 +534,7 @@ public class PredefinedSearchesController(ILogger<PredefinedSearchesController> 
         if (FindCriteriaGroup(search, groupId) == null)
             return NotFound(ApiErrorResponse.NotFound($"Criteria group with ID {groupId} not found on predefined search {id}."));
 
-        var (attribute, attributeError) = await ResolveCriterionAttributeAsync(search, request.MetaverseAttributeId);
-        if (attribute == null)
-            return BadRequest(ApiErrorResponse.BadRequest(attributeError!));
-
-        var (criterion, validationError) = BuildCriterion(attribute, request);
+        var (criterion, attribute, validationError) = await BuildCriterionAsync(search.MetaverseObjectType, request);
         if (criterion == null)
             return BadRequest(ApiErrorResponse.BadRequest(validationError!));
 
@@ -540,7 +545,7 @@ public class PredefinedSearchesController(ILogger<PredefinedSearchesController> 
         if (created == null)
             return NotFound(ApiErrorResponse.NotFound($"Criteria group with ID {groupId} not found."));
 
-        created.MetaverseAttribute = attribute;
+        created.MetaverseAttribute = attribute; // null for an object date
         return CreatedAtRoute("GetPredefinedSearchCriteriaGroups", new { id }, PredefinedSearchCriteriaDto.FromEntity(created));
     }
 
@@ -573,13 +578,9 @@ public class PredefinedSearchesController(ILogger<PredefinedSearchesController> 
         if (group.Criteria.All(c => c.Id != criterionId))
             return NotFound(ApiErrorResponse.NotFound($"Criterion with ID {criterionId} not found in group {groupId}."));
 
-        var (attribute, attributeError) = await ResolveCriterionAttributeAsync(search, request.MetaverseAttributeId);
-        if (attribute == null)
-            return BadRequest(ApiErrorResponse.BadRequest(attributeError!));
-
         // Omitted CaseSensitive keeps the stored setting (#2051), so a PUT that does not mention it cannot reset it.
         var storedCaseSensitive = group.Criteria.First(c => c.Id == criterionId).CaseSensitive;
-        var (criterion, validationError) = BuildCriterion(attribute, request, storedCaseSensitive);
+        var (criterion, attribute, validationError) = await BuildCriterionAsync(search.MetaverseObjectType, request, storedCaseSensitive);
         if (criterion == null)
             return BadRequest(ApiErrorResponse.BadRequest(validationError!));
 
@@ -727,11 +728,6 @@ public class PredefinedSearchesController(ILogger<PredefinedSearchesController> 
     /// Resolves and validates the Metaverse attribute referenced by a criterion: it must exist and be
     /// associated with the predefined search's Metaverse Object Type.
     /// </summary>
-    private async Task<(MetaverseAttribute? attribute, string? error)> ResolveCriterionAttributeAsync(PredefinedSearch search, int metaverseAttributeId)
-    {
-        return await ResolveCriterionAttributeAsync(search.MetaverseObjectType, metaverseAttributeId);
-    }
-
     private async Task<(MetaverseAttribute? attribute, string? error)> ResolveCriterionAttributeAsync(MetaverseObjectType objectType, int metaverseAttributeId)
     {
         var attribute = await _application.Metaverse.GetMetaverseAttributeWithObjectTypesAsync(metaverseAttributeId);
@@ -756,11 +752,7 @@ public class PredefinedSearchesController(ILogger<PredefinedSearchesController> 
             var group = new PredefinedSearchCriteriaGroup { Type = groupType, Position = groups.Count };
             foreach (var criterionRequest in request.Criteria ?? [])
             {
-                var (attribute, attributeError) = await ResolveCriterionAttributeAsync(objectType, criterionRequest.MetaverseAttributeId);
-                if (attribute == null)
-                    return ([], attributeError);
-
-                var (criterion, criterionError) = BuildCriterion(attribute, criterionRequest);
+                var (criterion, _, criterionError) = await BuildCriterionAsync(objectType, criterionRequest);
                 if (criterion == null)
                     return ([], criterionError);
                 group.Criteria.Add(criterion);
@@ -777,22 +769,37 @@ public class PredefinedSearchesController(ILogger<PredefinedSearchesController> 
     }
 
     /// <summary>
-    /// Builds a validated criterion entity from a request for the given attribute, enforcing that the
-    /// comparison operator applies to the attribute's data type and the matching value carrier is provided.
-    /// Returns (null, error) on any validation failure.
+    /// Builds a validated criterion entity from a request, enforcing that it names exactly one of a Metaverse Attribute
+    /// and a date of the Metaverse Object, that the comparison operator applies to it and that the matching value carrier
+    /// is provided. Returns the attribute too (null for an object date), or (null, null, error) on any validation failure.
     /// </summary>
-    /// <param name="attribute">The criterion's Metaverse Attribute.</param>
+    /// <param name="objectType">The search's Metaverse Object Type.</param>
     /// <param name="request">The criterion request.</param>
     /// <param name="caseSensitiveWhenOmitted">The case sensitivity to use when the request leaves it out: a new criterion
     /// respects case, and an updated one keeps its stored setting.</param>
-    private static (PredefinedSearchCriteria? criterion, string? error) BuildCriterion(MetaverseAttribute attribute, PredefinedSearchCriterionRequest request, bool caseSensitiveWhenOmitted = true)
+    private async Task<(PredefinedSearchCriteria? criterion, MetaverseAttribute? attribute, string? error)> BuildCriterionAsync(
+        MetaverseObjectType objectType, PredefinedSearchCriterionRequest request, bool caseSensitiveWhenOmitted = true)
     {
+        if (request.MetaverseAttributeId.HasValue == (request.ObjectProperty != null))
+            return (null, null, "A criterion needs exactly one of metaverseAttributeId and objectProperty.");
+
+        MetaverseAttribute? attribute = null;
+        MetaverseObjectProperty? objectProperty = null;
+        string? subjectError;
+        if (request.MetaverseAttributeId is { } attributeId)
+            (attribute, subjectError) = await ResolveCriterionAttributeAsync(objectType, attributeId);
+        else
+            (objectProperty, subjectError) = ParseObjectProperty(request.ObjectProperty!);
+        if (subjectError != null)
+            return (null, null, subjectError);
+
         if (!Enum.TryParse<SearchComparisonType>(request.ComparisonType, true, out var op) || op == SearchComparisonType.NotSet)
-            return (null, $"Invalid comparison type '{request.ComparisonType}'.");
+            return (null, null, $"Invalid comparison type '{request.ComparisonType}'.");
 
         var criterion = new PredefinedSearchCriteria
         {
-            MetaverseAttributeId = attribute.Id,
+            MetaverseAttributeId = attribute?.Id,
+            ObjectProperty = objectProperty,
             ComparisonType = op,
             CaseSensitive = request.CaseSensitive ?? caseSensitiveWhenOmitted
         };
@@ -800,10 +807,10 @@ public class PredefinedSearchesController(ILogger<PredefinedSearchesController> 
         // Relative-date validation (rejects relative-on-non-date, missing/negative offset, both-modes-set).
         var relativeError = RelativeDateCriterionValidation.Validate(
             request.ValueMode, request.RelativeCount, request.RelativeUnit, request.RelativeDirection,
-            attribute.Type, request.DateTimeValue.HasValue,
+            attribute?.Type ?? AttributeDataType.DateTime, request.DateTimeValue.HasValue,
             out var valueMode, out var relativeCount, out var relativeUnit, out var relativeDirection);
         if (relativeError != null)
-            return (null, relativeError);
+            return (null, null, relativeError);
 
         criterion.ValueMode = valueMode;
         criterion.RelativeCount = relativeCount;
@@ -817,7 +824,9 @@ public class PredefinedSearchesController(ILogger<PredefinedSearchesController> 
         criterion.BoolValue = request.BoolValue;
         criterion.GuidValue = request.GuidValue;
 
-        var error = PredefinedSearchCriterionRules.Prepare(criterion, attribute);
-        return error != null ? (null, error) : (criterion, null);
+        var error = attribute != null
+            ? PredefinedSearchCriterionRules.Prepare(criterion, attribute)
+            : PredefinedSearchCriterionRules.PrepareObjectDate(criterion);
+        return error != null ? (null, null, error) : (criterion, attribute, null);
     }
 }

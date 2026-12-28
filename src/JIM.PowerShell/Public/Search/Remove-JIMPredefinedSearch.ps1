@@ -65,11 +65,7 @@ function Remove-JIMPredefinedSearch {
             Write-Verbose "Could not read the search's name: $_"
         }
 
-        # Not Confirm-JIMAction: it does not see -WhatIf from a caller outside the module.
-        if ($Force -and -not $PSBoundParameters.ContainsKey('Confirm')) {
-            $ConfirmPreference = 'None'
-        }
-        if (-not $PSCmdlet.ShouldProcess($target, "Delete Predefined Search")) {
+        if (-not (Confirm-JIMAction -Cmdlet $PSCmdlet -Target $target -Action "Delete Predefined Search" -Force:$Force)) {
             return
         }
 

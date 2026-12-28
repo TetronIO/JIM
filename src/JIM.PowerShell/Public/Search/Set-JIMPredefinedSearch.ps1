@@ -51,7 +51,8 @@ function Set-JIMPredefinedSearch {
         The name of the Metaverse Attribute to sort by, instead of its ID.
 
     .PARAMETER DefaultSortProperty
-        Sorts by a date of the Metaverse Object itself instead of an attribute: Created.
+        Sorts by a date of the Metaverse Object itself instead of an attribute: Created, or LastUpdated. Objects that
+        have never changed have no LastUpdated value.
 
     .PARAMETER DefaultSortDirection
         The direction of the default sort given by one of the three parameters above: asc, which is the default, or desc.
@@ -142,7 +143,7 @@ function Set-JIMPredefinedSearch {
         [string]$DefaultSortAttributeName,
 
         [Parameter()]
-        [ValidateSet('Created')]
+        [ValidateSet('Created', 'LastUpdated')]
         [string]$DefaultSortProperty,
 
         [Parameter()]

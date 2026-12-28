@@ -153,9 +153,9 @@ New-JIMPredefinedSearch -Name <string> -Uri <string> -ObjectTypeName <string> -C
 | `ColumnAttributeName` | `string[]` | Yes (ByTypeIdColumnName, ByTypeNameColumnName) |  | The names of the Metaverse Attributes to show as columns, in display order, instead of their IDs. |
 | `DefaultSortAttributeId` | `int` | No |  | Sorts the search's list in the portal by this Metaverse Attribute when it opens. It must be one of the columns, and single-valued Text, Number, LongNumber, Decimal, DateTime, Boolean or Guid. |
 | `DefaultSortAttributeName` | `string` | No |  | The name of the Metaverse Attribute to sort by, instead of its ID. |
-| `DefaultSortProperty` | `string` | No |  | Sorts by a date of the Metaverse Object itself instead of an attribute: Created. One of `Created`. |
+| `DefaultSortProperty` | `string` | No |  | Sorts by a date of the Metaverse Object itself instead of an attribute: Created, or LastUpdated. Objects that have never changed have no LastUpdated value. One of `Created` or `LastUpdated`. |
 | `DefaultSortDirection` | `string` | No | `'asc'` | The direction of the default sort given by one of the three parameters above: asc, which is the default, or desc. Without a default sort, the list opens by Display Name, ascending. One of `asc` or `desc`. |
-| `CriteriaGroup` | `object[]` | No |  | The criteria the search filters by, as one or more groups, each a hashtable or object. Top-level groups are combined with OR. A group has the keys Type ('All', meaning every criterion must match, which is the default, or 'Any'), Criteria, and ChildGroups for groups nested within it. A criterion has MetaverseAttributeName or MetaverseAttributeId, ComparisonType, and the value key for the attribute's data type (StringValue, IntValue, LongValue, DecimalValue, DateTimeValue, BoolValue or GuidValue), with the meanings of the parameters of the same names on `New-JIMPredefinedSearchCriterion`. CaseSensitive applies to Text. A relative date is given by RelativeCount, RelativeUnit and RelativeDirection. |
+| `CriteriaGroup` | `object[]` | No |  | The criteria the search filters by, as one or more groups, each a hashtable or object. Top-level groups are combined with OR. A group has the keys Type ('All', meaning every criterion must match, which is the default, or 'Any'), Criteria, and ChildGroups for groups nested within it. A criterion has one of MetaverseAttributeName, MetaverseAttributeId and ObjectProperty (Created or LastUpdated, a date of the Metaverse Object itself), ComparisonType, and the value key for the data type (StringValue, IntValue, LongValue, DecimalValue, DateTimeValue, BoolValue or GuidValue), with the meanings of the parameters of the same names on `New-JIMPredefinedSearchCriterion`. CaseSensitive applies to Text. A relative date is given by RelativeCount, RelativeUnit and RelativeDirection. |
 | `IsDefaultForMetaverseObjectType` | `bool` | No |  | `$true` makes this search the list of its Metaverse Object Type. Only for a type that is not built in. Whichever search was the type's default stops being it. A disabled search gives the type no list until it is enabled. |
 | `IsEnabled` | `bool` | No |  | Whether end users can see and run the search. `$true` when omitted. |
 | `ChangeReason` | `string` | No |  | Why the search was created, recorded on the audit Activity and shown in the search's Configuration Change History. |
@@ -265,7 +265,7 @@ Set-JIMPredefinedSearch -Id <int> [-Name <string>] [-Uri <string>] [-ColumnAttri
 | `IsEnabled` | `bool` | No |  | Whether end users can see and run the search: `$true` to enable it, `$false` to disable it. Left as it is when omitted. |
 | `DefaultSortAttributeId` | `int` | No |  | Sorts the search's list in the portal by this Metaverse Attribute when it opens. It must be one of the search's columns, and single-valued Text, Number, LongNumber, Decimal, DateTime, Boolean or Guid. |
 | `DefaultSortAttributeName` | `string` | No |  | The name of the Metaverse Attribute to sort by, instead of its ID. |
-| `DefaultSortProperty` | `string` | No |  | Sorts by a date of the Metaverse Object itself instead of an attribute: Created. One of `Created`. |
+| `DefaultSortProperty` | `string` | No |  | Sorts by a date of the Metaverse Object itself instead of an attribute: Created, or LastUpdated. Objects that have never changed have no LastUpdated value. One of `Created` or `LastUpdated`. |
 | `DefaultSortDirection` | `string` | No | `'asc'` | The direction of the default sort given by one of the three parameters above: asc, which is the default, or desc. One of `asc` or `desc`. |
 | `ClearDefaultSort` | `switch` | No |  | Removes the default sort, so the search's list opens by Display Name, ascending. |
 | `ChangeReason` | `string` | No |  | Why the change was made, recorded on the audit Activity and shown in the search's Configuration Change History. |
@@ -376,7 +376,7 @@ One object per top-level criteria group, with its criteria and nested groups.
 | `Id` | `int` | The unique identifier of the criteria group. |
 | `Type` | `string` | The logical operator for this group: "All" (AND) or "Any" (OR). |
 | `Position` | `int` | The position/order of this group relative to its siblings. |
-| `Criteria` | `object[]` | The criteria in this group. Each has `Id`, `MetaverseAttributeId`, `MetaverseAttributeName`, `AttributeDataType`, `ComparisonType`, `StringValue`, `IntValue`, `LongValue`, `DecimalValue`, `DateTimeValue`, `BoolValue`, `GuidValue`, `CaseSensitive`, `ValueMode`, `RelativeCount`, `RelativeUnit` and `RelativeDirection`. |
+| `Criteria` | `object[]` | The criteria in this group. Each has `Id`, `MetaverseAttributeId`, `MetaverseAttributeName`, `ObjectProperty`, `AttributeDataType`, `ComparisonType`, `StringValue`, `IntValue`, `LongValue`, `DecimalValue`, `DateTimeValue`, `BoolValue`, `GuidValue`, `CaseSensitive`, `ValueMode`, `RelativeCount`, `RelativeUnit` and `RelativeDirection`. |
 | `ChildGroups` | `object[]` | Nested child groups. A group combines its criteria and child groups with AND (type All) or OR (type Any); top-level groups are combined with OR. Groups nest to any depth. Each has `Id`, `Type`, `Position`, `Criteria` and `ChildGroups`. |
 <!-- END GENERATED: Get-JIMPredefinedSearchCriteriaGroup -->
 
@@ -515,6 +515,9 @@ New-JIMPredefinedSearchCriterion -PredefinedSearchId <int> -GroupId <int> -Metav
 
 # ByName
 New-JIMPredefinedSearchCriterion -PredefinedSearchId <int> -GroupId <int> -MetaverseAttributeName <string> -ComparisonType <string> [-StringValue <string>] [-IntValue <int>] [-LongValue <long>] [-DecimalValue <decimal>] [-DateTimeValue <datetime>] [-BoolValue <bool>] [-GuidValue <guid>] [-CaseSensitive <bool>] [-ValueMode <string>] [-RelativeCount <int>] [-RelativeUnit <string>] [-RelativeDirection <string>] [-ChangeReason <string>] [-PassThru] [-WhatIf] [-Confirm]
+
+# ByObjectProperty
+New-JIMPredefinedSearchCriterion -PredefinedSearchId <int> -GroupId <int> -ObjectProperty <string> -ComparisonType <string> [-StringValue <string>] [-IntValue <int>] [-LongValue <long>] [-DecimalValue <decimal>] [-DateTimeValue <datetime>] [-BoolValue <bool>] [-GuidValue <guid>] [-CaseSensitive <bool>] [-ValueMode <string>] [-RelativeCount <int>] [-RelativeUnit <string>] [-RelativeDirection <string>] [-ChangeReason <string>] [-PassThru] [-WhatIf] [-Confirm]
 ```
 
 ### Parameters
@@ -525,16 +528,17 @@ New-JIMPredefinedSearchCriterion -PredefinedSearchId <int> -GroupId <int> -Metav
 | `GroupId` | `int` | Yes |  | The ID of the criteria group to add the criterion to. Accepts pipeline input by property name. |
 | `MetaverseAttributeId` | `int` | Yes (ById) |  | The ID of the Metaverse Attribute to compare. |
 | `MetaverseAttributeName` | `string` | Yes (ByName) |  | The name of the Metaverse Attribute to compare, instead of its ID. |
-| `ComparisonType` | `string` | Yes |  | The comparison, which must suit the attribute's data type. Text takes Equals, NotEquals, StartsWith, NotStartsWith, EndsWith, NotEndsWith, Contains and NotContains; Number, LongNumber, Decimal and DateTime take Equals, NotEquals, LessThan, LessThanOrEquals, GreaterThan and GreaterThanOrEquals; Boolean and Guid take Equals and NotEquals. Every type also takes HasValue and HasNoValue, which test whether the attribute holds a value at all and take no value. One of `Equals`, `NotEquals`, `StartsWith`, `NotStartsWith`, `EndsWith`, `NotEndsWith`, `Contains`, `NotContains`, `LessThan`, `LessThanOrEquals`, `GreaterThan`, `GreaterThanOrEquals`, `HasValue` or `HasNoValue`. |
+| `ObjectProperty` | `string` | Yes (ByObjectProperty) |  | A date of the Metaverse Object itself to compare, instead of an attribute: Created, or LastUpdated. An object that has never changed since it was created has no LastUpdated value, so only HasNoValue matches it. One of `Created` or `LastUpdated`. |
+| `ComparisonType` | `string` | Yes |  | The comparison, which must suit the attribute's data type. Text takes Equals, NotEquals, StartsWith, NotStartsWith, EndsWith, NotEndsWith, Contains and NotContains; Number, LongNumber, Decimal and DateTime take Equals, NotEquals, LessThan, LessThanOrEquals, GreaterThan and GreaterThanOrEquals; Boolean and Guid take Equals and NotEquals. Every type also takes HasValue and HasNoValue, which test whether the attribute holds a value at all and take no value. An object date (`-ObjectProperty`) takes LessThan, LessThanOrEquals, GreaterThan, GreaterThanOrEquals, HasValue and HasNoValue. One of `Equals`, `NotEquals`, `StartsWith`, `NotStartsWith`, `EndsWith`, `NotEndsWith`, `Contains`, `NotContains`, `LessThan`, `LessThanOrEquals`, `GreaterThan`, `GreaterThanOrEquals`, `HasValue` or `HasNoValue`. |
 | `StringValue` | `string` | No |  | The value to compare a Text attribute with. |
 | `IntValue` | `int` | No |  | The value to compare a Number attribute with. |
 | `LongValue` | `long` | No |  | The value to compare a LongNumber attribute with. |
 | `DecimalValue` | `decimal` | No |  | The value to compare a Decimal attribute with. For a high-precision value use PowerShell's decimal suffix (123.456789012345678d) or a quoted string, because a bare number is read as a double first and can lose precision. |
-| `DateTimeValue` | `datetime` | No |  | The value to compare a DateTime attribute with, read as UTC. |
+| `DateTimeValue` | `datetime` | No |  | The value to compare a DateTime attribute or an object date with, read as UTC. |
 | `BoolValue` | `bool` | No |  | The value to compare a Boolean attribute with. |
 | `GuidValue` | `guid` | No |  | The value to compare a Guid attribute with. |
 | `CaseSensitive` | `bool` | No |  | Whether a Text comparison respects case. `$false` ignores case; it does when omitted. |
-| `ValueMode` | `string` | No |  | For a DateTime attribute: Absolute compares with `-DateTimeValue`, and is the default; Relative compares with a date worked out from now, given by `-RelativeCount`, `-RelativeUnit` and `-RelativeDirection`, and cannot be combined with `-DateTimeValue`. One of `Absolute` or `Relative`. |
+| `ValueMode` | `string` | No |  | For a DateTime attribute or an object date: Absolute compares with `-DateTimeValue`, and is the default; Relative compares with a date worked out from now, given by `-RelativeCount`, `-RelativeUnit` and `-RelativeDirection`, and cannot be combined with `-DateTimeValue`. One of `Absolute` or `Relative`. |
 | `RelativeCount` | `int` | No |  | How many units from now, for a Relative comparison; zero or more. |
 | `RelativeUnit` | `string` | No |  | The unit of `-RelativeCount`. One of `Hours`, `Days`, `Weeks`, `Months` or `Years`. |
 | `RelativeDirection` | `string` | No |  | Whether the date is in the past (Ago) or the future (FromNow). One of `Ago` or `FromNow`. |
@@ -548,9 +552,10 @@ With `-PassThru`, the created criterion, with a GroupId property added naming it
 | Property | Type | Description |
 |----------|------|-------------|
 | `Id` | `int` | The unique identifier of the criterion. |
-| `MetaverseAttributeId` | `int` | The Metaverse Attribute ID being evaluated. |
-| `MetaverseAttributeName` | `string` | The name of the Metaverse Attribute being evaluated. |
-| `AttributeDataType` | `string` | The data type of the attribute (Text, Number, LongNumber, Decimal, DateTime, Boolean, Guid). |
+| `MetaverseAttributeId` | `int` | The Metaverse Attribute ID being evaluated, or empty when the criterion evaluates ObjectProperty. |
+| `MetaverseAttributeName` | `string` | The name of the Metaverse Attribute being evaluated, or empty when the criterion evaluates ObjectProperty. |
+| `ObjectProperty` | `string` | The date of the Metaverse Object being evaluated ("Created" or "LastUpdated"), or empty when the criterion evaluates a Metaverse Attribute. |
+| `AttributeDataType` | `string` | The data type of what is evaluated (Text, Number, LongNumber, Decimal, DateTime, Boolean, Guid). An object date is a DateTime. |
 | `ComparisonType` | `string` | The comparison operator (Equals, NotEquals, Contains, StartsWith, GreaterThan, etc.). |
 | `StringValue` | `string` | The string value to compare against (for Text attributes). |
 | `IntValue` | `int` | The integer value to compare against (for Number attributes). |
@@ -599,6 +604,9 @@ Set-JIMPredefinedSearchCriterion -PredefinedSearchId <int> -GroupId <int> -Crite
 
 # ByName
 Set-JIMPredefinedSearchCriterion -PredefinedSearchId <int> -GroupId <int> -CriterionId <int> -MetaverseAttributeName <string> -ComparisonType <string> [-StringValue <string>] [-IntValue <int>] [-LongValue <long>] [-DecimalValue <decimal>] [-DateTimeValue <datetime>] [-BoolValue <bool>] [-GuidValue <guid>] [-CaseSensitive <bool>] [-ValueMode <string>] [-RelativeCount <int>] [-RelativeUnit <string>] [-RelativeDirection <string>] [-ChangeReason <string>] [-PassThru] [-WhatIf] [-Confirm]
+
+# ByObjectProperty
+Set-JIMPredefinedSearchCriterion -PredefinedSearchId <int> -GroupId <int> -CriterionId <int> -ObjectProperty <string> -ComparisonType <string> [-StringValue <string>] [-IntValue <int>] [-LongValue <long>] [-DecimalValue <decimal>] [-DateTimeValue <datetime>] [-BoolValue <bool>] [-GuidValue <guid>] [-CaseSensitive <bool>] [-ValueMode <string>] [-RelativeCount <int>] [-RelativeUnit <string>] [-RelativeDirection <string>] [-ChangeReason <string>] [-PassThru] [-WhatIf] [-Confirm]
 ```
 
 ### Parameters
@@ -610,16 +618,17 @@ Set-JIMPredefinedSearchCriterion -PredefinedSearchId <int> -GroupId <int> -Crite
 | `CriterionId` | `int` | Yes |  | The ID of the criterion to update. Accepts pipeline input by property name, `CriterionId` or `Id`. |
 | `MetaverseAttributeId` | `int` | Yes (ById) |  | The ID of the Metaverse Attribute to compare. |
 | `MetaverseAttributeName` | `string` | Yes (ByName) |  | The name of the Metaverse Attribute to compare, instead of its ID. |
-| `ComparisonType` | `string` | Yes |  | The comparison, which must suit the attribute's data type. Text takes Equals, NotEquals, StartsWith, NotStartsWith, EndsWith, NotEndsWith, Contains and NotContains; Number, LongNumber, Decimal and DateTime take Equals, NotEquals, LessThan, LessThanOrEquals, GreaterThan and GreaterThanOrEquals; Boolean and Guid take Equals and NotEquals. Every type also takes HasValue and HasNoValue, which test whether the attribute holds a value at all and take no value. One of `Equals`, `NotEquals`, `StartsWith`, `NotStartsWith`, `EndsWith`, `NotEndsWith`, `Contains`, `NotContains`, `LessThan`, `LessThanOrEquals`, `GreaterThan`, `GreaterThanOrEquals`, `HasValue` or `HasNoValue`. |
+| `ObjectProperty` | `string` | Yes (ByObjectProperty) |  | A date of the Metaverse Object itself to compare, instead of an attribute: Created, or LastUpdated. An object that has never changed since it was created has no LastUpdated value, so only HasNoValue matches it. One of `Created` or `LastUpdated`. |
+| `ComparisonType` | `string` | Yes |  | The comparison, which must suit the attribute's data type. Text takes Equals, NotEquals, StartsWith, NotStartsWith, EndsWith, NotEndsWith, Contains and NotContains; Number, LongNumber, Decimal and DateTime take Equals, NotEquals, LessThan, LessThanOrEquals, GreaterThan and GreaterThanOrEquals; Boolean and Guid take Equals and NotEquals. Every type also takes HasValue and HasNoValue, which test whether the attribute holds a value at all and take no value. An object date (`-ObjectProperty`) takes LessThan, LessThanOrEquals, GreaterThan, GreaterThanOrEquals, HasValue and HasNoValue. One of `Equals`, `NotEquals`, `StartsWith`, `NotStartsWith`, `EndsWith`, `NotEndsWith`, `Contains`, `NotContains`, `LessThan`, `LessThanOrEquals`, `GreaterThan`, `GreaterThanOrEquals`, `HasValue` or `HasNoValue`. |
 | `StringValue` | `string` | No |  | The value to compare a Text attribute with. |
 | `IntValue` | `int` | No |  | The value to compare a Number attribute with. |
 | `LongValue` | `long` | No |  | The value to compare a LongNumber attribute with. |
 | `DecimalValue` | `decimal` | No |  | The value to compare a Decimal attribute with. For a high-precision value use PowerShell's decimal suffix (123.456789012345678d) or a quoted string, because a bare number is read as a double first and can lose precision. |
-| `DateTimeValue` | `datetime` | No |  | The value to compare a DateTime attribute with, read as UTC. |
+| `DateTimeValue` | `datetime` | No |  | The value to compare a DateTime attribute or an object date with, read as UTC. |
 | `BoolValue` | `bool` | No |  | The value to compare a Boolean attribute with. |
 | `GuidValue` | `guid` | No |  | The value to compare a Guid attribute with. |
 | `CaseSensitive` | `bool` | No |  | Whether a Text comparison respects case: `$false` ignores it. When omitted, the criterion keeps its current setting. |
-| `ValueMode` | `string` | No |  | For a DateTime attribute: Absolute compares with `-DateTimeValue`, and is the default; Relative compares with a date worked out from now, given by `-RelativeCount`, `-RelativeUnit` and `-RelativeDirection`, and cannot be combined with `-DateTimeValue`. One of `Absolute` or `Relative`. |
+| `ValueMode` | `string` | No |  | For a DateTime attribute or an object date: Absolute compares with `-DateTimeValue`, and is the default; Relative compares with a date worked out from now, given by `-RelativeCount`, `-RelativeUnit` and `-RelativeDirection`, and cannot be combined with `-DateTimeValue`. One of `Absolute` or `Relative`. |
 | `RelativeCount` | `int` | No |  | How many units from now, for a Relative comparison; zero or more. |
 | `RelativeUnit` | `string` | No |  | The unit of `-RelativeCount`. One of `Hours`, `Days`, `Weeks`, `Months` or `Years`. |
 | `RelativeDirection` | `string` | No |  | Whether the date is in the past (Ago) or the future (FromNow). One of `Ago` or `FromNow`. |

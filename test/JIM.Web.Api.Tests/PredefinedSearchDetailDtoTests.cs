@@ -152,4 +152,30 @@ public class PredefinedSearchDetailDtoTests
         Assert.That((sort.MetaverseAttributeId, sort.MetaverseAttributeName, sort.ObjectProperty, sort.Descending),
             Is.EqualTo(((int?)null, (string?)null, "Created", false)));
     }
+
+    [Test]
+    public void FromEntity_ObjectDateCriterionAndSort_NamesTheDateAndNoAttribute()
+    {
+        var search = new PredefinedSearch
+        {
+            Id = 4,
+            Name = "Never Updated",
+            Uri = "never-updated",
+            MetaverseObjectType = new MetaverseObjectType { Id = 7, Name = "User" },
+            DefaultSortProperty = MetaverseObjectProperty.LastUpdated
+        };
+        var group = new PredefinedSearchCriteriaGroup { Id = 61 };
+        group.Criteria.Add(new PredefinedSearchCriteria { Id = 71, ObjectProperty = MetaverseObjectProperty.LastUpdated, ComparisonType = SearchComparisonType.HasNoValue });
+        search.CriteriaGroups.Add(group);
+
+        var dto = PredefinedSearchDetailDto.FromEntity(search);
+
+        var criterion = dto.CriteriaGroups.Single().Criteria.Single();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That((criterion.ObjectProperty, criterion.MetaverseAttributeId, criterion.MetaverseAttributeName, criterion.AttributeDataType),
+                Is.EqualTo(((string?)"LastUpdated", (int?)null, (string?)null, "DateTime")));
+            Assert.That(dto.DefaultSort?.ObjectProperty, Is.EqualTo("LastUpdated"));
+        }
+    }
 }

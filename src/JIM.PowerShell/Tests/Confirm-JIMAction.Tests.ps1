@@ -84,6 +84,7 @@ BeforeDiscovery {
         @{ Cmdlet = 'Remove-JIMMetaverseObjectAttributeValue'; Parameters = @{ MetaverseObjectId = $id; AttributeId = 7; Value = 'Example' } }
         @{ Cmdlet = 'Remove-JIMMetaverseObjectType'; Parameters = @{ Id = 7 } }
         @{ Cmdlet = 'Remove-JIMMetaverseObjectTypeAttribute'; Parameters = @{ AttributeId = 7; ObjectTypeId = 8 } }
+        @{ Cmdlet = 'Remove-JIMPredefinedSearch'; Parameters = @{ Id = 7 } }
         @{ Cmdlet = 'Remove-JIMRoleMember'; Parameters = @{ RoleId = 7; MetaverseObjectId = $id } }
         @{ Cmdlet = 'Remove-JIMRunProfile'; Parameters = @{ ConnectedSystemId = 7; RunProfileId = 8 } }
         @{ Cmdlet = 'Remove-JIMSchedule'; Parameters = @{ Id = $id } }
@@ -133,6 +134,7 @@ BeforeDiscovery {
         @{ Cmdlet = 'New-JIMMatchingRule'; Parameters = @{ ConnectedSystemId = 7; ObjectTypeId = 8; MetaverseObjectTypeId = 9; SourceAttributeId = 10; TargetMetaverseAttributeId = 11 } }
         @{ Cmdlet = 'New-JIMMetaverseAttribute'; Parameters = @{ Name = 'Example'; Type = 'Text' } }
         @{ Cmdlet = 'New-JIMMetaverseObjectType'; Parameters = @{ Name = 'Example'; PluralName = 'Examples' } }
+        @{ Cmdlet = 'New-JIMPredefinedSearch'; Parameters = @{ Name = 'Example'; Uri = 'example'; ObjectTypeId = 7; ColumnAttributeId = 8 } }
         @{ Cmdlet = 'New-JIMPredefinedSearchCriteriaGroup'; Parameters = @{ PredefinedSearchId = 7 } }
         @{ Cmdlet = 'New-JIMPredefinedSearchCriterion'; Parameters = @{ PredefinedSearchId = 7; GroupId = 8; MetaverseAttributeId = 9; ComparisonType = 'Equals'; StringValue = 'Example' } }
         @{ Cmdlet = 'New-JIMRunProfile'; Parameters = @{ ConnectedSystemId = 7; Name = 'Example'; RunType = 'FullSynchronisation' } }

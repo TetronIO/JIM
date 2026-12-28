@@ -13,7 +13,7 @@ namespace JIM.Web.Models;
 /// </summary>
 public static class PredefinedSearchCriterionText
 {
-    public static string Value(PredefinedSearchCriteria criterion) => criterion.MetaverseAttribute?.Type switch
+    public static string Value(PredefinedSearchCriteria criterion) => DataType(criterion) switch
     {
         AttributeDataType.Text => criterion.StringValue ?? string.Empty,
         AttributeDataType.Number => criterion.IntValue?.ToString(CultureInfo.CurrentCulture) ?? string.Empty,
@@ -25,6 +25,10 @@ public static class PredefinedSearchCriterionText
         // A relative date is described by the criterion itself.
         _ => criterion.ToString()
     };
+
+    // A date of the Metaverse Object names no attribute, and is a date all the same.
+    private static AttributeDataType? DataType(PredefinedSearchCriteria criterion) =>
+        criterion.ObjectProperty.HasValue ? AttributeDataType.DateTime : criterion.MetaverseAttribute?.Type;
 
     // As stored, which is UTC, with no conversion, as the criterion's own description has it. A time is shown only when
     // there is one: the portal's date picker sets none, but the REST API can.

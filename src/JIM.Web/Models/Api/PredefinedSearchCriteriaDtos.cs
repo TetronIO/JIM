@@ -17,17 +17,25 @@ public class PredefinedSearchCriteriaDto
     public int Id { get; set; }
 
     /// <summary>
-    /// The Metaverse Attribute ID being evaluated.
+    /// The Metaverse Attribute ID being evaluated, or null when the criterion evaluates <see cref="ObjectProperty"/>.
     /// </summary>
-    public int MetaverseAttributeId { get; set; }
+    public int? MetaverseAttributeId { get; set; }
 
     /// <summary>
-    /// The name of the Metaverse Attribute being evaluated.
+    /// The name of the Metaverse Attribute being evaluated, or null when the criterion evaluates
+    /// <see cref="ObjectProperty"/>.
     /// </summary>
     public string? MetaverseAttributeName { get; set; }
 
     /// <summary>
-    /// The data type of the attribute (Text, Number, LongNumber, Decimal, DateTime, Boolean, Guid).
+    /// The date of the Metaverse Object being evaluated ("Created" or "LastUpdated"), or null when the criterion
+    /// evaluates a Metaverse Attribute.
+    /// </summary>
+    public string? ObjectProperty { get; set; }
+
+    /// <summary>
+    /// The data type of what is evaluated (Text, Number, LongNumber, Decimal, DateTime, Boolean, Guid). An object date
+    /// is a DateTime.
     /// </summary>
     public string AttributeDataType { get; set; } = null!;
 
@@ -107,7 +115,10 @@ public class PredefinedSearchCriteriaDto
             Id = entity.Id,
             MetaverseAttributeId = entity.MetaverseAttribute?.Id ?? entity.MetaverseAttributeId,
             MetaverseAttributeName = entity.MetaverseAttribute?.Name,
-            AttributeDataType = entity.MetaverseAttribute?.Type.ToString() ?? "Unknown",
+            ObjectProperty = entity.ObjectProperty?.ToString(),
+            AttributeDataType = entity.ObjectProperty.HasValue
+                ? nameof(JIM.Models.Core.AttributeDataType.DateTime)
+                : entity.MetaverseAttribute?.Type.ToString() ?? "Unknown",
             ComparisonType = entity.ComparisonType.ToString(),
             StringValue = entity.StringValue,
             IntValue = entity.IntValue,
@@ -245,10 +256,17 @@ public class UpdatePredefinedSearchCriteriaGroupRequest
 public class PredefinedSearchCriterionRequest
 {
     /// <summary>
-    /// The Metaverse Attribute ID to evaluate. Must belong to the predefined search's Metaverse Object Type.
+    /// The Metaverse Attribute ID to evaluate. Must belong to the predefined search's Metaverse Object Type. Give either
+    /// this or <see cref="ObjectProperty"/>, not both.
     /// </summary>
-    [Required]
-    public int MetaverseAttributeId { get; set; }
+    public int? MetaverseAttributeId { get; set; }
+
+    /// <summary>
+    /// A date of the Metaverse Object itself to evaluate instead of a Metaverse Attribute: "Created" or "LastUpdated"
+    /// (empty until an object first changes). It takes LessThan, LessThanOrEquals, GreaterThan, GreaterThanOrEquals,
+    /// HasValue and HasNoValue, with an absolute or relative date.
+    /// </summary>
+    public string? ObjectProperty { get; set; }
 
     /// <summary>
     /// The comparison operator: Equals, NotEquals, Contains, NotContains, StartsWith, NotStartsWith,

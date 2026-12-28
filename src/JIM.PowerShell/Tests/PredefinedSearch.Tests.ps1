@@ -75,6 +75,14 @@ Describe 'Set-JIMPredefinedSearch default sort' {
         }
     }
 
+    It 'Sends a sort by the date each object was last updated' {
+        Set-JIMPredefinedSearch -Id 3 -DefaultSortProperty LastUpdated -DefaultSortDirection desc -Confirm:$false
+
+        Should -Invoke -ModuleName JIM Invoke-JIMApi -Times 1 -Exactly -ParameterFilter {
+            $Body.defaultSort.objectProperty -eq 'LastUpdated' -and $Body.defaultSort.descending -eq $true
+        }
+    }
+
     It 'Asks for the sort to be cleared' {
         Set-JIMPredefinedSearch -Id 3 -ClearDefaultSort -Confirm:$false
 
@@ -176,9 +184,23 @@ Describe 'New-JIMPredefinedSearch' {
         }
     }
 
+    It 'Sends a criterion on a date of the Metaverse Object, naming no attribute, and a sort by it' {
+        New-JIMPredefinedSearch -Name 'S' -Uri 's' -ObjectTypeId 1 -ColumnAttributeId 8 -DefaultSortProperty LastUpdated -Confirm:$false -CriteriaGroup @{
+            Criteria = @{ ObjectProperty = 'Created'; ComparisonType = 'GreaterThan'; RelativeCount = 7; RelativeUnit = 'Days'; RelativeDirection = 'Ago' }
+        }
+
+        Should -Invoke -ModuleName JIM Invoke-JIMApi -Times 1 -Exactly -ParameterFilter {
+            $criterion = $Body.criteriaGroups[0].criteria[0]
+            $criterion.objectProperty -eq 'Created' -and -not $criterion.ContainsKey('metaverseAttributeId') -and
+                $criterion.valueMode -eq 'Relative' -and $Body.defaultSort.objectProperty -eq 'LastUpdated'
+        }
+    }
+
     It 'Refuses <Case>, and creates nothing' -ForEach @(
         @{ Case = 'a misspelt key'; Group = @{ Criteria = @{ MetaverseAttributeId = 8; ComparisonType = 'Equals'; StringVal = 'x' } } }
         @{ Case = 'a criterion with no attribute'; Group = @{ Criteria = @{ ComparisonType = 'HasValue' } } }
+        @{ Case = 'a criterion with an attribute id and a date'; Group = @{ Criteria = @{ MetaverseAttributeId = 8; ObjectProperty = 'Created'; ComparisonType = 'HasValue' } } }
+        @{ Case = 'a criterion with an attribute name and a date'; Group = @{ Criteria = @{ MetaverseAttributeName = 'Department'; ObjectProperty = 'Created'; ComparisonType = 'HasValue' } } }
         @{ Case = 'a criterion with no comparison'; Group = @{ Criteria = @{ MetaverseAttributeId = 8 } } }
     ) {
         New-JIMPredefinedSearch -Name 'S' -Uri 's' -ObjectTypeId 1 -ColumnAttributeId 8 -CriteriaGroup $Group `

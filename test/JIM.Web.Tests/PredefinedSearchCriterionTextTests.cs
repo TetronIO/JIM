@@ -42,6 +42,19 @@ public class PredefinedSearchCriterionTextTests
     }
 
     [Test]
+    public void Value_ObjectDate_IsShownAsADate()
+    {
+        var criterion = new PredefinedSearchCriteria
+        {
+            ObjectProperty = MetaverseObjectProperty.Created,
+            ValueMode = DateCriteriaValueMode.Absolute,
+            DateTimeValue = new DateTime(2026, 3, 5, 0, 0, 0, DateTimeKind.Utc)
+        };
+
+        Assert.That(PredefinedSearchCriterionText.Value(criterion), Is.EqualTo("05/03/2026"));
+    }
+
+    [Test]
     public void Value_Text_IsTheTextAlone()
     {
         var criterion = new PredefinedSearchCriteria

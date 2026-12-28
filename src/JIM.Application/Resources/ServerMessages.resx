@@ -561,6 +561,13 @@
     <value>Metaverse attribute '{0}' is not part of the '{1}' Metaverse Object Type.</value>
     <comment>{0} is the attribute name, {1} the Metaverse Object Type name.</comment>
   </data>
+  <data name="SearchCriterionNeedsOneSubject" xml:space="preserve">
+    <value>A criterion names either a Metaverse Attribute or a date of the Metaverse Object (Created or LastUpdated): exactly one of the two.</value>
+  </data>
+  <data name="SearchCriterionUnknownDate" xml:space="preserve">
+    <value>"{0}" is not a date of a Metaverse Object. Use Created or LastUpdated.</value>
+    <comment>{0} is the value given.</comment>
+  </data>
   <data name="SearchCriterionCannotBeSaved" xml:space="preserve">
     <value>The criterion on '{0}' cannot be saved: {1}</value>
     <comment>{0} is the attribute name, {1} the reason, in English.</comment>

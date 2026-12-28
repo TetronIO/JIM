@@ -43,7 +43,7 @@ internal static class PredefinedSearchCriteriaTreeLoader
         var query = db.PredefinedSearchCriteriaGroups
             .AsSplitQuery()
             .Include(g => g.Criteria.OrderBy(c => c.Id))
-                .ThenInclude(c => c.MetaverseAttribute)
+                .ThenInclude(c => c.MetaverseAttribute!)
             .Where(g => groupIds.Contains(g.Id));
         var tracked = db.Entry(search).State != EntityState.Detached;
         query = tracked ? query.AsTracking() : query.AsNoTracking();

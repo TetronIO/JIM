@@ -477,6 +477,12 @@
   <data name="SearchCriterionAttributeNotBound" xml:space="preserve">
     <value>Das Metaverse-Attribut „{0}“ gehört nicht zum Metaverse-Objekttyp „{1}“.</value>
   </data>
+  <data name="SearchCriterionNeedsOneSubject" xml:space="preserve">
+    <value>Ein Kriterium benennt entweder ein Metaverse-Attribut oder ein Datum des Metaverse-Objekts (Created oder LastUpdated): genau eines von beiden.</value>
+  </data>
+  <data name="SearchCriterionUnknownDate" xml:space="preserve">
+    <value>„{0}“ ist kein Datum eines Metaverse-Objekts. Verwenden Sie Created oder LastUpdated.</value>
+  </data>
   <data name="SearchCriterionCannotBeSaved" xml:space="preserve">
     <value>Das Kriterium für „{0}“ kann nicht gespeichert werden: {1}</value>
   </data>

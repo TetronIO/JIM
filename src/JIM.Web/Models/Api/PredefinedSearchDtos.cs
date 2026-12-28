@@ -178,7 +178,7 @@ public class PredefinedSearchDefaultSortDto
     public string? MetaverseAttributeName { get; set; }
 
     /// <summary>
-    /// The date of the Metaverse Object sorted by ("Created"), or null when sorting by a Metaverse Attribute.
+    /// The date of the Metaverse Object sorted by ("Created" or "LastUpdated"), or null when sorting by a Metaverse Attribute.
     /// </summary>
     public string? ObjectProperty { get; set; }
 

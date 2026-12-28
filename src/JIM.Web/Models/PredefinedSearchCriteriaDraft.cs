@@ -65,6 +65,7 @@ public static class PredefinedSearchCriteriaDraft
         to.ComparisonType = from.ComparisonType;
         to.MetaverseAttributeId = from.MetaverseAttributeId;
         to.MetaverseAttribute = from.MetaverseAttribute;
+        to.ObjectProperty = from.ObjectProperty;
         to.StringValue = from.StringValue;
         to.IntValue = from.IntValue;
         to.LongValue = from.LongValue;

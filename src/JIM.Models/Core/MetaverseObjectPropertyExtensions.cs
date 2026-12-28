@@ -13,6 +13,7 @@ public static class MetaverseObjectPropertyExtensions
     public static string ToSortKey(this MetaverseObjectProperty property) => property switch
     {
         MetaverseObjectProperty.Created => MetaverseObjectHeader.CreatedSortKey,
+        MetaverseObjectProperty.LastUpdated => MetaverseObjectHeader.UpdatedSortKey,
         _ => throw new ArgumentOutOfRangeException(nameof(property), property, "Unknown Metaverse Object property.")
     };
 }

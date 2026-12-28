@@ -69,7 +69,7 @@ public class UpdatePredefinedSearchDefaultSortRequest
     public int? MetaverseAttributeId { get; set; }
 
     /// <summary>
-    /// A date of the Metaverse Object itself: "Created".
+    /// A date of the Metaverse Object itself: "Created" or "LastUpdated".
     /// </summary>
     public string? ObjectProperty { get; set; }
 
