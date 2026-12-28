@@ -34,7 +34,7 @@ Predefined searches are administrator-managed: end users do not author new searc
 A predefined search ties together:
 
 - **A target Metaverse Object Type**<br /> The object type whose objects this search returns.
-- **A set of attributes**<br /> The fields surfaced as columns in the result list, in display order.
+- **A set of attributes**<br /> The fields surfaced as columns in the result list, in display order. The portal adds a **Created** column after them.
 - **Criteria**<br /> Conditions on attribute values that control which objects match (see [Filtering with criteria](#filtering-with-criteria) below).
 - **A stable URI slug**<br /> The human-readable identifier (e.g. `leaving-soon`, `security-groups`) that consuming code uses to invoke the search.
 
@@ -53,6 +53,7 @@ Searches that ship with JIM are marked **built-in** and cannot be deleted; they 
 | Users | `users` | Every User |
 | Joining Soon | `joining-soon` | Users whose Employee Start Date is today or in the next 30 days |
 | Leaving Soon | `leaving-soon` | Users whose Employee End Date is today or in the next 30 days |
+| Have Left | `have-left` | Users whose Employee End Date has passed, whether or not their account is enabled |
 | Left but Still Enabled | `left-but-still-enabled` | Users whose Employee End Date has passed and whose Account Enabled is true |
 | Workloads | `workloads` | Every [Workload](../concepts/people-and-workloads.md): software that signs in, such as service accounts |
 | Groups | `groups` | Every Group |
@@ -64,7 +65,7 @@ Searches that ship with JIM are marked **built-in** and cannot be deleted; they 
 
 ### Joiners and leavers {#joiners-and-leavers}
 
-The three joiner and leaver searches find Users only when JIM holds the attributes they read, so [Attribute Flows](data-flow.md) must supply them:
+The four joiner and leaver searches find Users only when JIM holds the attributes they read, so [Attribute Flows](data-flow.md) must supply them:
 
 - **Employee Start Date** and **Employee End Date**<br /> Usually from HR.
 - **Account Enabled**<br /> From the directory that holds the account. A User with no value is left out of **Left but Still Enabled**, so a short list is not proof that every leaver is disabled until every User has one.

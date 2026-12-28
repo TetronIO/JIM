@@ -47,7 +47,7 @@ public class NavMenuTests : JimComponentTestContext
         [
             Header("users"), Header("groups"), Header("people"), Header("security-groups"), Header("distribution-groups"),
             Header(PredefinedSearch.WorkloadsUri), Header(PredefinedSearch.JoiningSoonUri), Header(PredefinedSearch.LeavingSoonUri),
-            Header(PredefinedSearch.LeftButStillEnabledUri)
+            Header(PredefinedSearch.HaveLeftUri), Header(PredefinedSearch.LeftButStillEnabledUri)
         ];
     }
 
@@ -91,13 +91,14 @@ public class NavMenuTests : JimComponentTestContext
         var links = cut.FindAll("a[href^='/t/users']").Select(a => a.GetAttribute("href"));
         Assert.That(links, Is.EqualTo(new[]
         {
-            "/t/users", "/t/users/s/joining-soon", "/t/users/s/leaving-soon", "/t/users/s/left-but-still-enabled"
+            "/t/users", "/t/users/s/joining-soon", "/t/users/s/leaving-soon", "/t/users/s/have-left",
+            "/t/users/s/left-but-still-enabled"
         }));
     }
 
     [Test]
     public void Users_SearchAbsentOrDisabled_IsNotLinked(
-        [Values(PredefinedSearch.JoiningSoonUri, PredefinedSearch.LeavingSoonUri, PredefinedSearch.LeftButStillEnabledUri)] string uri,
+        [Values(PredefinedSearch.JoiningSoonUri, PredefinedSearch.LeavingSoonUri, PredefinedSearch.HaveLeftUri, PredefinedSearch.LeftButStillEnabledUri)] string uri,
         [Values] bool absent)
     {
         var header = _headers.Single(h => h.Uri == uri);

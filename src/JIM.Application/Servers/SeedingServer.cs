@@ -383,6 +383,12 @@ internal class SeedingServer
         if (leavingSoonPredefinedSearch != null)
             predefinedSearchesToCreate.Add(leavingSoonPredefinedSearch);
 
+        var haveLeftPredefinedSearch = await PrepareUserLifecycleSearchAsync("Have Left", PredefinedSearch.HaveLeftUri, userObjectType,
+            [displayNameAttribute, jobTitleAttribute, departmentAttribute, companyAttribute, employeeEndDateAttribute],
+            [DaysFromNow(employeeEndDateAttribute, SearchComparisonType.LessThan, 0)]);
+        if (haveLeftPredefinedSearch != null)
+            predefinedSearchesToCreate.Add(haveLeftPredefinedSearch);
+
         if (accountEnabledAttribute.BuiltIn)
         {
             var leftButStillEnabledPredefinedSearch = await PrepareUserLifecycleSearchAsync("Left but Still Enabled", PredefinedSearch.LeftButStillEnabledUri, userObjectType,

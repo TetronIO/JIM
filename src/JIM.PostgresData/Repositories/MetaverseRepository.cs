@@ -3309,10 +3309,17 @@ public partial class MetaverseRepository : IMetaverseRepository
             grossCount = (int)(await countCmd.ExecuteScalarAsync())!;
         }
 
-        // Page ID query — get the IDs for the current page with sorting
+        // Page ID query: get the IDs for the current page with sorting. The object's Id breaks ties (a shared department,
+        // or everyone one import created), because PostgreSQL may order tied rows differently for each window, which would
+        // repeat some objects and skip others.
+        var createdOrderClause = sortDescending ? """m."Created" DESC""" : """m."Created" ASC""";
         string orderClause;
         NpgsqlParameter? sortParam = null;
-        if (!string.IsNullOrWhiteSpace(sortBy))
+        if (string.IsNullOrWhiteSpace(sortBy) || string.Equals(sortBy, MetaverseObjectHeader.CreatedSortKey, StringComparison.OrdinalIgnoreCase))
+        {
+            orderClause = createdOrderClause;
+        }
+        else
         {
             // DisplayName sort uses the denormalised CachedDisplayName column directly,
             // avoiding the correlated subquery that causes ~300ms latency at 100k scale.
@@ -3357,17 +3364,9 @@ public partial class MetaverseRepository : IMetaverseRepository
                 else
                 {
                     // Unknown attribute name — fall back to default sort
-                    orderClause = sortDescending
-                        ? """m."Created" DESC"""
-                        : """m."Created" ASC""";
+                    orderClause = createdOrderClause;
                 }
             }
-        }
-        else
-        {
-            orderClause = sortDescending
-                ? """m."Created" DESC"""
-                : """m."Created" ASC""";
         }
 
         var pageObjectIds = new List<Guid>();
@@ -3377,7 +3376,7 @@ public partial class MetaverseRepository : IMetaverseRepository
                 SELECT m."Id"
                 FROM "MetaverseObjects" m
                 WHERE {whereClause}
-                ORDER BY {orderClause}
+                ORDER BY {orderClause}, m."Id"
                 OFFSET @offset LIMIT @count
                 """;
             foreach (var p in sharedParams)

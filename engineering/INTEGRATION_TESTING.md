@@ -110,7 +110,7 @@ This single script handles everything:
 ./test/integration/Run-IntegrationTests.ps1 -Scenario "Scenario-040-EntraIdScaleStandIn" -Template Scale1m80Groups -DirectoryType OpenLDAP  # The Entra ID Connector reading up to a million objects from the stand-in Graph service (#3053); Pre-Release runs it at its first pass's template
 ./test/integration/Run-IntegrationTests.ps1 -Scenario "Scenario-032-IntraTypeReferences" -DirectoryType OpenLDAP -Template Medium  # Managers and nested groups through the cross-page reference step (#2492, OpenLDAP only)
 ./test/integration/Run-IntegrationTests.ps1 -Scenario "Scenario-041-SeveralExportRules" -DirectoryType OpenLDAP  # A base and an add-on export rule covering one account (#2826, OpenLDAP only)
-./test/integration/Run-IntegrationTests.ps1 -Scenario "Scenario-042-BuiltInUserSearches"  # Joining Soon, Leaving Soon and Left but Still Enabled, from imported HR data
+./test/integration/Run-IntegrationTests.ps1 -Scenario "Scenario-042-BuiltInUserSearches"  # Joining Soon, Leaving Soon, Have Left and Left but Still Enabled, from imported HR data
 
 # Short forms resolve to the full name: the number, Scenario-NNN, or the descriptive part
 ./test/integration/Run-IntegrationTests.ps1 -Scenario 005                # Scenario-005-MatchingRules
@@ -238,7 +238,7 @@ In **Containers Used**, `samba-* / openldap-primary` means the scenario runs aga
 | `Scenario-040-EntraIdScaleStandIn` | The Microsoft Entra ID Connector reading a tenant of up to a million objects ([#3053](https://github.com/TetronIO/JIM/issues/3053)), from the stand-in Graph service: Full Import, Delta Import of changes and deletions, an idle Delta Import and a Full Import of everything, each timed, then a Delta Import the stand-in throttles, whose Activity must report it (#1468). In `All` on the container directory types, so Pre-Release runs it once at its first pass's template; never on the Active Directory lab, because its stand-in takes over Microsoft Graph's names |
 | `Scenario-032-IntraTypeReferences` | The Full Synchronisation's cross-page reference step end to end ([#2492](https://github.com/TetronIO/JIM/issues/2492)): users with managers and groups nesting groups, references within one Object Type that no type order can resolve in the page loop, exported to an empty target and asserted manager by manager and member by member; also the step's measurement scenario (duration and reference-value count) | openldap-primary |
 | `Scenario-041-SeveralExportRules` | Several export Synchronisation Rules covering one account ([#2826](https://github.com/TetronIO/JIM/issues/2826)): a base rule that provisions and an add-on rule that does not, each writing its own attributes; one Create carrying both, a full send when the add-on starts covering an account, an attribute both write exported by neither and reported, drift corrected only by the rule that writes the attribute and enforces state, and a hand-over and a provision afresh between two provisioning rules ([#3250](https://github.com/TetronIO/JIM/issues/3250)) | openldap-primary |
-| `Scenario-042-BuiltInUserSearches` | The built-in joiner and leaver Predefined Searches (Joining Soon, Leaving Soon, Left but Still Enabled) return exactly the right Users from imported HR data, and sort by date | file (HR CSV source) |
+| `Scenario-042-BuiltInUserSearches` | The built-in joiner and leaver Predefined Searches (Joining Soon, Leaving Soon, Have Left, Left but Still Enabled) return exactly the right Users from imported HR data, and sort by date | file (HR CSV source) |
 
 **Available Templates (`-Template` parameter):**
 
@@ -1731,8 +1731,9 @@ The scenario seeds thirteen people of its own and ignores the template. Each is 
 |------|-----------|-------------|
 | 1 | **JoiningSoon** | Returns those starting today and in 29 days, and nobody who started yesterday or starts in 32 days |
 | 2 | **LeavingSoon** | Returns those leaving today, in 10 days and in 29 days, and nobody who left yesterday or leaves in 32 days |
-| 3 | **LeftButStillEnabled** | Returns the two past leavers whose account is enabled, not the disabled one nor the one with no Account Enabled value |
-| 4 | **SortByDate** | Leaving Soon sorted by Employee End Date comes back in date order, ascending and descending |
+| 3 | **HaveLeft** | Returns all four past leavers, whatever their Account Enabled value, and not the one leaving today |
+| 4 | **LeftButStillEnabled** | Returns the two past leavers whose account is enabled, not the disabled one nor the one with no Account Enabled value |
+| 5 | **SortByDate** | Leaving Soon sorted by Employee End Date comes back in date order, ascending and descending |
 
 **Scripts**: `test/integration/scenarios/Invoke-Scenario-042-BuiltInUserSearches.ps1`, configured by `test/integration/Setup-Scenario-042.ps1`
 
@@ -2676,7 +2677,7 @@ JIM/
         │   ├── Invoke-Scenario-032-IntraTypeReferences.ps1        # Cross-page reference step: managers and nested groups (OpenLDAP only)
         │   ├── Invoke-Scenario-033-InitialAdministratorProvisioning.ps1 # The initial administrator provisioned the same way whether the unscoped export rule or the administrator came first (File Connector only)
         │   ├── Invoke-Scenario-034-ExchangeRecipientProvisioning.ps1 # Exchange recipients made through the lab's Exchange server (Active Directory lab only)
-        │   ├── Invoke-Scenario-042-BuiltInUserSearches.ps1        # Joining Soon, Leaving Soon and Left but Still Enabled find the right Users
+        │   ├── Invoke-Scenario-042-BuiltInUserSearches.ps1        # Joining Soon, Leaving Soon, Have Left and Left but Still Enabled find the right Users
         │   ├── data/                                             # Per-scenario data + manifests (incl. Scenario 011 matrix)
         │   └── data/                                              # Scenario-specific CSV overlays (Scenarios 004, 005)
         ├── docker/

@@ -6,11 +6,12 @@
     The built-in joiner and leaver Predefined Searches find the right Users, from imported HR data
 
 .DESCRIPTION
-    Imports and synchronises an HR file whose people sit either side of every boundary the three searches draw, then
+    Imports and synchronises an HR file whose people sit either side of every boundary the searches draw, then
     runs each search the way an administrator's script does and compares who it returns, by name:
 
       JoiningSoon:         Employee Start Date from today up to 30 days ahead.
       LeavingSoon:         Employee End Date from today up to 30 days ahead.
+      HaveLeft:            Employee End Date before today, whatever Account Enabled holds.
       LeftButStillEnabled: Employee End Date before today, and Account Enabled true. A leaver whose account is disabled,
                            and one JIM holds no Account Enabled value for, must both be left out.
       SortByDate:          Leaving Soon sorted by Employee End Date comes back in date order, both ways.
@@ -40,7 +41,7 @@
 
 param(
     [Parameter(Mandatory=$false)]
-    [ValidateSet("JoiningSoon", "LeavingSoon", "LeftButStillEnabled", "SortByDate", "All")]
+    [ValidateSet("JoiningSoon", "LeavingSoon", "HaveLeft", "LeftButStillEnabled", "SortByDate", "All")]
     [string]$Step = "All",
 
     [Parameter(Mandatory=$false)]
@@ -137,6 +138,7 @@ function Assert-SearchFinds {
 $steps = [ordered]@{
     JoiningSoon         = { Assert-SearchFinds -Uri "joining-soon" -Expected "Starts Today", "Starts In 29 Days" }
     LeavingSoon         = { Assert-SearchFinds -Uri "leaving-soon" -Expected "Leaves Today", "Leaves In 10 Days", "Leaves In 29 Days" }
+    HaveLeft            = { Assert-SearchFinds -Uri "have-left" -Expected "Left Yesterday Enabled", "Left Last Year Enabled", "Left Yesterday Disabled", "Left Yesterday Unknown" }
     LeftButStillEnabled = { Assert-SearchFinds -Uri "left-but-still-enabled" -Expected "Left Yesterday Enabled", "Left Last Year Enabled" }
     SortByDate          = {
         $expected = @("Leaves Today", "Leaves In 10 Days", "Leaves In 29 Days")

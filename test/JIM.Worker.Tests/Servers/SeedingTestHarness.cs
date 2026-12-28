@@ -41,7 +41,7 @@ internal sealed class SeedingTestHarness : IDisposable
     /// (issue #1287).
     /// </summary>
     public static readonly string[] BuiltInPredefinedSearchUris =
-        { "users", "people", "joining-soon", "leaving-soon", "left-but-still-enabled", "groups", "security-groups", "distribution-groups", "workloads" };
+        { "users", "people", "joining-soon", "leaving-soon", "have-left", "left-but-still-enabled", "groups", "security-groups", "distribution-groups", "workloads" };
 
     public const string BuiltInExampleDataTemplateName = "Users & Groups";
 

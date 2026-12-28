@@ -143,4 +143,7 @@
   <data name="NavLeftButStillEnabled" xml:space="preserve">
     <value>Partis, encore actifs</value>
   </data>
+  <data name="NavHaveLeft" xml:space="preserve">
+    <value>Partis</value>
+  </data>
 </root>

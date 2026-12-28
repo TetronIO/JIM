@@ -178,4 +178,8 @@
     <value>Left but Still Enabled</value>
     <comment>Navigation menu: people who have left but whose account is still enabled.</comment>
   </data>
+  <data name="NavHaveLeft" xml:space="preserve">
+    <value>Have Left</value>
+    <comment>Navigation menu: people whose employment has ended.</comment>
+  </data>
 </root>

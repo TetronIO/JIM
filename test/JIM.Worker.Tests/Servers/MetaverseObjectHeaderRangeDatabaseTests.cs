@@ -3,6 +3,7 @@
 
 using JIM.Application;
 using JIM.Models.Core;
+using JIM.Models.Core.DTOs;
 using JIM.Models.Search;
 using JIM.Models.Staging;
 using JIM.PostgresData;
@@ -104,6 +105,54 @@ public class MetaverseObjectHeaderRangeDatabaseTests
 
         Assert.That(result.TotalResults, Is.EqualTo(10));
         Assert.That(result.Results.Select(r => r.CachedDisplayName), Is.EqualTo(new[] { "User 01", "User 02", "User 03" }));
+    }
+
+    [Test]
+    public async Task Range_SortedByCreated_UsesTheObjectsOwnDate_NotAnAttributeOfThatNameAsync([Values] bool descending)
+    {
+        var searchId = await SeedAsync(3);
+        await using (var ctx = NewContext())
+        {
+            // The attribute's values run the opposite way to the objects' own dates, so sorting by it reverses the list.
+            var attribute = new MetaverseAttribute { Name = "Created", Type = AttributeDataType.Number };
+            ctx.MetaverseAttributes.Add(attribute);
+            var users = await ctx.MetaverseObjects.AsTracking().OrderBy(o => o.CachedDisplayName).ToListAsync();
+            for (var i = 0; i < users.Count; i++)
+            {
+                users[i].Created = new DateTime(2026, 1, 1 + i, 0, 0, 0, DateTimeKind.Utc);
+                users[i].AttributeValues.Add(new MetaverseObjectAttributeValue { Attribute = attribute, IntValue = users.Count - i });
+            }
+            await ctx.SaveChangesAsync();
+        }
+        var (jim, search) = await LoadAsync(searchId);
+
+        var result = await jim.Metaverse.GetMetaverseObjectHeadersRangeAsync(search, offset: 0, count: 3,
+            sortBy: MetaverseObjectHeader.CreatedSortKey, sortDescending: descending);
+
+        var oldestFirst = new[] { "User 01", "User 02", "User 03" };
+        Assert.That(result.Results.Select(r => r.CachedDisplayName), Is.EqualTo(descending ? oldestFirst.Reverse() : oldestFirst));
+    }
+
+    [Test]
+    public async Task Range_SortedByCreated_ObjectsCreatedTogether_EachAppearInExactlyOneWindowAsync([Values] bool descending)
+    {
+        // An import creates many objects in the same instant; unless ties have an order, windows repeat and skip rows.
+        const int count = 200;
+        var searchId = await SeedAsync(count);
+        await using (var ctx = NewContext())
+            await ctx.MetaverseObjects.ExecuteUpdateAsync(s => s.SetProperty(o => o.Created, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc)));
+        var (jim, search) = await LoadAsync(searchId);
+
+        var seen = new List<Guid>();
+        for (var offset = 0; offset < count; offset += 20)
+        {
+            var window = await jim.Metaverse.GetMetaverseObjectHeadersRangeAsync(search, offset, count: 20,
+                sortBy: MetaverseObjectHeader.CreatedSortKey, sortDescending: descending);
+            seen.AddRange(window.Results.Select(r => r.Id));
+        }
+
+        Assert.That(seen, Is.Unique);
+        Assert.That(seen, Has.Count.EqualTo(count));
     }
 
     [Test]

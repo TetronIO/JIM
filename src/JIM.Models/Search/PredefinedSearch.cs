@@ -22,6 +22,9 @@ public class PredefinedSearch : IAuditable
     /// <summary>The URI of the built-in search for Users whose Employee End Date is within the next 30 days.</summary>
     public const string LeavingSoonUri = "leaving-soon";
 
+    /// <summary>The URI of the built-in search for Users whose Employee End Date has passed.</summary>
+    public const string HaveLeftUri = "have-left";
+
     /// <summary>
     /// The URI of the built-in search for Users whose Employee End Date has passed while Account Enabled is still true.
     /// </summary>

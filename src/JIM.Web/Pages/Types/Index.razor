@@ -78,6 +78,16 @@
                     </CellTemplate>
                 </TemplateColumn>
             }
+            <TemplateColumn Title="@CommonText.ColumnCreated" Sortable="false">
+                <HeaderTemplate>
+                    <VirtualisedSortHeader Title="@CommonText.ColumnCreated" Name="@MetaverseObjectHeader.CreatedSortKey" />
+                </HeaderTemplate>
+                <CellTemplate>
+                    <MudTooltip Text="@context.Item.Created.ToLocalTime().ToFriendlyDate()" Arrow="true" Placement="Placement.Top">
+                        <span class="jim-nowrap">@context.Item.Created.ToLocalTime().ToRelativeTime()</span>
+                    </MudTooltip>
+                </CellTemplate>
+            </TemplateColumn>
         </Columns>
         <EmptyContent Context="grid">
             @* The noun is the Predefined Search's name (PageTitle), not the type's plural: a search's page

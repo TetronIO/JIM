@@ -23,6 +23,10 @@
             {
                 <MudNavLink Href="@($"/t/users/s/{PredefinedSearch.LeavingSoonUri}")" Match="NavLinkMatch.Prefix" Class="jim-nowrap jim-nav-child">@LayoutText.NavLeavingSoon</MudNavLink>
             }
+            @if (_showHaveLeft)
+            {
+                <MudNavLink Href="@($"/t/users/s/{PredefinedSearch.HaveLeftUri}")" Match="NavLinkMatch.Prefix" Class="jim-nowrap jim-nav-child">@LayoutText.NavHaveLeft</MudNavLink>
+            }
             @if (_showLeftButStillEnabled)
             {
                 <MudNavLink Href="@($"/t/users/s/{PredefinedSearch.LeftButStillEnabledUri}")" Match="NavLinkMatch.Prefix" Class="jim-nowrap jim-nav-child">@LayoutText.NavLeftButStillEnabled</MudNavLink>
@@ -110,6 +114,7 @@
     // Hidden until found, too: Left but Still Enabled is absent where a custom attribute holds the Account Enabled name.
     private bool _showJoiningSoon;
     private bool _showLeavingSoon;
+    private bool _showHaveLeft;
     private bool _showLeftButStillEnabled;
 
     // Track expanded state for each nav group
@@ -142,6 +147,7 @@
         _workloadsEnabled = headers.Any(h => h.Uri == PredefinedSearch.WorkloadsUri && h.IsEnabled);
         _showJoiningSoon = headers.Any(h => h.Uri == PredefinedSearch.JoiningSoonUri && h.IsEnabled);
         _showLeavingSoon = headers.Any(h => h.Uri == PredefinedSearch.LeavingSoonUri && h.IsEnabled);
+        _showHaveLeft = headers.Any(h => h.Uri == PredefinedSearch.HaveLeftUri && h.IsEnabled);
         _showLeftButStillEnabled = headers.Any(h => h.Uri == PredefinedSearch.LeftButStillEnabledUri && h.IsEnabled);
         _securityGroupsEnabled = headers.FirstOrDefault(h => h.Uri == "security-groups")?.IsEnabled ?? true;
         _distributionGroupsEnabled = headers.FirstOrDefault(h => h.Uri == "distribution-groups")?.IsEnabled ?? true;

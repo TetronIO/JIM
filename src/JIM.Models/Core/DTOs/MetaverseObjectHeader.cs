@@ -5,6 +5,12 @@ namespace JIM.Models.Core.DTOs;
 
 public class MetaverseObjectHeader
 {
+    /// <summary>
+    /// The sort key for an object's own <see cref="Created"/> date. Not "Created", because a sort key otherwise names a
+    /// Metaverse Attribute, and an administrator may have one called that.
+    /// </summary>
+    public const string CreatedSortKey = "object-created";
+
     public Guid Id { get; set; }
 
     public DateTime Created { get; set; }

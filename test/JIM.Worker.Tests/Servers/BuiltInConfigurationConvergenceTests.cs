@@ -170,6 +170,8 @@ public class BuiltInConfigurationConvergenceTests
             Assert.That(_harness.ObjectTypes[Constants.BuiltInObjectTypes.User].Attributes, Does.Not.Contain(custom));
             Assert.That(_harness.PredefinedSearches.ContainsKey(PredefinedSearch.LeftButStillEnabledUri), Is.False);
             Assert.That(_harness.PredefinedSearches.ContainsKey(PredefinedSearch.LeavingSoonUri), Is.True);
+            Assert.That(_harness.PredefinedSearches.ContainsKey(PredefinedSearch.HaveLeftUri), Is.True);
+            Assert.That(_harness.PredefinedSearches[PredefinedSearch.HaveLeftUri].Attributes.Select(a => a.MetaverseAttribute), Does.Not.Contain(custom));
         }
     }
 

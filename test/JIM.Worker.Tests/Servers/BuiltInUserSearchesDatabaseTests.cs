@@ -66,6 +66,7 @@ public class BuiltInUserSearchesDatabaseTests
 
     [TestCase(PredefinedSearch.JoiningSoonUri, new[] { "Starts in 29 days", "Starts today" })]
     [TestCase(PredefinedSearch.LeavingSoonUri, new[] { "Ends in 29 days", "Ends today" })]
+    [TestCase(PredefinedSearch.HaveLeftUri, new[] { "Ended yesterday, disabled", "Ended yesterday, enabled", "Ended yesterday, unknown" })]
     [TestCase(PredefinedSearch.LeftButStillEnabledUri, new[] { "Ended yesterday, enabled" })]
     public async Task Search_ReturnsOnlyTheUsersItIsNamedForAsync(string uri, string[] expected)
     {
