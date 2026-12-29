@@ -61,9 +61,12 @@ public class ActivityObjectTypeSynchronisation
     /// The synchronisation run that applied the changes. Null unless <see cref="IsApplied"/>, and null once that run's
     /// Activity has been removed.
     /// </summary>
-    public Guid? AppliedByActivityId => IsApplied
-        ? Changes.OrderByDescending(change => change.AppliedAt).Select(change => change.ClaimedByActivityId).FirstOrDefault()
-        : null;
+    public Guid? AppliedByActivityId => LastApplied?.ClaimedByActivityId;
+
+    /// <summary>
+    /// The name of the Run Profile that run executed. Null whenever <see cref="AppliedByActivityId"/> is.
+    /// </summary>
+    public string? AppliedByActivityName => LastApplied?.ClaimedByActivityName;
 
     /// <summary>
     /// For a configuration change Activity whose single change a synchronisation has applied: what the preview that informed
@@ -87,4 +90,6 @@ public class ActivityObjectTypeSynchronisation
             ? ConfigurationChangeApplication.NotApplied
             : ConfigurationChangeApplication.InProgress;
     }
+
+    private ConfigurationChangeSynchronisationSummary? LastApplied => IsApplied ? Changes.MaxBy(change => change.AppliedAt) : null;
 }

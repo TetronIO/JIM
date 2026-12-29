@@ -127,7 +127,7 @@ public class ActivityConfigurationChangeSynchronisationTests
             Changes =
             [
                 Change(1, systemId: 3, typeId: 7, typeName: "user", claimedBy: Guid.NewGuid(), appliedAt: earlier),
-                Change(2, systemId: 3, typeId: 7, typeName: "user", claimedBy: run, appliedAt: later)
+                Change(2, systemId: 3, typeId: 7, typeName: "user", claimedBy: run, appliedAt: later, claimedByName: "Delta Sync")
             ]
         };
 
@@ -136,6 +136,7 @@ public class ActivityConfigurationChangeSynchronisationTests
             Assert.That(group.IsApplied, Is.True);
             Assert.That(group.AppliedAt, Is.EqualTo(later));
             Assert.That(group.AppliedByActivityId, Is.EqualTo(run));
+            Assert.That(group.AppliedByActivityName, Is.EqualTo("Delta Sync"), "the name of the run that applied the last of them");
         }
     }
 
@@ -146,7 +147,7 @@ public class ActivityConfigurationChangeSynchronisationTests
         {
             Changes =
             [
-                Change(1, systemId: 3, typeId: 7, typeName: "user", claimedBy: Guid.NewGuid(), appliedAt: DateTime.UtcNow),
+                Change(1, systemId: 3, typeId: 7, typeName: "user", claimedBy: Guid.NewGuid(), appliedAt: DateTime.UtcNow, claimedByName: "Delta Sync"),
                 Change(2, systemId: 3, typeId: 7, typeName: "user")
             ]
         };
@@ -156,6 +157,7 @@ public class ActivityConfigurationChangeSynchronisationTests
             Assert.That(group.IsApplied, Is.False);
             Assert.That(group.AppliedAt, Is.Null);
             Assert.That(group.AppliedByActivityId, Is.Null);
+            Assert.That(group.AppliedByActivityName, Is.Null);
         }
     }
 
@@ -200,7 +202,7 @@ public class ActivityConfigurationChangeSynchronisationTests
     }
 
     private static ConfigurationChangeSynchronisationSummary Change(
-        long id, int systemId, int typeId, string typeName, string reason = "change", Guid? claimedBy = null, DateTime? appliedAt = null) => new()
+        long id, int systemId, int typeId, string typeName, string reason = "change", Guid? claimedBy = null, DateTime? appliedAt = null, string? claimedByName = null) => new()
     {
         Id = id,
         ConnectedSystemId = systemId,
@@ -210,6 +212,7 @@ public class ActivityConfigurationChangeSynchronisationTests
         Reason = reason,
         RequestedAt = DateTime.UtcNow.AddHours(-1),
         ClaimedByActivityId = claimedBy,
+        ClaimedByActivityName = claimedByName,
         AppliedAt = appliedAt
     };
 }

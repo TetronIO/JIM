@@ -439,31 +439,37 @@
 
         @if (_configChangeDetail != null)
         {
-            <div class="jim-line-stack">
-                <MudText Typo="Typo.h5">@ActivityText.ActivityConfigurationChangeHeading</MudText>
-                @if (!string.IsNullOrWhiteSpace(_activity.ChangeReason))
-                {
-                    <MudText Typo="Typo.body1" Style="font-style: italic;">&ldquo;@_activity.ChangeReason&rdquo;</MudText>
-                }
-            </div>
             <MudPaper Class="pa-4" Outlined="true">
-                <ConfigurationChangeFieldHistory Diff="_configChangeDetail.Diff" />
+                <SectionStack>
+                    <div class="jim-line-stack">
+                        <MudText Typo="Typo.h5">@ActivityText.ActivityConfigurationChangeHeading</MudText>
+                        @if (!string.IsNullOrWhiteSpace(_activity.ChangeReason))
+                        {
+                            <MudText Typo="Typo.body1" Style="font-style: italic;">&ldquo;@_activity.ChangeReason&rdquo;</MudText>
+                        }
+                    </div>
+                    <ConfigurationChangeFieldHistory Diff="_configChangeDetail.Diff" />
+                </SectionStack>
             </MudPaper>
         }
         else if (ShowNoSnapshotNotice)
         {
             @* A configuration-target activity without a captured snapshot would otherwise render header-only, which reads
                as a broken page. Say explicitly that no snapshot exists and why that can happen. *@
-            <div class="jim-line-stack">
-                <MudText Typo="Typo.h5">@ActivityText.ActivityConfigurationChangeHeading</MudText>
-                @if (!string.IsNullOrWhiteSpace(_activity.ChangeReason))
-                {
-                    <MudText Typo="Typo.body1" Style="font-style: italic;">&ldquo;@_activity.ChangeReason&rdquo;</MudText>
-                }
-            </div>
-            <MudAlert Severity="Severity.Info">
-                @ActivityText.ActivityNoSnapshotNotice
-            </MudAlert>
+            <MudPaper Class="pa-4" Outlined="true">
+                <SectionStack>
+                    <div class="jim-line-stack">
+                        <MudText Typo="Typo.h5">@ActivityText.ActivityConfigurationChangeHeading</MudText>
+                        @if (!string.IsNullOrWhiteSpace(_activity.ChangeReason))
+                        {
+                            <MudText Typo="Typo.body1" Style="font-style: italic;">&ldquo;@_activity.ChangeReason&rdquo;</MudText>
+                        }
+                    </div>
+                    <MudAlert Severity="Severity.Info">
+                        @ActivityText.ActivityNoSnapshotNotice
+                    </MudAlert>
+                </SectionStack>
+            </MudPaper>
         }
 
         @if (_activity.TargetType == ActivityTargetType.HistoryRetentionCleanup)

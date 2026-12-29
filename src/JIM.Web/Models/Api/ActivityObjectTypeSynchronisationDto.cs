@@ -58,6 +58,11 @@ public class ActivityObjectTypeSynchronisationDto
     public Guid? AppliedByActivityId { get; set; }
 
     /// <summary>
+    /// The name of the Run Profile that run executed. Null whenever AppliedByActivityId is.
+    /// </summary>
+    public string? AppliedByActivityName { get; set; }
+
+    /// <summary>
     /// The changes, oldest first. At most 500 are listed across the Activity.
     /// </summary>
     public List<AwaitingSynchronisationChangeDto> Changes { get; set; } = new();
@@ -86,6 +91,7 @@ public class ActivityObjectTypeSynchronisationDto
             IsApplied = group.IsApplied,
             AppliedAt = group.AppliedAt,
             AppliedByActivityId = group.AppliedByActivityId,
+            AppliedByActivityName = group.AppliedByActivityName,
             Changes = group.Changes.Select(AwaitingSynchronisationChangeDto.FromSummary).ToList(),
             PredictionComparison = group.PredictionComparison == null ? null : ActivityPredictionComparisonDto.FromComparison(group.PredictionComparison)
         };
