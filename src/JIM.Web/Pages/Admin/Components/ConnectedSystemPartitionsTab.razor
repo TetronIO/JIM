@@ -446,8 +446,8 @@
                                Color="Color.Primary" Label="@SchemaText.ManagePartition" Class="ms-auto" />
                 </div>
 
-                @* Where this partition's next Delta Import starts (#2715); nothing for a deselected one *@
-                <PartitionDeltaImportWatermark Partition="@partition" Watermarks="@PartitionWatermarks" />
+                @* Only when this partition's next Delta Import will read every object, not just the changes *@
+                <PartitionDeltaImportNotice Partition="@partition" Watermarks="@PartitionWatermarks" HasBeenImported="@HasBeenImported" />
 
                 @if (partition.Selected && ConnectedSystem.ConnectorDefinition.SupportsPartitionContainers)
                 {
@@ -532,6 +532,12 @@
     /// </summary>
     [Parameter]
     public IReadOnlyDictionary<int, DescribedPartitionWatermark>? PartitionWatermarks { get; set; }
+
+    /// <summary>
+    /// Whether an import has ever read this Connected System: the Connector's own record of the system is written by the
+    /// first import, and clearing the Connector Space keeps it.
+    /// </summary>
+    private bool HasBeenImported => ConnectedSystem.PersistedConnectorData != null;
 
     [CascadingParameter]
     private Task<AuthenticationState>? AuthenticationStateTask { get; set; }

@@ -51,18 +51,6 @@
   <data name="ResolutionHundredMilliseconds" xml:space="preserve">
     <value>Hundert Millisekunden</value>
   </data>
-  <data name="WatermarkNextDeltaImportReadsAfter" xml:space="preserve">
-    <value>Der nächste Deltaimport liest Änderungen nach</value>
-  </data>
-  <data name="WatermarkRecordedAt" xml:space="preserve">
-    <value>Erfasst {0}</value>
-  </data>
-  <data name="WatermarkUnreadable" xml:space="preserve">
-    <value>Das erfasste Wasserzeichen konnte nicht gelesen werden. Der nächste Deltaimport liest alle Objekte dieser Partition, wie es ein vollständiger Import tut, und erfasst ein neues.</value>
-  </data>
-  <data name="WatermarkNone" xml:space="preserve">
-    <value>Kein Wasserzeichen erfasst. Der nächste Deltaimport liest alle Objekte dieser Partition, wie es ein vollständiger Import tut, und erfasst eines.</value>
-  </data>
   <data name="RetrieveSchemaIntro" xml:space="preserve">
     <value>Rufen Sie das Schema aus dem verbundenen System ab, um auszuwählen, welche Objekttypen und Attribute Sie mit JIM verwalten möchten.</value>
   </data>
@@ -1538,5 +1526,8 @@
   </data>
   <data name="MatchingLeavePageStay" xml:space="preserve">
     <value>Auf dieser Seite bleiben</value>
+  </data>
+  <data name="PartitionNextDeltaImportReadsEverything" xml:space="preserve">
+    <value>Der nächste Deltaimport dieser Partition liest alle Objekte, nicht nur die geänderten, und kann daher länger dauern als üblich.</value>
   </data>
 </root>

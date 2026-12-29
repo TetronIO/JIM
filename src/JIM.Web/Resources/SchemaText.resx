@@ -66,22 +66,6 @@
     <value>Hundred Milliseconds</value>
     <comment>A DateTime resolution.</comment>
   </data>
-  <data name="WatermarkNextDeltaImportReadsAfter" xml:space="preserve">
-    <value>Next Delta Import reads changes after</value>
-    <comment>Partition scope line: the position a Delta Import reads from. The position follows this text.</comment>
-  </data>
-  <data name="WatermarkRecordedAt" xml:space="preserve">
-    <value>Recorded {0}</value>
-    <comment>Partition scope line: when the watermark was recorded. {0} is a relative time such as '3 hours ago'.</comment>
-  </data>
-  <data name="WatermarkUnreadable" xml:space="preserve">
-    <value>The recorded watermark could not be read. The next Delta Import reads every object in this partition, as a Full Import does, and records a new one.</value>
-    <comment>Partition scope line when the recorded watermark cannot be read.</comment>
-  </data>
-  <data name="WatermarkNone" xml:space="preserve">
-    <value>No watermark recorded. The next Delta Import reads every object in this partition, as a Full Import does, and records one.</value>
-    <comment>Partition scope line when no watermark has been recorded yet.</comment>
-  </data>
   <data name="RetrieveSchemaIntro" xml:space="preserve">
     <value>Retrieve the schema from the Connected System, to be able to select which object types and attributes you want to manage with JIM.</value>
     <comment>Schema tab, before any schema has been retrieved.</comment>
@@ -2048,5 +2032,9 @@
   <data name="MatchingLeavePageStay" xml:space="preserve">
     <value>Stay on This Page</value>
     <comment>Cancelling button of the leave-page message box.</comment>
+  </data>
+  <data name="PartitionNextDeltaImportReadsEverything" xml:space="preserve">
+    <value>The next Delta Import of this partition will read every object, not just what changed, so it may take longer than usual.</value>
+    <comment>Notice under a partition on the Scope tab, shown only when its next Delta Import cannot read just the changes.</comment>
   </data>
 </root>

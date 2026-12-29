@@ -102,14 +102,19 @@ An object in none of the Connected System's partitions keeps the partition JIM a
 
 ## :material-history: Where each partition's next Delta Import starts
 
-Each partition keeps its own Delta Import watermark: the point its next Delta Import reads changes after, recorded by the last import that read it. The Scope tab shows it under each selected partition, so you can tell before a run whether that partition's next Delta Import reads its changes or every object in it:
+Each partition keeps its own Delta Import watermark: the point its next Delta Import reads changes after, recorded by the last import that read it. The next Delta Import of a partition without one reads every object in it, as a Full Import does, and records one.
 
-- **Next Delta Import reads changes after** *position* **· Recorded** *time ago*<br /> JIM holds a watermark for the partition. The position is in the directory's own terms (an Update Sequence Number, an access log time or a change log entry number; [Import Watermarks](import-watermarks.md) lists them), and the time is when an import last recorded it, which it does even when nothing has changed, so it also says when the partition was last read.
-- **No watermark recorded. The next Delta Import reads every object in this partition, as a Full Import does, and records one.**<br /> The partition has never been imported, or its watermark was cleared by deselecting the partition or by [clearing the Connector Space](connector-space.md#clearing-the-connector-space).
+The Scope tab warns you when that is about to happen on a Connected System already in use, since the import may take much longer than usual: **The next Delta Import of this partition will read every object, not just what changed, so it may take longer than usual.** It appears under a selected partition when:
 
-Where the recorded watermark cannot be read, the line says so, and the next Delta Import reads every object in the partition and records a new one. A deselected partition shows none of these. On OpenLDAP and 389 Directory Server, expect the next Delta Import of a partition whose watermark was recorded longer ago than the accesslog's purge age, or the changelog's maximum age, to be refused, asking for a Full Import that reads the partition ([LDAP Connector Delta Import](../connectors/jim-ldap-connector-delta-import.md) explains why); [Service Account Permissions](../connectors/jim-ldap-connector-permissions.md) says how long to keep the log.
+- the partition has been added since the last import, or deselected and selected again;
+- the [Connector Space was cleared](connector-space.md#clearing-the-connector-space), which removes every watermark;
+- the recorded watermark cannot be read.
 
-Automation reads the same: [`Get-JIMConnectedSystemPartition`](../powershell/partitions-and-containers.md#get-jimconnectedsystempartition) and `GET /api/v1/synchronisation/connected-systems/{connectedSystemId}/partitions` return each partition's `deltaImportWatermark`, with its `value` and when it was recorded (`recordedAt`, in UTC), or empty when none is recorded.
+There is no warning for a partition whose next Delta Import reads its changes, nor on a Connected System that has never been imported.
+
+On OpenLDAP and 389 Directory Server, expect the next Delta Import of a partition whose watermark was recorded longer ago than the accesslog's purge age, or the changelog's maximum age, to be refused, asking for a Full Import that reads the partition ([LDAP Connector Delta Import](../connectors/jim-ldap-connector-delta-import.md) explains why); [Service Account Permissions](../connectors/jim-ldap-connector-permissions.md) says how long to keep the log.
+
+To see the watermark itself, open the Activity of the last import that read the partition ([Import Watermarks](import-watermarks.md) explains what it shows), or use automation: [`Get-JIMConnectedSystemPartition`](../powershell/partitions-and-containers.md#get-jimconnectedsystempartition) and `GET /api/v1/synchronisation/connected-systems/{connectedSystemId}/partitions` return each partition's `deltaImportWatermark`, with its `value` and when it was recorded (`recordedAt`, in UTC), or empty when none is recorded.
 
 ## :material-text-box-edit-outline: Stating Container Scope as text (Advanced Mode)
 

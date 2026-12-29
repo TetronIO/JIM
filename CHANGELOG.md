@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 🔄 A Metaverse Object's **Connections** tab now shows when each Connected System Object was **Created** and **Last Updated**. They replace the misleading **Last synchronised**; the REST API and PowerShell likewise return `created` and `lastUpdated` in place of `lastSynchronised`.
 - 🔄 When all of a Metaverse Object's values come from one source, its **Inspect** view now links to that Connected System and Synchronisation Rule.
 - 🔄 A configuration change's Activity now says plainly whether the change has reached existing objects, in a panel naming the Connected System, the synchronisation that applied it and when. The REST API and PowerShell return that run's name as `appliedByActivityName`.
+- 🔄 The **Scope** tab no longer shows each partition's Delta Import position. It now speaks up only when a partition's next Delta Import will read every object instead of just the changes, and so may take longer.
 - 🔄 Tooltips that only repeated the text they were on are gone from the portal. Text cut short still shows in full when you point at it.
 
 ### Fixed
