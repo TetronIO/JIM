@@ -1338,6 +1338,20 @@ a.jim-system-rule-chip-part:focus-visible {
     font-size: 0.875rem;
 }
 
+/* The one-source sentence, with its source as a chip: the words centre on the chip, which clips rather than
+   running past the panel on a narrow screen. */
+.jim-contribution-single {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 6px;
+    min-width: 0;
+}
+
+.jim-contribution-single > .jim-system-rule-chip {
+    max-width: 100%;
+}
+
 /* The bar itself is decorative (aria-hidden on the container); the key below is the accessible control. Thick
    enough to read as a chart rather than a rule line; the 2px gap separates segments of adjacent colours. */
 .jim-contribution-bar {

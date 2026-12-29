@@ -23,8 +23,32 @@
 
     @if (groups.Count <= 1)
     {
+        @* The source is a component rather than text, so the sentence is split where each language puts it. *@
+        var sentence = string.Format(CultureInfo.CurrentCulture, MetaverseText.McbAllValuesFrom, Provenance.Attributes.Count.ToString("N0", CultureInfo.CurrentCulture), "{1}").Split("{1}", 2);
+        var source = groups.Count == 1 ? groups[0].Group : null;
         <div class="jim-contribution-single">
-            @string.Format(CultureInfo.CurrentCulture, MetaverseText.McbAllValuesFrom, Provenance.Attributes.Count.ToString("N0", CultureInfo.CurrentCulture), groups.Count == 1 ? FullSourceLabel(groups[0].Group) : MetaverseText.MaiSourceNotRecorded)
+            <span>@sentence[0]</span>
+            @if (source is { Kind: ValueOriginKind.SynchronisationRule or ValueOriginKind.GeneratedValue, ConnectedSystemName: not null })
+            {
+                @* The object's only source, so unlike a legend item it always names the rule, and links to both. *@
+                <SystemRuleChip ConnectedSystemName="@source.ConnectedSystemName"
+                                ConnectedSystemHref="@(source.ConnectedSystemId is { } systemId ? $"/admin/connected-systems/{systemId}" : null)"
+                                SyncRuleName="@source.SyncRuleName"
+                                SyncRuleHref="@(source.SyncRuleId is { } ruleId ? $"/admin/sync-rules/{ruleId}" : null)"
+                                SyncRuleDeleted="@source.SyncRuleDeleted" />
+                @if (source.Kind == ValueOriginKind.GeneratedValue)
+                {
+                    <span>@ValueOriginGrouping.GeneratedValueLabel</span>
+                }
+            }
+            else
+            {
+                <span>@(source?.Label ?? MetaverseText.MaiSourceNotRecorded)</span>
+            }
+            @if (sentence is [_, { Length: > 0 } afterSource])
+            {
+                <span>@afterSource</span>
+            }
         </div>
     }
     else
@@ -81,29 +105,6 @@
     {
         await OnFilterChanged.InvokeAsync(ActiveFilterKey == key ? null : key);
     }
-
-    /// <summary>
-    /// The single-source collapse sentence's label ("HR · HR Import"): unlike a legend item's compact
-    /// <see cref="ValueOriginGrouping.Group.Label"/>, which elides the rule unless the same system contributes
-    /// through more than one of them, the collapse sentence is the object's ONLY source and always names it in
-    /// full, since there is nothing else on the bar for the rule name to disambiguate against.
-    /// </summary>
-    private static string FullSourceLabel(ValueOriginGrouping.Group group) => group.Kind switch
-    {
-        null => MetaverseText.McbSeveralSources,
-        ValueOriginKind.SetByPerson or ValueOriginKind.SignInClaim or ValueOriginKind.System => group.Label,
-        ValueOriginKind.SynchronisationRule => group.SyncRuleDeleted
-            ? string.Format(CultureInfo.CurrentCulture, MetaverseText.McbRuleDeleted, group.ConnectedSystemName)
-            : group.SyncRuleName != null
-                ? $"{group.ConnectedSystemName} · {group.SyncRuleName}"
-                : group.ConnectedSystemName ?? MetaverseText.MaiSourceNotRecorded,
-        ValueOriginKind.GeneratedValue => group.ConnectedSystemName == null
-            ? ValueOriginGrouping.GeneratedValueLabel
-            : group.SyncRuleName != null
-                ? $"{group.ConnectedSystemName} · {group.SyncRuleName} · {ValueOriginGrouping.GeneratedValueLabel}"
-                : $"{group.ConnectedSystemName} · {ValueOriginGrouping.GeneratedValueLabel}",
-        _ => MetaverseText.MaiSourceNotRecorded
-    };
 
     private static string ColourFor(ValueOriginGrouping.Group group) => ValueOriginGrouping.ColourTokenFor(group);
 }
