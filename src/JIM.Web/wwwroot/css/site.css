@@ -7900,12 +7900,14 @@ td.jim-connection-detail-cell {
     gap: 8px;
 }
 
-/* One rule's scoping, as a tree. */
+/* One rule's scoping, as a tree. A criterion sits as far from the line above it as the content does from the panel's
+   edges; the last one adds no space of its own to the panel's. */
 .jim-scoping-explanation {
+    --jim-scoping-inset: 12px;
     display: flex;
     flex-direction: column;
     gap: 2px;
-    padding: 12px 16px;
+    padding: var(--jim-scoping-inset) 16px;
     background: var(--mud-palette-surface);
     border: 1px solid var(--jim-paper-border-color, var(--mud-palette-lines-default));
     border-radius: var(--jim-container-radius);
@@ -7945,9 +7947,13 @@ td.jim-connection-detail-cell {
     grid-template-columns: 20px minmax(0, 1fr) minmax(8rem, max-content);
     gap: 10px;
     align-items: center;
-    padding: 6px 0;
+    padding: var(--jim-scoping-inset) 0;
     border-top: 1px solid var(--mud-palette-table-lines);
     font-size: 0.875rem;
+}
+
+.jim-scoping-group:last-child > .jim-scoping-criterion:last-child {
+    padding-bottom: 0;
 }
 
 .jim-scoping-criterion-icon {
