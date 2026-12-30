@@ -84,7 +84,13 @@ public class MetaverseObjectConnection
     public int? PendingAttributeChangeCount { get; set; }
 
     /// <summary>
-    /// When the object was last synchronised (its <c>LastUpdated</c> timestamp).
+    /// When JIM created the object (UTC).
     /// </summary>
-    public DateTime? LastSynchronised { get; set; }
+    public DateTime Created { get; set; }
+
+    /// <summary>
+    /// When an import last changed the object (UTC); null when nothing has changed since it was created. A
+    /// synchronisation does not set it.
+    /// </summary>
+    public DateTime? LastUpdated { get; set; }
 }

@@ -142,9 +142,61 @@ public class MvoContributionBarTests : JimComponentTestContext
         {
             Assert.That(cut.Markup, Does.Contain("Where this User gets its values"));
             Assert.That(cut.Markup, Does.Contain("3 attributes"));
-            Assert.That(cut.Find(".jim-contribution-single").TextContent.Trim(), Is.EqualTo("All 3 values from HR · HR Import"));
+            Assert.That(cut.Find(".jim-contribution-single").TextContent.Trim(), Does.StartWith("All 3 values from"));
             Assert.That(cut.FindAll(".jim-contribution-bar"), Is.Empty, "one source needs no bar");
             Assert.That(cut.FindAll(".jim-contribution-legend-item"), Is.Empty, "one source needs no legend to filter by");
+        }
+    }
+
+    [TestCase(ValueOriginKind.SynchronisationRule)]
+    [TestCase(ValueOriginKind.GeneratedValue)]
+    public void ContributionBar_SingleSourceThroughARule_LinksToTheConnectedSystemAndTheRule(ValueOriginKind kind)
+    {
+        var provenance = new MetaverseObjectProvenance { Attributes = [Attribute(1, HrOrigin with { Kind = kind })] };
+
+        var cut = Render<MvoContributionBar>(p => p
+            .Add(c => c.Provenance, provenance)
+            .Add(c => c.ObjectTypeName, "User"));
+
+        var sentence = cut.Find(".jim-contribution-single");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(sentence.QuerySelector("a[href='/admin/connected-systems/1']")?.TextContent, Does.Contain("HR"));
+            Assert.That(sentence.QuerySelector("a[href='/admin/sync-rules/10']")?.TextContent, Does.Contain("HR Import"));
+            Assert.That(sentence.TextContent.Contains(ValueOriginGrouping.GeneratedValueLabel), Is.EqualTo(kind == ValueOriginKind.GeneratedValue));
+        }
+    }
+
+    [Test]
+    public void ContributionBar_SingleSourceWhoseRuleWasDeleted_LinksOnlyToTheConnectedSystem()
+    {
+        var origin = HrOrigin with { SyncRuleId = null, SyncRuleName = null, SyncRuleDeleted = true };
+        var provenance = new MetaverseObjectProvenance { Attributes = [Attribute(1, origin)] };
+
+        var cut = Render<MvoContributionBar>(p => p
+            .Add(c => c.Provenance, provenance)
+            .Add(c => c.ObjectTypeName, "User"));
+
+        Assert.That(cut.FindAll(".jim-contribution-single a").Select(a => a.GetAttribute("href")),
+            Is.EqualTo(new[] { "/admin/connected-systems/1" }));
+    }
+
+    [Test]
+    public void ContributionBar_SingleSourceThatIsNotAConnectedSystem_NamesItWithoutALink()
+    {
+        var provenance = new MetaverseObjectProvenance
+        {
+            Attributes = [Attribute(1, new ValueOrigin { Kind = ValueOriginKind.System })]
+        };
+
+        var cut = Render<MvoContributionBar>(p => p
+            .Add(c => c.Provenance, provenance)
+            .Add(c => c.ObjectTypeName, "User"));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(cut.Find(".jim-contribution-single").TextContent, Does.Contain(ValueOriginGrouping.SystemLabel));
+            Assert.That(cut.FindAll(".jim-contribution-single a"), Is.Empty);
         }
     }
 

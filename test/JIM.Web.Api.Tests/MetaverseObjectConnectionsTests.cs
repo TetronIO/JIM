@@ -102,6 +102,42 @@ public class MetaverseObjectConnectionsTests
         }
     }
 
+    /// <summary>
+    /// An object nothing has changed since it was created has no last updated date, which is what tells it apart from one
+    /// that was updated: its created date is never offered in its place.
+    /// </summary>
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task GetMetaverseObjectConnectionsAsync_JoinedObject_CarriesWhenItWasCreatedAndLastUpdatedAsync(bool updatedSinceCreation)
+    {
+        var mvoId = Guid.NewGuid();
+        var created = new DateTime(2026, 12, 1, 9, 0, 0, DateTimeKind.Utc);
+        DateTime? lastUpdated = updatedSinceCreation ? created.AddDays(3) : null;
+        var cso = BuildCso(5, 12, ConnectedSystemObjectStatus.Normal, ConnectedSystemObjectJoinType.Projected);
+        cso.Created = created;
+        cso.LastUpdated = lastUpdated;
+        _mockConnectedSystemRepo
+            .Setup(r => r.GetConnectedSystemObjectsCoreByMetaverseObjectIdAsync(mvoId))
+            .ReturnsAsync([cso]);
+        _mockMetaverseRepo
+            .Setup(r => r.GetMetaverseObjectHeaderAsync(mvoId))
+            .ReturnsAsync(new MetaverseObjectHeader { Id = mvoId, TypeId = 3, TypeName = "Person", TypePluralName = "People" });
+        _mockConnectedSystemRepo
+            .Setup(r => r.GetSyncRuleHeadersAsync(3, null))
+            .ReturnsAsync((IList<SyncRuleHeader>)[BuildRuleHeader(5, 12, 3, SyncRuleDirection.Import, enabled: true)]);
+        _mockConnectedSystemRepo
+            .Setup(r => r.GetPendingExportsLightweightByConnectedSystemObjectIdsAsync(It.IsAny<IEnumerable<Guid>>()))
+            .ReturnsAsync(new Dictionary<Guid, PendingExport>());
+
+        var result = await _application.Metaverse.GetMetaverseObjectConnectionsAsync(mvoId);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result[0].Created, Is.EqualTo(created));
+            Assert.That(result[0].LastUpdated, Is.EqualTo(lastUpdated));
+        }
+    }
+
     [Test]
     public async Task GetMetaverseObjectConnectionsAsync_DisabledRulesOnly_ReturnsRoleFlagsFalseAsync()
     {

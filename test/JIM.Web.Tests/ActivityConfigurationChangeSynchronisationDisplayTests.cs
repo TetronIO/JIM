@@ -28,6 +28,8 @@ public class ActivityConfigurationChangeSynchronisationDisplayTests : JimCompone
     private const string Line = "[data-testid='jim-change-application-line']";
     private const string LineApplied = "[data-testid='jim-change-application-applied']";
     private const string LineAwaiting = "[data-testid='jim-change-application-awaiting']";
+    private const string LineSystem = "[data-testid='jim-change-application-system']";
+    private const string LineRun = "[data-testid='jim-change-application-run']";
     private const string Prediction = "[data-testid='jim-change-application-prediction']";
     private const string PredictionLine = "[data-testid='jim-change-application-prediction-line']";
 
@@ -182,6 +184,21 @@ public class ActivityConfigurationChangeSynchronisationDisplayTests : JimCompone
     }
 
     [Test]
+    public void ChangeApplication_SeveralObjectTypes_EachSaysWhereItStands()
+    {
+        var cut = RenderChange(Group("user", applied: true), Group("group", applied: false));
+
+        var lines = cut.FindAll(Line);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(lines[0].QuerySelector(LineApplied), Is.Not.Null);
+            Assert.That(lines[0].TextContent, Does.Contain("user"));
+            Assert.That(lines[1].QuerySelector(LineAwaiting), Is.Not.Null);
+            Assert.That(lines[1].TextContent, Does.Contain("group"));
+        }
+    }
+
+    [Test]
     public void ChangeApplication_Applied_LinksTheRunThatAppliedIt()
     {
         var runId = Guid.NewGuid();
@@ -190,7 +207,9 @@ public class ActivityConfigurationChangeSynchronisationDisplayTests : JimCompone
         {
             Assert.That(cut.FindAll(LineApplied), Has.Count.EqualTo(1));
             Assert.That(cut.FindAll(LineAwaiting), Is.Empty);
-            Assert.That(cut.Find($"{LineApplied} a").GetAttribute("href"), Is.EqualTo($"/activity/{runId}"));
+            Assert.That(cut.Find($"{LineRun} a").GetAttribute("href"), Is.EqualTo($"/activity/{runId}"));
+            Assert.That(cut.Find($"{LineRun} a").TextContent, Does.Contain("Delta Sync"), "the run is named, not called a synchronisation");
+            Assert.That(cut.Find($"{LineSystem} a").GetAttribute("href"), Is.EqualTo("/admin/connected-systems/3"));
         }
     }
 
@@ -202,7 +221,7 @@ public class ActivityConfigurationChangeSynchronisationDisplayTests : JimCompone
         using (Assert.EnterMultipleScope())
         {
             Assert.That(cut.FindAll(LineApplied), Has.Count.EqualTo(1));
-            Assert.That(cut.FindAll($"{LineApplied} a"), Is.Empty, "nothing to link once the run's Activity has been removed");
+            Assert.That(cut.FindAll(LineRun), Is.Empty, "nothing to name or link once the run's Activity has been removed");
         }
     }
 
@@ -215,7 +234,8 @@ public class ActivityConfigurationChangeSynchronisationDisplayTests : JimCompone
         {
             Assert.That(cut.FindAll(LineAwaiting), Has.Count.EqualTo(1));
             Assert.That(cut.FindAll(LineApplied), Is.Empty);
-            Assert.That(cut.Find($"{LineAwaiting} a").GetAttribute("href"), Is.EqualTo("/admin/connected-systems/3"));
+            Assert.That(cut.FindAll(LineRun), Is.Empty);
+            Assert.That(cut.Find($"{LineSystem} a").GetAttribute("href"), Is.EqualTo("/admin/connected-systems/3"));
         }
     }
 
@@ -308,6 +328,7 @@ public class ActivityConfigurationChangeSynchronisationDisplayTests : JimCompone
             ConfigurationChangeActivityId = Guid.NewGuid(),
             RequestedAt = DateTime.UtcNow.AddHours(-1).AddMinutes(i),
             ClaimedByActivityId = applied ? appliedBy : null,
+            ClaimedByActivityName = applied && appliedBy.HasValue ? "Delta Sync" : null,
             AppliedAt = applied ? DateTime.UtcNow.AddMinutes(-5) : null,
             InitiatedByType = ActivityInitiatorType.System,
             InitiatedByName = "System"

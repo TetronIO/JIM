@@ -44,8 +44,8 @@ public class SystemRuleChipTests : JimComponentTestContext
         {
             Assert.That(cut.FindAll("a"), Is.Empty);
             Assert.That(cut.FindAll(".jim-object-chip-name").Select(n => n.TextContent), Is.EqualTo(new[] { "HR", "HR Import Users" }));
-            Assert.That(cut.Find(".jim-system-rule-chip").GetAttribute("title"),
-                Is.EqualTo("Connected System: HR. Synchronisation Rule: HR Import Users"));
+            // Each half's title is its own name, which the browser shows only while the name is clipped or hidden.
+            Assert.That(cut.FindAll(".jim-system-rule-chip-part").Select(h => h.GetAttribute("title")), Is.EqualTo(new[] { "HR", "HR Import Users" }));
         }
     }
 

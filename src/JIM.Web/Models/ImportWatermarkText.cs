@@ -7,8 +7,7 @@ using JIM.Models.Staging;
 namespace JIM.Web.Models;
 
 /// <summary>
-/// How the portal writes a position a Connector describes in one of its import watermarks, so an Activity's read range
-/// and a partition's current watermark read alike.
+/// How the portal writes a position a Connector describes in one of its import watermarks.
 /// </summary>
 public static class ImportWatermarkText
 {
@@ -20,12 +19,4 @@ public static class ImportWatermarkText
         ?? point.Time?.ToLocalTime().ToFriendlyDate()
         ?? point.Text
         ?? string.Empty;
-
-    /// <summary>
-    /// Every position a description holds, each followed by what it counts in, as in "48,213 (Update Sequence Number)";
-    /// a position scoped within the watermark (an Object Type, a source) is prefixed with its scope.
-    /// </summary>
-    public static string Positions(ImportWatermarkDescription description) =>
-        string.Join("; ", description.Points.Select(point =>
-            point.Scope == null ? $"{Value(point)} ({description.Kind})" : $"{point.Scope}: {Value(point)} ({description.Kind})"));
 }

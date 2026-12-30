@@ -719,7 +719,7 @@ public class ActivitiesControllerTests
                     Id = 1, ConnectedSystemId = 3, ConnectedSystemName = "HR", ConnectedSystemObjectTypeId = 7, ObjectTypeName = "user",
                     Reason = "HR Inbound: Scope changed", RequestedAt = DateTime.UtcNow.AddHours(-1), ConfigurationChangeActivityId = activityId,
                     InitiatedByType = ActivityInitiatorType.User, InitiatedByName = "Alice Adams",
-                    ClaimedByActivityId = runId, AppliedAt = appliedAt
+                    ClaimedByActivityId = runId, ClaimedByActivityName = "Delta Sync", AppliedAt = appliedAt
                 },
                 new ConfigurationChangeSynchronisationSummary
                 {
@@ -737,6 +737,8 @@ public class ActivitiesControllerTests
             Assert.That(types["user"].IsApplied, Is.True);
             Assert.That(types["user"].AppliedAt, Is.EqualTo(appliedAt));
             Assert.That(types["user"].AppliedByActivityId, Is.EqualTo(runId));
+            Assert.That(types["user"].AppliedByActivityName, Is.EqualTo("Delta Sync"));
+            Assert.That(types["group"].AppliedByActivityName, Is.Null);
             Assert.That(types["user"].Changes.Single().InitiatedByName, Is.EqualTo("Alice Adams"));
             Assert.That(types["user"].ObjectCount, Is.Null, "a configuration change Activity processes no objects");
             Assert.That(types["group"].IsApplied, Is.False);

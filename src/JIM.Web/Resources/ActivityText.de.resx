@@ -213,17 +213,11 @@
   <data name="ActivityConsequenceItem" xml:space="preserve">
     <value>{0}: {1}</value>
   </data>
-  <data name="ActivityInitiatorScheduleTooltip" xml:space="preserve">
-    <value>Zeitplan: {0}</value>
-  </data>
   <data name="ActivityInitiatorSystem" xml:space="preserve">
     <value>System</value>
   </data>
   <data name="ActivityInitiatorApiKey" xml:space="preserve">
     <value>API-Schlüssel</value>
-  </data>
-  <data name="ActivityInitiatorApiKeyNamed" xml:space="preserve">
-    <value>API-Schlüssel: {0}</value>
   </data>
   <data name="ActivityInitiatorAnonymous" xml:space="preserve">
     <value>Anonym</value>
@@ -1848,26 +1842,11 @@
   <data name="ActivityProcessedDeltaProcessed" xml:space="preserve">
     <value>Eine Deltasynchronisierung verarbeitet nur geänderte Objekte. Diese hat außerdem alle {0}{1}-Objekte verarbeitet, weil die folgenden Änderungen vor ihrem Start vorgenommen wurden:</value>
   </data>
-  <data name="ActivityApplyingThisChange" xml:space="preserve">
-    <value>Anwendung dieser Änderung</value>
-  </data>
-  <data name="ActivityAppliedBy" xml:space="preserve">
-    <value>Angewendet durch</value>
-  </data>
-  <data name="ActivityApplySyncName" xml:space="preserve">
-    <value>Synchronisierung</value>
-  </data>
-  <data name="ActivityAppliedBySynchronisation" xml:space="preserve">
-    <value>eine Synchronisierung{0}</value>
-  </data>
   <data name="ActivityPredictionNote" xml:space="preserve">
     <value>Was die Vorschau vorhergesagt hat und was die Synchronisierung getan hat. Die tatsächliche Zahl enthält Objekte dieses Typs, die sich seit der Vorschau aus anderen Gründen geändert haben.</value>
   </data>
   <data name="ActivityPredictionLine" xml:space="preserve">
     <value>{0}: vorhergesagt {1}, tatsächlich {2}</value>
-  </data>
-  <data name="ActivityAwaitingNextSynchronisation" xml:space="preserve">
-    <value>Wartet auf die nächste Synchronisierung von</value>
   </data>
   <data name="ActivityOpenMetaverseObject" xml:space="preserve">
     <value>Metaverse-Objekt öffnen</value>
@@ -1994,5 +1973,26 @@
   </data>
   <data name="ActivityExecutionItemNeutralPlural" xml:space="preserve">
     <value>Ausführungselemente</value>
+  </data>
+  <data name="ActivityEffectHeading" xml:space="preserve">
+    <value>Auswirkung auf vorhandene Objekte</value>
+  </data>
+  <data name="ActivityEffectApplied" xml:space="preserve">
+    <value>Angewendet</value>
+  </data>
+  <data name="ActivityEffectAppliedIntro" xml:space="preserve">
+    <value>Seit dem Speichern dieser Änderung hat eine Synchronisierung alle Objekte vom Typ {0} in {1} verarbeitet. Die Änderung ist damit wirksam.</value>
+  </data>
+  <data name="ActivityEffectAwaitingIntro" xml:space="preserve">
+    <value>Die nächste Synchronisierung von {1} verarbeitet alle Objekte vom Typ {0} und wendet diese Änderung an.</value>
+  </data>
+  <data name="ActivityFieldAppliedBy" xml:space="preserve">
+    <value>Angewendet durch:</value>
+  </data>
+  <data name="ActivityFieldApplied" xml:space="preserve">
+    <value>Angewendet:</value>
+  </data>
+  <data name="ActivityEffectSystem" xml:space="preserve">
+    <value>Verbundenes System:</value>
   </data>
 </root>

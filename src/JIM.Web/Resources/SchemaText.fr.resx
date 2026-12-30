@@ -53,18 +53,6 @@
   <data name="ResolutionHundredMilliseconds" xml:space="preserve">
     <value>Cent millisecondes</value>
   </data>
-  <data name="WatermarkNextDeltaImportReadsAfter" xml:space="preserve">
-    <value>La prochaine importation delta lit les modifications postérieures à</value>
-  </data>
-  <data name="WatermarkRecordedAt" xml:space="preserve">
-    <value>Enregistré {0}</value>
-  </data>
-  <data name="WatermarkUnreadable" xml:space="preserve">
-    <value>La marque de progression enregistrée n’a pas pu être lue. La prochaine importation delta lit chaque objet de cette partition, comme le fait une importation complète, et en enregistre une nouvelle.</value>
-  </data>
-  <data name="WatermarkNone" xml:space="preserve">
-    <value>Aucune marque de progression enregistrée. La prochaine importation delta lit chaque objet de cette partition, comme le fait une importation complète, et en enregistre une.</value>
-  </data>
   <data name="RetrieveSchemaIntro" xml:space="preserve">
     <value>Récupérez le schéma du système connecté pour pouvoir choisir les types d’objets et les attributs que vous voulez gérer avec JIM.</value>
   </data>
@@ -1540,5 +1528,8 @@
   </data>
   <data name="MatchingLeavePageStay" xml:space="preserve">
     <value>Rester sur cette page</value>
+  </data>
+  <data name="PartitionNextDeltaImportReadsEverything" xml:space="preserve">
+    <value>La prochaine importation delta de cette partition lira tous les objets, pas seulement ceux qui ont changé, et peut donc durer plus longtemps que d’habitude.</value>
   </data>
 </root>

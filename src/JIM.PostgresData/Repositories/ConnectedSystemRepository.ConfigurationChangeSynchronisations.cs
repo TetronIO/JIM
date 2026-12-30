@@ -71,14 +71,17 @@ public partial class ConnectedSystemRepository
             .ToListAsync();
     }
 
-    // The rows with the names needed to read them: the Object Type, the Connected System, and who saved the change. The
-    // Activity is a left join, because the row outlives it (history retention clears the reference rather than the row).
+    // The rows with the names needed to read them: the Object Type, the Connected System, who saved the change, and the
+    // run that claimed it. Both Activities are left joins, because the row outlives them (history retention clears the
+    // reference rather than the row).
     private IQueryable<ConfigurationChangeSynchronisationSummary> SummariseConfigurationChanges(IQueryable<ConfigurationChangeSynchronisation> changes) =>
         from change in changes
         join objectType in Repository.Database.ConnectedSystemObjectTypes on change.ConnectedSystemObjectTypeId equals objectType.Id
         join system in Repository.Database.ConnectedSystems on change.ConnectedSystemId equals system.Id
         join activity in Repository.Database.Activities on change.ConfigurationChangeActivityId equals (Guid?)activity.Id into activities
         from activity in activities.DefaultIfEmpty()
+        join run in Repository.Database.Activities on change.ClaimedByActivityId equals (Guid?)run.Id into runs
+        from run in runs.DefaultIfEmpty()
         select new ConfigurationChangeSynchronisationSummary
         {
             Id = change.Id,
@@ -91,6 +94,7 @@ public partial class ConnectedSystemRepository
             ConfigurationChangeActivityId = change.ConfigurationChangeActivityId,
             SyncRuleId = change.SyncRuleId,
             ClaimedByActivityId = change.ClaimedByActivityId,
+            ClaimedByActivityName = run == null ? null : run.TargetName,
             AppliedAt = change.AppliedAt,
             InitiatedByType = activity == null ? (ActivityInitiatorType?)null : activity.InitiatedByType,
             InitiatedById = activity == null ? null : activity.InitiatedById,

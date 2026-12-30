@@ -107,17 +107,8 @@
   <data name="ActivityProcessedDeltaProcessed" xml:space="preserve">
     <value>A Delta Synchronization processes changed objects only. This one also processed all {0}{1} objects, because the following changes were made before it started:</value>
   </data>
-  <data name="ActivityApplySyncName" xml:space="preserve">
-    <value>Synchronization</value>
-  </data>
-  <data name="ActivityAppliedBySynchronisation" xml:space="preserve">
-    <value>a synchronization{0}</value>
-  </data>
   <data name="ActivityPredictionNote" xml:space="preserve">
     <value>What the preview predicted, and what the synchronization did. The actual count includes objects of this type that changed for other reasons since the preview.</value>
-  </data>
-  <data name="ActivityAwaitingNextSynchronisation" xml:space="preserve">
-    <value>Awaiting the next synchronization of</value>
   </data>
   <data name="ActivityConfigPriorityNoteBefore" xml:space="preserve">
     <value>Attribute Priority changes are not shown here; priority is stored on the contributing Synchronization Rules. Find them on the</value>
@@ -133,5 +124,11 @@
   </data>
   <data name="ActivityWordingSyncRuleDeletionNoChange" xml:space="preserve">
     <value>Deleting this Synchronization Rule would change nothing for any object: no Metaverse Object or Connected System Object would lose or change a value, no queued change would be withdrawn, and nothing would be exported. Only the rule itself is removed.</value>
+  </data>
+  <data name="ActivityEffectAppliedIntro" xml:space="preserve">
+    <value>A synchronization has processed every {0} object in {1} since this change was saved, so the change is in effect.</value>
+  </data>
+  <data name="ActivityEffectAwaitingIntro" xml:space="preserve">
+    <value>The next synchronization of {1} will process every {0} object and apply this change.</value>
   </data>
 </root>

@@ -8,17 +8,14 @@
 
 @if (Kind == AttributeChipKind.Expression)
 {
-    <MudTooltip Text="@Expression" Arrow="true" Placement="Placement.Top">
-        @* i18n: exempt - CSS class names, not text *@
-        <MudChip T="string" Size="Size.Medium" Class="@($"jim-expr-chip {Class}")">
-            <AvatarContent>
-                <MudAvatar Color="Color.Secondary">Ex</MudAvatar>
-            </AvatarContent>
-            <ChildContent>
-                <span class="jim-expr-syntax">@((MarkupString)Helpers.HighlightExpression(Expression ?? string.Empty))</span>
-            </ChildContent>
-        </MudChip>
-    </MudTooltip>
+    @if (string.IsNullOrEmpty(Tooltip))
+    {
+        @ExpressionChip
+    }
+    else
+    {
+        <MudTooltip Text="@Tooltip" Arrow="true" Placement="Placement.Top">@ExpressionChip</MudTooltip>
+    }
 }
 else
 {
@@ -48,15 +45,16 @@ else
     public string? Name { get; set; }
 
     /// <summary>
-    /// The expression text, for <see cref="AttributeChipKind.Expression"/>. Rendered with syntax highlighting and
-    /// repeated verbatim in the tooltip, since highlighting can make a long expression harder to read at chip size.
+    /// The expression text, for <see cref="AttributeChipKind.Expression"/>. Rendered with syntax highlighting. It is
+    /// the chip's title too, which shows only while the chip clips it (jimRedundantTitles in interop.js).
     /// </summary>
     [Parameter]
     public string? Expression { get; set; }
 
     /// <summary>
     /// Optional tooltip. Defaults to naming the side the attribute belongs to, which is the fact the avatar is
-    /// abbreviating; pass a richer one (data type, plurality) where the call site knows it.
+    /// abbreviating; pass a richer one (data type, plurality) where the call site knows it. An expression has no
+    /// default.
     /// </summary>
     [Parameter]
     public string? Tooltip { get; set; }
@@ -75,4 +73,15 @@ else
 
     private string EffectiveTooltip => Tooltip ??
         (Kind == AttributeChipKind.Metaverse ? MetaverseText.AcMetaverseAttribute : MetaverseText.AcConnectedSystemAttribute);
+
+    private RenderFragment ExpressionChip =>
+        // i18n: exempt - CSS class names, not text
+        @<MudChip T="string" Size="Size.Medium" Class="@($"jim-expr-chip {Class}")" title="@Expression">
+            <AvatarContent>
+                <MudAvatar Color="Color.Secondary">Ex</MudAvatar>
+            </AvatarContent>
+            <ChildContent>
+                <span class="jim-expr-syntax">@((MarkupString)Helpers.HighlightExpression(Expression ?? string.Empty))</span>
+            </ChildContent>
+        </MudChip>;
 }

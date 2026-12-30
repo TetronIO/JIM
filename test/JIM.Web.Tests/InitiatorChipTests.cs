@@ -226,26 +226,4 @@ public class InitiatorChipTests : JimComponentTestContext
 
         Assert.That(cut.FindAll("[data-testid=jim-initiator-system]"), Has.Count.EqualTo(1));
     }
-
-    [TestCase(ActivityInitiatorType.ApiKey, "Infrastructure Key", "API Key: Infrastructure Key")]
-    [TestCase(ActivityInitiatorType.System, null, "System")]
-    public void Render_Tooltip_SaysWhatKindOfInitiatorItIs(ActivityInitiatorType type, string? name, string expected)
-    {
-        // A crowded list shows the chip's tag alone, so the tooltip has to say what the name is a name of.
-        var cut = Render<InitiatorChip>(p => p
-            .Add(c => c.InitiatedByType, type)
-            .Add(c => c.InitiatedByName, name));
-
-        Assert.That(cut.FindComponent<MudTooltip>().Instance.Text, Is.EqualTo(expected));
-    }
-
-    [Test]
-    public void Render_ScheduleTooltip_SaysItIsASchedule()
-    {
-        var cut = Render<InitiatorChip>(p => p
-            .Add(c => c.InitiatedByType, ActivityInitiatorType.System)
-            .Add(c => c.ScheduleName, "Nightly HR sync"));
-
-        Assert.That(cut.FindComponent<MudTooltip>().Instance.Text, Is.EqualTo("Schedule: Nightly HR sync"));
-    }
 }

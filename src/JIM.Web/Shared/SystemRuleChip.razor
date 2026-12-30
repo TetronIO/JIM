@@ -6,31 +6,32 @@
 @* as one route rather than two objects that happen to sit side by side. Built from the same tokens as          *@
 @* ObjectChip (.jim-object-chip, its glyphs and name clipping) so the two can never drift apart visually.       *@
 @* Each half links on its own where an href is given, and each hovers on its own, so it is always clear which  *@
-@* of the two a click will open. When space runs short the rule's name gives way first.                       *@
+@* of the two a click will open. When space runs short the rule's name gives way first, and each half's title  *@
+@* (its own name) shows only then: see jimRedundantTitles in interop.js.                                       *@
 
 @using System.Globalization
-<span class="jim-object-chip jim-system-rule-chip @Class" title="@Title">
+<span class="jim-object-chip jim-system-rule-chip @Class">
     @if (!string.IsNullOrEmpty(ConnectedSystemHref))
     {
-        <a href="@ConnectedSystemHref" class="jim-system-rule-chip-part jim-system-rule-chip-system" aria-label="@string.Format(CultureInfo.CurrentCulture, MetaverseText.SrcAriaSystem, ConnectedSystemName)">@SystemPart</a>
+        <a href="@ConnectedSystemHref" class="jim-system-rule-chip-part jim-system-rule-chip-system" title="@ConnectedSystemName" aria-label="@string.Format(CultureInfo.CurrentCulture, MetaverseText.SrcAriaSystem, ConnectedSystemName)">@SystemPart</a>
     }
     else
     {
-        <span class="jim-system-rule-chip-part jim-system-rule-chip-system">@SystemPart</span>
+        <span class="jim-system-rule-chip-part jim-system-rule-chip-system" title="@ConnectedSystemName">@SystemPart</span>
     }
     @if (SyncRuleDeleted)
     {
-        <span class="jim-system-rule-chip-part jim-system-rule-chip-rule jim-system-rule-chip-deleted">@RulePart(MetaverseText.VogRuleDeleted)</span>
+        <span class="jim-system-rule-chip-part jim-system-rule-chip-rule jim-system-rule-chip-deleted" title="@MetaverseText.VogRuleDeleted">@RulePart(MetaverseText.VogRuleDeleted)</span>
     }
     else if (!string.IsNullOrEmpty(SyncRuleName))
     {
         @if (!string.IsNullOrEmpty(SyncRuleHref))
         {
-            <a href="@SyncRuleHref" class="jim-system-rule-chip-part jim-system-rule-chip-rule" aria-label="@string.Format(CultureInfo.CurrentCulture, MetaverseText.SrcAriaRule, SyncRuleName)">@RulePart(SyncRuleName)</a>
+            <a href="@SyncRuleHref" class="jim-system-rule-chip-part jim-system-rule-chip-rule" title="@SyncRuleName" aria-label="@string.Format(CultureInfo.CurrentCulture, MetaverseText.SrcAriaRule, SyncRuleName)">@RulePart(SyncRuleName)</a>
         }
         else
         {
-            <span class="jim-system-rule-chip-part jim-system-rule-chip-rule">@RulePart(SyncRuleName)</span>
+            <span class="jim-system-rule-chip-part jim-system-rule-chip-rule" title="@SyncRuleName">@RulePart(SyncRuleName)</span>
         }
     }
 </span>
@@ -62,19 +63,6 @@
     /// <summary>The call site's surrounding geometry only (for example <c>ma-0</c>); never a restyle.</summary>
     [Parameter]
     public string? Class { get; set; }
-
-    private string Title
-    {
-        get
-        {
-            var system = string.Format(CultureInfo.CurrentCulture, MetaverseText.SrcTitleSystem, ConnectedSystemName);
-            if (SyncRuleDeleted)
-                return string.Format(CultureInfo.CurrentCulture, MetaverseText.SrcTitleRuleDeleted, system);
-            return string.IsNullOrEmpty(SyncRuleName)
-                ? system
-                : string.Format(CultureInfo.CurrentCulture, MetaverseText.SrcTitleRule, system, SyncRuleName);
-        }
-    }
 
     private RenderFragment SystemPart => @<text>
         <span class="jim-object-chip-glyph sys" aria-hidden="true" title="@MetaverseText.MvcConnectedSystem">CS</span>

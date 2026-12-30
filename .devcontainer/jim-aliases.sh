@@ -8,7 +8,12 @@
 unset GITHUB_TOKEN
 
 # Help - list all jim aliases
-alias jim='echo "JIM Development Aliases:
+# A quoted heredoc, not a quoted alias: an apostrophe in the text ended the alias's quotes early, so sourcing this
+# file a second time ran jim-reset-all and wiped the stack.
+unalias jim 2>/dev/null || true
+jim() {
+  cat <<'JIM_HELP'
+JIM Development Aliases:
 
 .NET Local Development:
   jim-compile        - dotnet build JIM.sln
@@ -78,7 +83,8 @@ Tooling:
 
 Help:
   jim                - Show this help message
-"'
+JIM_HELP
+}
 
 # Developer setup
 # Resolve the signing script path dynamically so the aliases work from any

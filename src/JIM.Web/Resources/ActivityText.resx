@@ -282,10 +282,6 @@
     <value>{0}: {1}</value>
     <comment>A destructive consequence line: {0} is the item's label, {1} what it does</comment>
   </data>
-  <data name="ActivityInitiatorScheduleTooltip" xml:space="preserve">
-    <value>Schedule: {0}</value>
-    <comment>Tooltip on a Schedule who-initiated chip; {0} is the Schedule's name</comment>
-  </data>
   <data name="ActivityInitiatorSystem" xml:space="preserve">
     <value>System</value>
     <comment>Name on the chip for JIM itself as the initiator</comment>
@@ -293,10 +289,6 @@
   <data name="ActivityInitiatorApiKey" xml:space="preserve">
     <value>API Key</value>
     <comment>Name on the chip for an API key with no name recorded</comment>
-  </data>
-  <data name="ActivityInitiatorApiKeyNamed" xml:space="preserve">
-    <value>API Key: {0}</value>
-    <comment>Tooltip on an API key chip; {0} is the key's name</comment>
   </data>
   <data name="ActivityInitiatorAnonymous" xml:space="preserve">
     <value>Anonymous</value>
@@ -2462,22 +2454,6 @@
     <value>A Delta Synchronisation processes changed objects only. This one also processed all {0}{1} objects, because the following changes were made before it started:</value>
     <comment>Introduction to the changes a finished Delta Synchronisation processed in full; {0} and {1} as above</comment>
   </data>
-  <data name="ActivityApplyingThisChange" xml:space="preserve">
-    <value>Applying this change</value>
-    <comment>Heading of the section saying what became of a configuration change</comment>
-  </data>
-  <data name="ActivityAppliedBy" xml:space="preserve">
-    <value>Applied by</value>
-    <comment>Lead-in before the synchronisation that applied a configuration change</comment>
-  </data>
-  <data name="ActivityApplySyncName" xml:space="preserve">
-    <value>Synchronisation</value>
-    <comment>Name of the link to the run that applied a configuration change</comment>
-  </data>
-  <data name="ActivityAppliedBySynchronisation" xml:space="preserve">
-    <value>a synchronisation{0}</value>
-    <comment>Applied by a synchronisation with no link; {0} is the date, with its leading comma, or nothing</comment>
-  </data>
   <data name="ActivityPredictionNote" xml:space="preserve">
     <value>What the preview predicted, and what the synchronisation did. The actual count includes objects of this type that changed for other reasons since the preview.</value>
     <comment>Note above a comparison of a preview's prediction with what the synchronisation did</comment>
@@ -2485,10 +2461,6 @@
   <data name="ActivityPredictionLine" xml:space="preserve">
     <value>{0}: predicted {1}, actual {2}</value>
     <comment>One line of a prediction comparison; {0} the outcome, {1} the predicted count, {2} the actual count</comment>
-  </data>
-  <data name="ActivityAwaitingNextSynchronisation" xml:space="preserve">
-    <value>Awaiting the next synchronisation of</value>
-    <comment>Lead-in before the Connected System a configuration change is waiting on; followed by the system's name</comment>
   </data>
   <data name="ActivityOpenMetaverseObject" xml:space="preserve">
     <value>Open Metaverse Object</value>
@@ -2657,5 +2629,33 @@
   <data name="ActivityExecutionItemNeutralPlural" xml:space="preserve">
     <value>Execution Items</value>
     <comment>Plural name of Execution Items recorded by an Activity that is not a run, used in the grid's count</comment>
+  </data>
+  <data name="ActivityEffectHeading" xml:space="preserve">
+    <value>Effect on existing objects</value>
+    <comment>Heading of the panel saying whether a configuration change has reached existing objects yet</comment>
+  </data>
+  <data name="ActivityEffectApplied" xml:space="preserve">
+    <value>Applied</value>
+    <comment>Status chip: a synchronisation has applied this configuration change (French agrees with modification)</comment>
+  </data>
+  <data name="ActivityEffectAppliedIntro" xml:space="preserve">
+    <value>A synchronisation has processed every {0} object in {1} since this change was saved, so the change is in effect.</value>
+    <comment>{0} is the Object Type's name and {1} the Connected System's, both shown as inline code</comment>
+  </data>
+  <data name="ActivityEffectAwaitingIntro" xml:space="preserve">
+    <value>The next synchronisation of {1} will process every {0} object and apply this change.</value>
+    <comment>{0} is the Object Type's name and {1} the Connected System's, both shown as inline code</comment>
+  </data>
+  <data name="ActivityFieldAppliedBy" xml:space="preserve">
+    <value>Applied by:</value>
+    <comment>Label before the synchronisation run that applied a configuration change</comment>
+  </data>
+  <data name="ActivityFieldApplied" xml:space="preserve">
+    <value>Applied:</value>
+    <comment>Label before when a configuration change was applied</comment>
+  </data>
+  <data name="ActivityEffectSystem" xml:space="preserve">
+    <value>Connected System:</value>
+    <comment>Label before the Connected System whose synchronisation applies a configuration change</comment>
   </data>
 </root>

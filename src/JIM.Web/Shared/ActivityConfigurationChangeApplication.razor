@@ -1,67 +1,90 @@
+@using System.Globalization
 @using JIM.Models.Staging.DTOs
 
 @* Copyright (c) Tetron Limited. All rights reserved. *@
 @* Licensed under the Tetron Commercial License. See LICENSE file in the project root. *@
 
 @* What became of a configuration change that makes a Connected System's synchronisation process a whole Object Type
-   (#2615), on the Activity that saved it: one line per type, saying that a synchronisation has applied it (linking the run,
-   with when) or that it is awaiting the next synchronisation of the Connected System (linking the system). Nothing for an
-   Activity that saved no such change. *@
+   (#2615), on the Activity that saved it. Saving such a change reaches no existing object by itself, so this panel answers
+   whether it has taken effect yet: a status chip, a sentence saying why, and the Connected System, run and time. A change
+   affecting several Object Types has one block per type, each with its own chip; with one, the chip sits by the heading.
+   Nothing for an Activity that saved no such change. *@
 @if (Groups.Count > 0)
 {
-    <div class="jim-line-stack">
-    <MudText Typo="Typo.h5">@ActivityText.ActivityApplyingThisChange</MudText>
-    <MudStack Spacing="1" data-testid="jim-change-application">
-        @foreach (var group in Groups)
-        {
-            @* A div rather than the paragraph MudText renders by default: the object chip is a block inside. *@
-            <MudText Typo="Typo.body1" HtmlTag="div" @key="group.ConnectedSystemObjectTypeId" data-testid="jim-change-application-line">
-                <strong>@group.ObjectTypeName</strong>:
-                @if (group.IsApplied)
-                {
-                    @* Composed here so the comma sits tight against what it follows. *@
-                    var appliedAt = group.AppliedAt;
-                    var appliedSuffix = appliedAt is { } applied ? $", {applied.ToLocalTime().ToFriendlyDate()}" : string.Empty;
-                    <span data-testid="jim-change-application-applied">
-                        @ActivityText.ActivityAppliedBy
-                        @if (group.AppliedByActivityId is { } runId)
-                        {
-                            <ObjectChip Kind="ObjectChipKind.Activity" Name="@ActivityText.ActivityApplySyncName" Href="@($"/activity/{runId}")" Class="ma-0" />@appliedSuffix
-                        }
-                        else
-                        {
-                            @string.Format(System.Globalization.CultureInfo.CurrentCulture, ActivityText.ActivityAppliedBySynchronisation, appliedSuffix)
-                        }
-                    </span>
-                    @if (group.PredictionComparison is { } comparison)
-                    {
-                        @* Present only where the preview and the run count the same thing for the same objects (#2618), so
-                           a number here is never a different measure from the one beside it. *@
-                        @* spacing: exempt - a 4px offset for an indented note that follows inline mixed content inside one line of text, so it cannot sit in a stack; not a gap between blocks *@
-                        <div class="mt-1 ml-4" data-testid="jim-change-application-prediction">
-                            <MudText Typo="Typo.body2" Color="Color.Secondary">
-                                @ActivityText.ActivityPredictionNote
-                            </MudText>
-                            @foreach (var line in comparison.Lines)
-                            {
-                                <MudText Typo="Typo.body2" @key="line.Outcome" data-testid="jim-change-application-prediction-line">
-                                    @string.Format(System.Globalization.CultureInfo.CurrentCulture, ActivityText.ActivityPredictionLine, Helpers.GetOutcomeTypePlainName(line.Outcome), line.Predicted.ToString("N0", System.Globalization.CultureInfo.CurrentCulture), line.Actual.ToString("N0", System.Globalization.CultureInfo.CurrentCulture))
-                                </MudText>
-                            }
+    <MudPaper Class="pa-4" Outlined="true" data-testid="jim-change-application">
+        <SectionStack>
+            @if (Groups.Count > 1)
+            {
+                <MudText Typo="Typo.h5">@ActivityText.ActivityEffectHeading</MudText>
+            }
+            @foreach (var group in Groups)
+            {
+                <div @key="group.ConnectedSystemObjectTypeId" data-testid="jim-change-application-line">
+                    <SectionStack>
+                        <div class="jim-line-stack">
+                            <div class="d-flex align-center flex-wrap gap-3">
+                                @if (Groups.Count == 1)
+                                {
+                                    <MudText Typo="Typo.h5">@ActivityText.ActivityEffectHeading</MudText>
+                                }
+                                else
+                                {
+                                    <MudText Typo="Typo.h6">@group.ObjectTypeName</MudText>
+                                }
+                                @if (group.IsApplied)
+                                {
+                                    <MudChip T="string" Variant="Variant.Text" Color="Color.Success" Class="ma-0" data-testid="jim-change-application-applied">@ActivityText.ActivityEffectApplied</MudChip>
+                                }
+                                else
+                                {
+                                    <MudChip T="string" Variant="Variant.Text" Color="Color.Info" Class="ma-0" data-testid="jim-change-application-awaiting">@SyncRuleText.IdentityAwaitingChip</MudChip>
+                                }
+                            </div>
+                            <MudText Typo="Typo.body1">@InlineCode.Format(group.IsApplied ? ActivityText.ActivityEffectAppliedIntro : ActivityText.ActivityEffectAwaitingIntro, group.ObjectTypeName, group.ConnectedSystemName)</MudText>
                         </div>
-                    }
-                }
-                else
-                {
-                    <span data-testid="jim-change-application-awaiting">
-                        @ActivityText.ActivityAwaitingNextSynchronisation
-                        <MudLink Href="@($"/admin/connected-systems/{group.ConnectedSystemId}")">@group.ConnectedSystemName</MudLink>
-                    </span>
-                }
-            </MudText>
-        }
-    </MudStack>
-    </div>
+                        <div>
+                            <MudGrid Spacing="4">
+                                <MudItem xs="12" sm="6" md="4" data-testid="jim-change-application-system">
+                                    <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityEffectSystem</MudText>
+                                    @* A div rather than the paragraph MudText renders by default: the object chip is a block inside. *@
+                                    <MudText HtmlTag="div"><ObjectChip Kind="ObjectChipKind.ConnectedSystem" Name="@group.ConnectedSystemName" Href="@($"/admin/connected-systems/{group.ConnectedSystemId}")" Class="ma-0" /></MudText>
+                                </MudItem>
+                                @* Left out once the run's Activity has been removed: there is nothing to name or link. *@
+                                @if (group.AppliedByActivityId is { } runId)
+                                {
+                                    <MudItem xs="12" sm="6" md="4" data-testid="jim-change-application-run">
+                                        <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityFieldAppliedBy</MudText>
+                                        <MudText HtmlTag="div"><ObjectChip Kind="ObjectChipKind.Activity" Name="@group.AppliedByActivityName" Href="@($"/activity/{runId}")" Class="ma-0" /></MudText>
+                                    </MudItem>
+                                }
+                                @if (group.AppliedAt is { } appliedAt)
+                                {
+                                    <MudItem xs="12" sm="6" md="4">
+                                        <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityFieldApplied</MudText>
+                                        <MudText title="@appliedAt.ToLocalTime().ToFriendlyDate()">@appliedAt.ToLocalTime().ToRelativeTime()</MudText>
+                                    </MudItem>
+                                }
+                            </MudGrid>
+                        </div>
+                        @if (group.IsApplied && group.PredictionComparison is { } comparison)
+                        {
+                            @* Present only where the preview and the run count the same thing for the same objects (#2618), so
+                               a number here is never a different measure from the one beside it. *@
+                            <div class="jim-line-stack" data-testid="jim-change-application-prediction">
+                                <MudText Typo="Typo.body2" Color="Color.Secondary">@ActivityText.ActivityPredictionNote</MudText>
+                                @foreach (var line in comparison.Lines)
+                                {
+                                    <MudText Typo="Typo.body2" @key="line.Outcome" data-testid="jim-change-application-prediction-line">
+                                        @string.Format(CultureInfo.CurrentCulture, ActivityText.ActivityPredictionLine, Helpers.GetOutcomeTypePlainName(line.Outcome), line.Predicted.ToString("N0", CultureInfo.CurrentCulture), line.Actual.ToString("N0", CultureInfo.CurrentCulture))
+                                    </MudText>
+                                }
+                            </div>
+                        }
+                    </SectionStack>
+                </div>
+            }
+        </SectionStack>
+    </MudPaper>
 }
 
 @code {

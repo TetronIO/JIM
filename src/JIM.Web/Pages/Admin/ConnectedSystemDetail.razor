@@ -571,7 +571,7 @@
 
         _hasScimEndpoint = _connectedSystem.ConnectorDefinition.Name == JIM.Connectors.ConnectorConstants.ScimServiceProviderConnectorName;
 
-        // Where each partition's next Delta Import starts (#2715), for the Scope tab. Read by id, on a Core load of its own:
+        // Each partition's Delta Import watermark (#2715), so the Scope tab can warn of one that has none. Read by id, on a Core load of its own:
         // describing a watermark creates the Connector, which must never touch the instance this page edits.
         _partitionWatermarks = _connectedSystem.ConnectorDefinition.SupportsPartitions
             ? (await jim.ConnectedSystems.GetDescribedPartitionWatermarksAsync(Id))?.ToDictionary(watermark => watermark.PartitionId)

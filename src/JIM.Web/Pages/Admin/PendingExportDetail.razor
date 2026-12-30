@@ -311,7 +311,7 @@
                                     <tr @key="reference.AttributeChangeId">
                                         <td><MudText Typo="Typo.body1" Class="mud-text-secondary">@reference.AttributeName</MudText></td>
                                         <td>
-                                            <MudTooltip Text="@reference.ReferencedMetaverseObjectId.ToString()" Arrow="true" Placement="Placement.Top">
+                                            <MudTooltip Text="@reference.ReferencedMetaverseObjectId.ToString()" Disabled="@(reference.ReferencedMetaverseObjectDisplayName == null)" Arrow="true" Placement="Placement.Top">
                                                 <MudText Typo="Typo.body1">@(reference.ReferencedMetaverseObjectDisplayName ?? reference.ReferencedMetaverseObjectId.ToString())</MudText>
                                             </MudTooltip>
                                         </td>

@@ -1,0 +1,48 @@
+@using JIM.Models.Staging
+
+@* Copyright (c) Tetron Limited. All rights reserved. *@
+@* Licensed under the Tetron Commercial License. See LICENSE file in the project root. *@
+
+@*
+    Warns, under a selected partition's name on the Scope tab, that its next Delta Import will read every object rather
+    than just the changes, as after a partition is added to a Connected System already in use. Silent the rest of the
+    time: where a Delta Import starts is the import's business, and its Activity, the REST API and PowerShell give it.
+    A call site places it unconditionally.
+*@
+
+@if (NextDeltaImportReadsEverything)
+{
+    <div class="jim-scope-partition-notice" data-testid="jim-scope-partition-notice">
+        <MudIcon Icon="@Icons.Material.Outlined.Info" Size="Size.Small" Color="Color.Info" />
+        <span>@SchemaText.PartitionNextDeltaImportReadsEverything</span>
+    </div>
+}
+
+@code {
+    /// <summary>
+    /// The partition, with its selection as the tab currently holds it: deselecting one hides its notice at once.
+    /// </summary>
+    [Parameter, EditorRequired]
+    public ConnectedSystemPartition Partition { get; set; } = null!;
+
+    /// <summary>
+    /// Every watermark the Connected System holds, by partition id, or null where its Connector keeps none per
+    /// partition. A selected partition missing from it has none.
+    /// </summary>
+    [Parameter]
+    public IReadOnlyDictionary<int, DescribedPartitionWatermark>? Watermarks { get; set; }
+
+    /// <summary>
+    /// Whether the Connected System has ever been imported. Until it has, reading everything is what anyone expects, so
+    /// there is nothing to warn of.
+    /// </summary>
+    [Parameter]
+    public bool HasBeenImported { get; set; }
+
+    /// <summary>
+    /// A watermark its Connector cannot read has no description, and is no more a starting point than none at all.
+    /// </summary>
+    private bool NextDeltaImportReadsEverything =>
+        Partition.Selected && HasBeenImported && Watermarks != null
+        && Watermarks.GetValueOrDefault(Partition.Id)?.Description == null;
+}

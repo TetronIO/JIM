@@ -105,6 +105,12 @@ public sealed class ScopingCriterionExplanation
     /// <summary><see cref="Description"/> as a <see cref="JimMessage"/> (#3030); null when not yet described.</summary>
     public JimMessage? DescriptionDetail { get; set; }
 
+    /// <summary>
+    /// <see cref="Description"/> in pieces, so a surface can set the attribute's name and the expected value apart from
+    /// the words around them; joined, they read as it does. Empty when not yet described.
+    /// </summary>
+    public List<ExplanationSegment> DescriptionSegments { get; set; } = [];
+
     /// <summary><see cref="ActualDescription"/> as a <see cref="JimMessage"/> (#3030); null when not yet described.</summary>
     public JimMessage? ActualDescriptionDetail { get; set; }
 

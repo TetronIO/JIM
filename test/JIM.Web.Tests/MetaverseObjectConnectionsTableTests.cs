@@ -38,7 +38,8 @@ public class MetaverseObjectConnectionsTableTests : JimComponentTestContext
         IsSource = isSource,
         IsTarget = isTarget,
         State = state,
-        LastSynchronised = DateTime.UtcNow.AddMinutes(-5)
+        Created = DateTime.UtcNow.AddDays(-2),
+        LastUpdated = DateTime.UtcNow.AddMinutes(-5)
     };
 
     private static readonly ConnectedSystemObjectConnectionState[] AllStates =
@@ -64,6 +65,24 @@ public class MetaverseObjectConnectionsTableTests : JimComponentTestContext
 
         Assert.That(cut.Markup, Does.Contain("This Metaverse Object has no Connected System Objects joined to it."));
         Assert.That(cut.FindAll("[data-testid='jim-mvo-connections-table']"), Is.Empty);
+    }
+
+    [Test]
+    public void Render_ObjectNotUpdatedSinceItWasCreated_ShowsWhenItWasCreatedAndNoLastUpdated()
+    {
+        var connection = BuildConnection(ConnectedSystemObjectConnectionState.InSync);
+        connection.LastUpdated = null;
+
+        var cut = Render<MetaverseObjectConnectionsTable>(p => p
+            .Add(c => c.IsLoaded, true)
+            .Add(c => c.Connections, [connection]));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(cut.Find("[data-testid='jim-mvo-connection-created']").TextContent.Trim(),
+                Is.EqualTo(connection.Created.ToRelativeTime()));
+            Assert.That(cut.FindAll("[data-testid='jim-mvo-connection-last-updated']"), Is.Empty);
+        }
     }
 
     /// <summary>
@@ -224,7 +243,7 @@ public class MetaverseObjectConnectionsTableTests : JimComponentTestContext
             .Add(c => c.Connections, [BuildConnection(ConnectedSystemObjectConnectionState.InSync)]));
 
         var sortLabels = cut.FindComponents<MudBlazor.MudTableSortLabel<MetaverseObjectConnectionExplanation>>();
-        Assert.That(sortLabels, Has.Count.EqualTo(6), "Connected System, Object, Role, Join, State and Last synchronised sort; the action column does not");
+        Assert.That(sortLabels, Has.Count.EqualTo(7), "Connected System, Object, Role, Join, State, Created and Last Updated sort; the action column does not");
     }
 
     private IRenderedComponent<MetaverseObjectConnectionsTable> RenderExplained(MetaverseObjectConnectionExplanation connection,

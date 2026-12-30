@@ -488,6 +488,8 @@ public class ConfigurationDriftAwaitingSynchronisationDatabaseTests
         {
             Assert.That(changes[0].IsApplied, Is.True);
             Assert.That(changes[0].ClaimedByActivityId, Is.EqualTo(run.Id), "the run that applied it");
+            Assert.That(changes[0].ClaimedByActivityName, Is.EqualTo("run"), "named by the run's Activity");
+            Assert.That(changes[1].ClaimedByActivityName, Is.Null);
             Assert.That(changes[1].IsApplied, Is.False);
             Assert.That(changes[1].ClaimedByActivityId, Is.Null);
         }

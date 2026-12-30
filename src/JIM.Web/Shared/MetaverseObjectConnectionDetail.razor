@@ -11,7 +11,7 @@
    the connection is still in scope rather than why it joined. Every sentence is the server's. *@
 <div class="jim-connection-detail" data-testid="jim-mvo-connection-detail">
     <section class="jim-connection-detail-section">
-        <MudText Typo="Typo.subtitle2" Class="jim-connection-detail-heading">@MetaverseText.McdHowJoined</MudText>
+        <MudText Typo="Typo.subtitle1" Class="jim-connection-detail-heading">@MetaverseText.McdHowJoined</MudText>
         <MudText data-testid="jim-join-description">@MessageDisplay.Show(Connection.Join.DescriptionDetail, Connection.Join.Description)</MudText>
         <div class="jim-connection-detail-meta">
             @if (Connection.Join.DateJoined.HasValue)
@@ -37,7 +37,7 @@
 
     <section class="jim-connection-detail-section">
         <div class="jim-connection-detail-heading-row">
-            <MudText Typo="Typo.subtitle2" Class="jim-connection-detail-heading">@MetaverseText.MncScoping</MudText>
+            <MudText Typo="Typo.subtitle1" Class="jim-connection-detail-heading">@MetaverseText.MncScoping</MudText>
             @if (EvaluatedAt.HasValue)
             {
                 var evaluatedAt = EvaluatedAt.Value;
@@ -66,7 +66,7 @@
     @if (Connection.Conflicts.Count > 0)
     {
         <section class="jim-connection-detail-section">
-            <MudText Typo="Typo.subtitle2" Class="jim-connection-detail-heading">@MetaverseText.McdConflicts</MudText>
+            <MudText Typo="Typo.subtitle1" Class="jim-connection-detail-heading">@MetaverseText.McdConflicts</MudText>
             @foreach (var conflict in Connection.Conflicts)
             {
                 <div @key="conflict.SyncRuleId" class="jim-connection-conflict" data-testid="jim-connection-conflict">

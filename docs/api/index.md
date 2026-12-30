@@ -84,6 +84,10 @@ The API uses URL path-based versioning. The current version is `v1`; all endpoin
 
 JIM follows semantic versioning from v1.0.0: a breaking change to the API comes only in a new major version, and anything it removes is first marked deprecated in an earlier minor release. Changes that affect existing integrations are called out here.
 
+**v1.3.0**
+
+- **`lastSynchronised` is replaced by `created` and `lastUpdated`** on each connection returned with a Metaverse Object and by its connection explanations. The old field held the date an import last changed the Connected System Object, not the date it was synchronised. `lastUpdated` holds that same date, and is null where nothing has changed since the object was created; `created` says when that was. Read `lastUpdated` instead.
+
 **v1.2.0**
 
 - **The Service Principals Predefined Search (`service-principals`) is removed.** It found Users whose Type is `NonPersonEntity`. The Users themselves are unchanged, but a request that names the search answers `404 Not Found`. Service accounts have an Object Type of their own, Workload, with its own search, `workloads`: see [Move Service Accounts to Workloads](../configuration/moving-to-workloads.md).

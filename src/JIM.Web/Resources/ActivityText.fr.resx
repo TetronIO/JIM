@@ -215,17 +215,11 @@
   <data name="ActivityConsequenceItem" xml:space="preserve">
     <value>{0} : {1}</value>
   </data>
-  <data name="ActivityInitiatorScheduleTooltip" xml:space="preserve">
-    <value>Planification : {0}</value>
-  </data>
   <data name="ActivityInitiatorSystem" xml:space="preserve">
     <value>Système</value>
   </data>
   <data name="ActivityInitiatorApiKey" xml:space="preserve">
     <value>Clé d’API</value>
-  </data>
-  <data name="ActivityInitiatorApiKeyNamed" xml:space="preserve">
-    <value>Clé d’API : {0}</value>
   </data>
   <data name="ActivityInitiatorAnonymous" xml:space="preserve">
     <value>Anonyme</value>
@@ -1850,26 +1844,11 @@
   <data name="ActivityProcessedDeltaProcessed" xml:space="preserve">
     <value>Une synchronisation delta ne traite que les objets modifiés. Celle-ci a aussi traité l’ensemble des {0}objets {1}, car les modifications suivantes ont été effectuées avant son démarrage :</value>
   </data>
-  <data name="ActivityApplyingThisChange" xml:space="preserve">
-    <value>Application de cette modification</value>
-  </data>
-  <data name="ActivityAppliedBy" xml:space="preserve">
-    <value>Appliquée par</value>
-  </data>
-  <data name="ActivityApplySyncName" xml:space="preserve">
-    <value>Synchronisation</value>
-  </data>
-  <data name="ActivityAppliedBySynchronisation" xml:space="preserve">
-    <value>une synchronisation{0}</value>
-  </data>
   <data name="ActivityPredictionNote" xml:space="preserve">
     <value>Ce que l’aperçu a prévu, et ce que la synchronisation a fait. Le décompte réel comprend les objets de ce type modifiés pour d’autres raisons depuis l’aperçu.</value>
   </data>
   <data name="ActivityPredictionLine" xml:space="preserve">
     <value>{0} : prévu {1}, réel {2}</value>
-  </data>
-  <data name="ActivityAwaitingNextSynchronisation" xml:space="preserve">
-    <value>En attente de la prochaine synchronisation de</value>
   </data>
   <data name="ActivityOpenMetaverseObject" xml:space="preserve">
     <value>Ouvrir l’objet Metaverse</value>
@@ -1996,5 +1975,26 @@
   </data>
   <data name="ActivityExecutionItemNeutralPlural" xml:space="preserve">
     <value>Éléments d’exécution</value>
+  </data>
+  <data name="ActivityEffectHeading" xml:space="preserve">
+    <value>Effet sur les objets existants</value>
+  </data>
+  <data name="ActivityEffectApplied" xml:space="preserve">
+    <value>Appliquée</value>
+  </data>
+  <data name="ActivityEffectAppliedIntro" xml:space="preserve">
+    <value>Depuis l’enregistrement de cette modification, une synchronisation a traité tous les objets {0} de {1}. La modification est donc en vigueur.</value>
+  </data>
+  <data name="ActivityEffectAwaitingIntro" xml:space="preserve">
+    <value>La prochaine synchronisation de {1} traitera tous les objets {0} et appliquera cette modification.</value>
+  </data>
+  <data name="ActivityFieldAppliedBy" xml:space="preserve">
+    <value>Appliquée par :</value>
+  </data>
+  <data name="ActivityFieldApplied" xml:space="preserve">
+    <value>Appliquée :</value>
+  </data>
+  <data name="ActivityEffectSystem" xml:space="preserve">
+    <value>Système connecté :</value>
   </data>
 </root>

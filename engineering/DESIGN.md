@@ -279,6 +279,10 @@ Self-hosted in the portal at `wwwroot/fonts/space-grotesk/`. Loaded from Google 
 
 MudBlazor 9 ships H5 at weight 400 and H6 at weight 500, creating a visual inversion. JIM overrides H5 to 600 and pins H6 at 500 in `MainLayout.razor`. Material for MkDocs ships H1 at weight 300 with a lightened colour; JIM pins all heading colours to `--md-default-fg-color` and steps weights H1 400, H2/H3/H4 500 in `custom.css`.
 
+### Sub-headings
+
+A sub-heading is never smaller than the text it heads: weight sets it apart, and a smaller heading reads as a caption for the line above it. Over body text (14px) that is `Typo.subtitle1` at weight 600; `Typo.subtitle2` (13px) heads only text of its own size or smaller (`Typo.body2`, a dense list). The sections of a connection's detail on the Metaverse Object's Connections tab ("How it joined", "Scoping") are the worked example.
+
 ### Fallback stacks
 
 - **Body:** IBM Plex Sans, -apple-system, Segoe UI, sans-serif
@@ -356,9 +360,13 @@ A button inside an alert is filled in the alert's severity colour (`warning` on 
 
 Metaverse text-chips render as a 16% tint of `primary` over the surface, with `primary-darken` text. Connected-system text-chips render as a 16% tint of `secondary`, with `secondary-darken` text. Both use `rounded.full` for pill shape. The chip-type prefix labels (`.jim-mv-chip-prefix`, `.jim-cs-chip-prefix`) sit inside chips as tinted text drawn from the `-lighten` variants of each colour, providing a softer accent against the tinted chip body.
 
+### Tooltips
+
+A tooltip says something its element does not: the date behind "2 hours ago", what an abbreviation or icon means, why a control is disabled. One that repeats the text it is on is noise, so an object chip or a one-line value has none while all of its text is showing. When that text is clipped, or a crowded list hides it, the full text appears on hover, so nothing becomes unreachable. In the portal this is `jimRedundantTitles` working on the element's `title`; see `src/JIM.Web/CLAUDE.md` > Tooltips.
+
 ### Values and names in running text
 
-A value or name placed into a sentence (an attribute value, an attribute or object name, a column, a setting) is shown as inline code: the `jim-code-inline` pill, in IBM Plex Mono on a light tint. The pill marks where the value starts and ends, so the sentence puts no quotes around it; a value can itself contain quotes, spaces or punctuation, and quotes around it make it ambiguous. This covers confirmation dialogs, snackbars and explanatory text. It does not cover a value in an input, a table cell of its own or an attribute display, which show the value plainly (monospace where it is code-like, `jim-text-code`).
+A value or name placed into a sentence (an attribute value, an attribute or object name, a column, a setting) is shown as inline code: the `jim-code-inline` pill, in IBM Plex Mono on a light tint. The pill marks where the value starts and ends, so the sentence puts no quotes around it; a value can itself contain quotes, spaces or punctuation, and quotes around it make it ambiguous. This covers confirmation dialogs, snackbars and explanatory text, a scoping criterion written out as a sentence among them (`<ExplanationSegments>`). It does not cover a value in an input, a table cell of its own or an attribute display, which show the value plainly (monospace where it is code-like, `jim-text-code`).
 
 On a filled coloured surface (a snackbar) the pill takes a translucent white tint and the surface's text colour, so its edges stay visible on every severity colour.
 

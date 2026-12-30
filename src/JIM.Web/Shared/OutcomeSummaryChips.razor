@@ -12,13 +12,11 @@
     <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center">
         @foreach (var (outcomeType, count) in _outcomes)
         {
-            <MudTooltip Text="@Helpers.GetOutcomeTypeDisplayName(outcomeType)" Arrow="true" Placement="Placement.Top">
-                <MudChip T="string" Variant="Variant.Text"
-                         Color="Helpers.GetOutcomeTypeMudBlazorColor(outcomeType)"
-                         Class="jim-stat-chip">
-                    @Helpers.GetOutcomeTypeDisplayName(outcomeType)@(count > 1 ? $" ×{count}" : "")
-                </MudChip>
-            </MudTooltip>
+            <MudChip T="string" Variant="Variant.Text"
+                     Color="Helpers.GetOutcomeTypeMudBlazorColor(outcomeType)"
+                     Class="jim-stat-chip">
+                @Helpers.GetOutcomeTypeDisplayName(outcomeType)@(count > 1 ? $" ×{count}" : "")
+            </MudChip>
         }
         @if (Error is { } errorType)
         {

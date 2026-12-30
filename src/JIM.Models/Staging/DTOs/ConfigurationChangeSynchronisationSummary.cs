@@ -63,6 +63,12 @@ public class ConfigurationChangeSynchronisationSummary
     public Guid? ClaimedByActivityId { get; init; }
 
     /// <summary>
+    /// The name of the Run Profile that run executed. Null while no run has claimed the change, and once the run's Activity
+    /// has been removed.
+    /// </summary>
+    public string? ClaimedByActivityName { get; init; }
+
+    /// <summary>
     /// When the claiming run completed and applied the change (UTC). Null means it is still awaiting synchronisation.
     /// </summary>
     public DateTime? AppliedAt { get; init; }
