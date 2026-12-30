@@ -263,6 +263,71 @@ function Invoke-EntraIdConnectorLabGraph {
     }
 }
 
+function Restore-EntraIdConnectorLabDeletedUser {
+    <#
+    .SYNOPSIS
+        Restores a deleted user from Entra ID's deleted items, trying again while Graph answers that there is no such
+        deleted user (404), and failing with Graph's own error when the timeout passes.
+
+    .DESCRIPTION
+        Entra ID is eventually consistent, and gives an application's own requests no session consistency: a restore can
+        reach a replica that does not have the deletion yet, even straight after a read that found the user in deleted
+        items. Only this call reads a 404 that way; for every other caller a 404 means absent.
+
+        A 404 also answers a restore sent again after one that worked but whose answer was lost (a 504, say). That is
+        judged only when the timeout passes, by the user being live and no longer in deleted items: any sooner, a replica
+        without the deletion would answer both reads in just that way, and a user still deleted would pass for restored.
+
+        The caller still waits for Graph to show the user restored, as after any write.
+
+    .PARAMETER Token
+        The CI app's token: restoring a user needs User.DeleteRestore.All, which the Connector app does not hold.
+
+    .PARAMETER ReadToken
+        The harness's token as the Connector app, which reads users and deleted items.
+    #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Test harness; restores only a user the run made.')]
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][securestring]$Token,
+        [Parameter(Mandatory)][securestring]$ReadToken,
+        [Parameter(Mandatory)][string]$Id,
+        [int]$TimeoutSeconds = 180,
+        [int]$IntervalSeconds = 5
+    )
+
+    $started = [DateTime]::UtcNow
+    for ($attempt = 1; ; $attempt++) {
+        try {
+            # The request takes a JSON body, empty here: Graph refuses one with no content type (415).
+            $null = Invoke-EntraIdConnectorLabGraph -Token $Token -Method Post -Path "/directory/deletedItems/$Id/restore" -Body @{}
+            if ($attempt -gt 1) {
+                Write-Host ("  Restored {0} at attempt {1}, {2:N0}s after Graph first answered that it was not in deleted items (404)" -f $Id, $attempt, ([DateTime]::UtcNow - $started).TotalSeconds) -ForegroundColor Yellow
+            }
+            return
+        }
+        catch {
+            if ("$($_.Exception.Message)" -notmatch '\(404\)') { throw }
+            if (([DateTime]::UtcNow - $started).TotalSeconds -ge $TimeoutSeconds) {
+                if (-not (Test-EntraIdConnectorLabUserRestored -Token $ReadToken -Id $Id)) { throw }
+                Write-Host "  $Id is live and no longer in deleted items: an earlier restore worked, though Graph's answer to it was lost" -ForegroundColor Yellow
+                return
+            }
+        }
+        Start-Sleep -Seconds $IntervalSeconds
+    }
+}
+
+# Whether Graph reads a user as live and as absent from deleted items. A read that fails in any other way proves neither.
+function Test-EntraIdConnectorLabUserRestored {
+    param([securestring]$Token, [string]$Id)
+    try { $null = Invoke-EntraIdConnectorLabGraph -Token $Token -Path "/users/$Id`?`$select=id" }
+    catch { return $false }
+    try { $null = Invoke-EntraIdConnectorLabGraph -Token $Token -Path "/directory/deletedItems/$Id" }
+    catch { return "$($_.Exception.Message)" -match '\(404\)' }
+    return $false
+}
+
 function Invoke-EntraIdConnectorLabGraphBatch {
     <#
     .SYNOPSIS

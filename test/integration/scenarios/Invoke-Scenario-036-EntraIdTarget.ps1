@@ -755,10 +755,10 @@ try {
     Wait-EntraState -Description "$($undone.AccountName) in deleted items" -Check {
         if (-not (Get-GraphObject -Path "/directory/deletedItems/$undoneId")) { "$($undone.AccountName) is not in deleted items yet" }
     }
-    # Restoring needs User.DeleteRestore.All, which the CI app holds and the Connector app does not. The request takes
-    # a JSON body, empty here: Microsoft Graph refuses one with no content type (415).
+    # Restoring needs User.DeleteRestore.All, which the CI app holds and the Connector app does not. The read above does
+    # not promise the restore finds the deletion too, so the restore is tried again while Microsoft Graph answers 404.
     $restoreToken = Get-EntraIdLabGraphToken -TenantId $tenantId -ClientId $ciClientId
-    $null = Invoke-EntraIdConnectorLabGraph -Token $restoreToken -Method Post -Path "/directory/deletedItems/$undoneId/restore" -Body @{}
+    Restore-EntraIdConnectorLabDeletedUser -Token $restoreToken -ReadToken $script:HarnessToken -Id $undoneId
     # JIM's Full Import lists every user, and a list lags a direct read: one that still left the user out would read
     # as a second deletion, so the harness waits until the list shows them too, as a schedule's interval would.
     Wait-EntraState -Description "$($undone.AccountName) restored, listed and in their groups" -Check {

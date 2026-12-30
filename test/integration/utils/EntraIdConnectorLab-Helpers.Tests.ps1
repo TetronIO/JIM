@@ -169,6 +169,13 @@ Describe 'Invoke-EntraIdConnectorLabGraph' {
         Should -Invoke Invoke-EntraIdConnectorLabHttp -Times 1
     }
 
+    It 'throws at once on a 404, which callers read as absent' {
+        Mock Invoke-EntraIdConnectorLabHttp { [PSCustomObject]@{ StatusCode = 404; Body = [PSCustomObject]@{ error = [PSCustomObject]@{ code = 'Request_ResourceNotFound'; message = 'does not exist' } } } }
+
+        { Invoke-EntraIdConnectorLabGraph -Token $script:Token -Path '/users/u1' } | Should -Throw '*(404)*Request_ResourceNotFound*'
+        Should -Invoke Invoke-EntraIdConnectorLabHttp -Times 1 -Exactly
+    }
+
     It 'throws with the response text when Graph''s error is not JSON' {
         Mock Invoke-EntraIdConnectorLabHttp { [PSCustomObject]@{ StatusCode = 502; Body = $null; Content = 'Bad Gateway' } }
 
@@ -182,6 +189,96 @@ Describe 'Invoke-EntraIdConnectorLabGraph' {
 
         Should -Invoke Invoke-EntraIdConnectorLabHttp -ParameterFilter {
             $Headers.Authorization -eq 'Bearer graph-token' -and $ContentType -eq 'application/json' -and ($Body | ConvertFrom-Json).displayName -eq 'jimit-x-g' }
+    }
+}
+
+Describe 'Restore-EntraIdConnectorLabDeletedUser' {
+
+    BeforeEach {
+        Mock Start-Sleep {}
+        Mock Write-Host {}
+        $script:ReadToken = ConvertTo-SecureString -String 'read-token' -AsPlainText -Force
+        $script:NotFound = [PSCustomObject]@{ StatusCode = 404; Body = [PSCustomObject]@{ error = [PSCustomObject]@{ code = 'Request_ResourceNotFound'; message = "Resource 'u1' does not exist" } } }
+        $script:Found = [PSCustomObject]@{ StatusCode = 200; Body = [PSCustomObject]@{ id = 'u1' } }
+        # What Graph answers each restore with, in order, the last one repeating; and each read.
+        $script:RestoreAnswers = @($script:Found)
+        $script:UserAnswer = $script:NotFound
+        $script:DeletedItemAnswer = $script:Found
+        $script:Restores = 0
+        Mock Invoke-EntraIdConnectorLabHttp -ParameterFilter { $Method -eq 'Post' -and $Uri -like '*/directory/deletedItems/u1/restore' } {
+            $script:Restores++
+            $script:RestoreAnswers[[Math]::Min($script:Restores, $script:RestoreAnswers.Count) - 1]
+        }
+        Mock Invoke-EntraIdConnectorLabHttp -ParameterFilter { $Method -eq 'Get' -and $Uri -like '*/users/u1`?*' } { $script:UserAnswer }
+        Mock Invoke-EntraIdConnectorLabHttp -ParameterFilter { $Method -eq 'Get' -and $Uri -like '*/directory/deletedItems/u1' } { $script:DeletedItemAnswer }
+    }
+
+    It 'restores the user with one request, with the JSON body Graph requires, when Graph accepts it' {
+        Restore-EntraIdConnectorLabDeletedUser -Token $script:Token -ReadToken $script:ReadToken -Id 'u1' | Should -BeNullOrEmpty
+
+        Should -Invoke Invoke-EntraIdConnectorLabHttp -Times 1 -Exactly
+        Should -Invoke Invoke-EntraIdConnectorLabHttp -Times 1 -Exactly -ParameterFilter {
+            $Method -eq 'Post' -and $Headers.Authorization -eq 'Bearer graph-token' -and $ContentType -eq 'application/json' -and $Body -eq '{}' }
+        Should -Invoke Start-Sleep -Times 0
+    }
+
+    It 'tries again while the restore reaches a replica that does not have the deletion yet' {
+        $script:RestoreAnswers = @($script:NotFound, $script:NotFound, $script:Found)
+
+        Restore-EntraIdConnectorLabDeletedUser -Token $script:Token -ReadToken $script:ReadToken -Id 'u1' -IntervalSeconds 7
+
+        $script:Restores | Should -Be 3
+        Should -Invoke Start-Sleep -Times 2 -Exactly -ParameterFilter { $Seconds -eq 7 }
+    }
+
+    It 'does not take a user still read as live for a restored one while there is time to try again' {
+        # A replica without the deletion answers just as one with the restore does: the user is live, and not deleted.
+        $script:RestoreAnswers = @($script:NotFound, $script:Found)
+        $script:UserAnswer = $script:Found
+        $script:DeletedItemAnswer = $script:NotFound
+
+        Restore-EntraIdConnectorLabDeletedUser -Token $script:Token -ReadToken $script:ReadToken -Id 'u1'
+
+        $script:Restores | Should -Be 2
+    }
+
+    It 'fails with Graph''s own error when the time runs out and the user is still deleted' {
+        $script:RestoreAnswers = @($script:NotFound)
+
+        { Restore-EntraIdConnectorLabDeletedUser -Token $script:Token -ReadToken $script:ReadToken -Id 'u1' -TimeoutSeconds 0 } |
+            Should -Throw '*refused POST /directory/deletedItems/u1/restore (404)*Request_ResourceNotFound*'
+    }
+
+    It 'fails with Graph''s own error when the time runs out and the user is <State>' -ForEach @(
+        @{ State = 'neither live nor deleted'; Live = $false; Deleted = $false }
+        @{ State = 'read as both live and deleted'; Live = $true; Deleted = $true }
+    ) {
+        $script:RestoreAnswers = @($script:NotFound)
+        $script:UserAnswer = if ($Live) { $script:Found } else { $script:NotFound }
+        $script:DeletedItemAnswer = if ($Deleted) { $script:Found } else { $script:NotFound }
+
+        { Restore-EntraIdConnectorLabDeletedUser -Token $script:Token -ReadToken $script:ReadToken -Id 'u1' -TimeoutSeconds 0 } |
+            Should -Throw '*refused POST /directory/deletedItems/u1/restore (404)*Request_ResourceNotFound*'
+    }
+
+    It 'counts a restore whose answer was lost as done, when the user is live and no longer deleted' {
+        # Graph restored the user but answered 504, so the request sent again finds nothing left to restore.
+        $script:RestoreAnswers = @([PSCustomObject]@{ StatusCode = 504; Body = $null; Content = 'Gateway Timeout' }, $script:NotFound)
+        $script:UserAnswer = $script:Found
+        $script:DeletedItemAnswer = $script:NotFound
+
+        { Restore-EntraIdConnectorLabDeletedUser -Token $script:Token -ReadToken $script:ReadToken -Id 'u1' -TimeoutSeconds 0 } | Should -Not -Throw
+
+        $script:Restores | Should -Be 2
+        Should -Invoke Invoke-EntraIdConnectorLabHttp -Times 2 -Exactly -ParameterFilter { $Method -eq 'Get' -and $Headers.Authorization -eq 'Bearer read-token' }
+    }
+
+    It 'fails at once on any other refusal' {
+        $script:RestoreAnswers = @([PSCustomObject]@{ StatusCode = 403; Body = [PSCustomObject]@{ error = [PSCustomObject]@{ code = 'Authorization_RequestDenied'; message = 'Insufficient privileges' } } })
+
+        { Restore-EntraIdConnectorLabDeletedUser -Token $script:Token -ReadToken $script:ReadToken -Id 'u1' } | Should -Throw '*(403)*Authorization_RequestDenied*'
+
+        $script:Restores | Should -Be 1
     }
 }
 
