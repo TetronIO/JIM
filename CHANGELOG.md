@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 🔄 The **Scope** tab no longer shows each partition's Delta Import position. It now speaks up only when a partition's next Delta Import will read every object instead of just the changes, and so may take longer.
 - 🔄 Tooltips that only repeated the text they were on are gone from the portal. Text cut short still shows in full when you point at it.
 
+### Fixed
+
+- 🐛 The **Scope** tab's Container names are readable on a phone or in a narrow window, where they ran down the page one letter per line.
+
 ## [1.2.0] - 2026-12-28
 
 ### Added
