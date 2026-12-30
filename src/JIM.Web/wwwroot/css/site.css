@@ -4729,6 +4729,17 @@ html[lang] .jim-kv-table td:first-child {
     font-weight: 500;
 }
 
+/* A yes-or-no fact in a table (<YesNoValue />): Yes stands out by weight and No recedes, so a column can be scanned.
+   Yes sets no colour, so it follows a row or chip that has one. No takes the secondary colour itself rather than
+   .mud-text-secondary, whose extra opacity would leave it too faint in a dimmed row. */
+.jim-yes {
+    font-weight: 600;
+}
+
+.jim-no {
+    color: var(--mud-palette-text-secondary);
+}
+
 /* Run profile name in schedule step display - uses teal/cyan for contrast */
 .jim-step-run-profile {
     color: var(--jim-json-boolean);

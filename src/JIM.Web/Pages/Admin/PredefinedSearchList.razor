@@ -67,7 +67,7 @@
                 <VirtualisedSortHeader Title="@SearchText.ColumnDefault" Name="default" />
             </HeaderTemplate>
             <CellTemplate>
-                @(context.Item.IsDefaultForMetaverseObjectType ? SearchText.Yes : SearchText.No)
+                <YesNoValue Value="@context.Item.IsDefaultForMetaverseObjectType" />
             </CellTemplate>
         </TemplateColumn>
         <TemplateColumn Title="@SearchText.ColumnBuiltIn" Sortable="false">
@@ -75,7 +75,7 @@
                 <VirtualisedSortHeader Title="@SearchText.ColumnBuiltIn" Name="builtin" />
             </HeaderTemplate>
             <CellTemplate>
-                @(context.Item.BuiltIn ? SearchText.Yes : SearchText.No)
+                <YesNoValue Value="@context.Item.BuiltIn" />
             </CellTemplate>
         </TemplateColumn>
         <TemplateColumn Title="@CommonText.Enabled" Sortable="false">

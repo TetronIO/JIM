@@ -1,0 +1,14 @@
+@* Copyright (c) Tetron Limited. All rights reserved. *@
+@* Licensed under the Tetron Commercial License. See LICENSE file in the project root. *@
+
+@* A yes-or-no fact in a table: Yes stands out and No recedes, so a column of them can be scanned.
+   See JIM.Web/CLAUDE.md "Yes and No in tables". *@
+<span class="@(Value ? "jim-yes" : "jim-no")">@(Value ? CommonText.Yes : CommonText.No)</span>
+
+@code {
+    /// <summary>
+    /// The fact to display.
+    /// </summary>
+    [Parameter]
+    public bool Value { get; set; }
+}

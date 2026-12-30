@@ -80,11 +80,10 @@
                                 @* Whether the Connector can say a value it was sent is already in use (release 4): only then can
                                    Collision Remediation act on a rejection here. *@
                                 <div class="jim-line-stack align-start">
-                                    <MudChip T="string" Variant="Variant.Text" Class="ma-0" data-testid="generated-value-availability-reports-collisions"
-                                             data-reports="@(participant.ReportsCollisions ? "true" : "false")"
-                                             Color="@(participant.ReportsCollisions ? Color.Success : Color.Default)">
-                                        @(participant.ReportsCollisions ? CommonText.Yes : CommonText.No)
-                                    </MudChip>
+                                    <div data-testid="generated-value-availability-reports-collisions"
+                                         data-reports="@(participant.ReportsCollisions ? "true" : "false")">
+                                        <YesNoValue Value="@participant.ReportsCollisions" />
+                                    </div>
                                     @if (!participant.ReportsCollisions)
                                     {
                                         <MudText Typo="Typo.body2" Class="mud-text-secondary" data-testid="generated-value-availability-collision-note">
