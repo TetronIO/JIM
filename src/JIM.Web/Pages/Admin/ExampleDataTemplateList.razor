@@ -54,7 +54,7 @@
                     <VirtualisedSortHeader Title="@ExampleDataText.BuiltIn" Name="builtin" />
                 </HeaderTemplate>
                 <CellTemplate>
-                    @(context.Item.BuiltIn ? CommonText.Yes : CommonText.No)
+                    <YesNoValue Value="@context.Item.BuiltIn" />
                 </CellTemplate>
             </TemplateColumn>
             <TemplateColumn Title="@CommonText.ColumnCreated" Sortable="false">

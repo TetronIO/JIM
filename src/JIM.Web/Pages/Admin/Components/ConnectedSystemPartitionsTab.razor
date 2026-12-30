@@ -232,12 +232,8 @@
                                                 @if (item.WasSelected)
                                                 {
                                                     <MudIcon Icon="@Icons.Material.Filled.Warning" Color="Color.Warning" Class="mr-1" />
-                                                    <text>@CommonText.Yes</text>
                                                 }
-                                                else
-                                                {
-                                                    <text>@CommonText.No</text>
-                                                }
+                                                <YesNoValue Value="@item.WasSelected" />
                                             </td>
                                         </tr>
                                     }
@@ -251,12 +247,8 @@
                                                 @if (item.WasSelected)
                                                 {
                                                     <MudIcon Icon="@Icons.Material.Filled.Warning" Color="Color.Warning" Class="mr-1" />
-                                                    <text>@CommonText.Yes</text>
                                                 }
-                                                else
-                                                {
-                                                    <text>@CommonText.No</text>
-                                                }
+                                                <YesNoValue Value="@item.WasSelected" />
                                             </td>
                                         </tr>
                                     }

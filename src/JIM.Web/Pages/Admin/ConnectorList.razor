@@ -52,7 +52,7 @@
                     <VirtualisedSortHeader Title="@ConnectorText.ColumnBuiltIn" Name="builtin" />
                 </HeaderTemplate>
                 <CellTemplate>
-                    @(context.Item.BuiltIn ? ConnectorText.Yes : ConnectorText.No)
+                    <YesNoValue Value="@context.Item.BuiltIn" />
                 </CellTemplate>
             </TemplateColumn>
             <TemplateColumn Title="@ConnectorText.ColumnInUse" Sortable="false" HeaderClass="jim-nowrap" HeaderStyle="width: 90px;">
@@ -60,7 +60,7 @@
                     <VirtualisedSortHeader Title="@ConnectorText.ColumnInUse" Name="inuse" />
                 </HeaderTemplate>
                 <CellTemplate>
-                    @(context.Item.InUse ? ConnectorText.Yes : ConnectorText.No)
+                    <YesNoValue Value="@context.Item.InUse" />
                 </CellTemplate>
             </TemplateColumn>
             <TemplateColumn Title="@ConnectorText.ColumnVersion" Sortable="false" HeaderClass="jim-nowrap" HeaderStyle="width: 110px;">

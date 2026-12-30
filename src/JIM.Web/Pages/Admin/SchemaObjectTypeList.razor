@@ -111,7 +111,7 @@
                         <VirtualisedSortHeader Title="@AdminText.SchemaPredefinedSearches" Name="predefinedsearches" />
                     </HeaderTemplate>
                     <CellTemplate>
-                        @(context.Item.HasPredefinedSearches ? CommonText.Yes : CommonText.No)
+                        <YesNoValue Value="@context.Item.HasPredefinedSearches" />
                     </CellTemplate>
                 </TemplateColumn>
                 <TemplateColumn Title="@AdminText.SchemaBuiltIn" Sortable="false">
@@ -119,7 +119,7 @@
                         <VirtualisedSortHeader Title="@AdminText.SchemaBuiltIn" Name="builtin" />
                     </HeaderTemplate>
                     <CellTemplate>
-                        @(context.Item.BuiltIn ? CommonText.Yes : CommonText.No)
+                        <YesNoValue Value="@context.Item.BuiltIn" />
                     </CellTemplate>
                 </TemplateColumn>
                 <TemplateColumn Title="@CommonText.ColumnCreated" Sortable="false">

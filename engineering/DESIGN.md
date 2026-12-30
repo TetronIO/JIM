@@ -386,6 +386,14 @@ Sidebar uses `surface` background. Active nav item indicated by `primary` colour
 
 Header row uses `background` token. Row content uses `body-sm` typography. Alternating row shading with surface/background tokens. No row hover shadow.
 
+**Yes and No.** A column of yes-or-no facts (Built-in, In use, Default) shows **Yes** at weight 600 in the row's text colour and **No** at the normal weight in `on-surface-secondary`, so the eye finds each Yes without reading every cell. Weight and lightness carry the difference, not hue, so it survives colour blindness and every theme.
+
+- **No green or red.** These facts are neither good nor bad: a Connector that is not built in is not a fault. Colour is added only where Yes is itself a problem, as a warning icon beside it or a warning chip around it.
+- **No dash for No.** The low-lighted hyphen means "no value", which is a different answer.
+- A state an administrator can change in the row (Enabled) is a switch, not a Yes or No.
+
+In the portal this is the `<YesNoValue>` component, enforced by a build check; see `src/JIM.Web/CLAUDE.md` > Yes and No in tables.
+
 ### Notifications
 
 A notification is the short message that confirms what just happened in answer to something the administrator did: a save, a queued run, a refusal. In the portal it is MudBlazor's snackbar (`ISnackbar.Add`), and one configuration serves every page.

@@ -81,11 +81,11 @@
                                 <td>
                                     @if (_pendingExport.HasUnresolvedReferences)
                                     {
-                                        <MudChip T="string" Variant="Variant.Text" Color="Color.Warning">@CommonText.Yes</MudChip>
+                                        <MudChip T="string" Variant="Variant.Text" Color="Color.Warning"><YesNoValue Value="true" /></MudChip>
                                     }
                                     else
                                     {
-                                        <MudText Typo="Typo.body1">@CommonText.No</MudText>
+                                        <YesNoValue Value="false" />
                                     }
                                 </td>
                             </tr>

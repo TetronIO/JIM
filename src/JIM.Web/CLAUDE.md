@@ -38,6 +38,7 @@ These components exist so a convention has a single source of truth. Prefer the 
 | `<TextValueDisplay Value="@x" />` | Any text attribute-value display: dispatches to `<EmptyValue />` / `<WhitespaceValue />` / the value | "Empty values" below |
 | `<PendingValue Value="@x" Status="@s" />` | A value a Pending Export will write, shown where no confirmed value exists yet. Never colour one Info blue: it reads as a link | `Shared/PendingValue.razor` |
 | `<BooleanValue Value="@x" />` | Any Boolean attribute value: the tick or cross, and the word beside it | "Boolean values" below |
+| `<YesNoValue Value="@x" />` | Any yes-or-no fact in a table cell (Built-in, In use, Default) | "Yes and No in tables" below |
 | `<AlertButton Severity="@s">` | Every button inside a `MudAlert`: filled in the alert's severity colour, or `Secondary` for a lesser action beside it | "Alerts" below |
 | `<PrefilledFormValidator />` | Inside any `MudForm` prefilled with an existing entity, so validity-gated buttons enable on load | "Form action gating" below |
 | `<CollapsibleStackTrace StackTrace="@x" />` | Any place an error's stack trace is offered alongside its message | "Errors and stack traces" below |
@@ -331,6 +332,13 @@ For a table cell (or inline value) that is null/empty, render `<EmptyValue />` (
 **A Boolean attribute value is a `<BooleanValue Value="@x" />`:** the tick or cross, and "True" or "False" beside it. The label is load-bearing rather than decorative, which is why the component renders it rather than leaving it to the call site: a cross on its own reads almost identically to an attribute holding no value at all, and the Connector Space table said exactly that for as long as it rendered the icon alone.
 
 The four surfaces showing Boolean attribute values (the Connector Space table, and the Metaverse Object detail's Form, Tabs and Table views) each carried their own copy of this markup, and the copies had already drifted: three rendered icon-plus-label at `Size.Small`, the fourth rendered a default-size icon and no label at all. The component is what stops them drifting again; `BooleanValueTests` pins the icons, the colours, the labels and the default icon size.
+
+## Yes and No in tables
+
+**A yes-or-no fact in a table cell is a `<YesNoValue Value="@x" />`**, never `@(x ? CommonText.Yes : CommonText.No)`: Yes is semi-bold and No is in the secondary colour, so a column can be scanned. The design rule is in `engineering/DESIGN.md` > Data tables. `YesNoValueTests` fails the build on a plain Yes or No in a `CellTemplate` or `td`.
+
+- Where Yes is itself a problem (an unresolved reference, a removed partition that was selected), put a warning icon beside the component or a warning chip around it.
+- It is for JIM's own facts. An imported Boolean attribute value stays a `<BooleanValue />`, "True" or "False" with its icon. A form field (`MudField`) or a filter shows plain Yes or No.
 
 ## Values in sentences
 
