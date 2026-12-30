@@ -6443,6 +6443,7 @@ html[lang] .jim-password-guidance.mud-alert {
 }
 
 .jim-picker {
+    container-type: inline-size;
     border: 1px solid var(--mud-palette-lines-default);
     border-radius: var(--mud-default-borderradius);
 }
@@ -6614,6 +6615,53 @@ html[lang] .jim-password-guidance.mud-alert {
 .jim-picker-scope .mud-tooltip-root {
     display: inline-flex;
     align-items: center;
+}
+
+/* Narrow (a phone, or a narrow window): the widths reserved above leave the name about one letter wide, so it takes
+   the first line, the count beside it, and the scope control and meta text go beneath. A container query, because
+   what matters is the picker's own width. Empty cells take no height, so a row with nothing to say stays one line. */
+@container (max-width: 40rem) {
+    .jim-picker-row {
+        grid-template-columns: auto auto minmax(0, 1fr) auto;
+        row-gap: 0;
+    }
+
+    .jim-picker-objects-cell {
+        grid-column: 4;
+        grid-row: 1;
+        min-width: 0;
+    }
+
+    .jim-picker-scope {
+        grid-column: 3 / -1;
+        grid-row: 2;
+        justify-content: flex-start;
+        min-width: 0;
+    }
+
+    .jim-picker-meta {
+        grid-column: 3 / -1;
+        grid-row: 3;
+        min-width: 0;
+        text-align: start;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    .jim-picker-scope:has(*),
+    .jim-picker-meta:has(*) {
+        padding-bottom: 0.375rem;
+    }
+
+    /* A touch screen has no hover to reveal Exclude, and here its hidden line would read as a gap. */
+    .jim-picker-row-covered .jim-picker-action {
+        visibility: visible;
+    }
+
+    /* Lines the action's label up with the name above it. */
+    .jim-picker-scope .jim-picker-action.mud-button-root {
+        margin-inline-start: -0.5rem;
+    }
 }
 
 /* ─── Segmented control (Shared/SegmentedToggle.razor) ───────────────────────────────────────
