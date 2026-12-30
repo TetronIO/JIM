@@ -282,6 +282,72 @@ Describe 'Restore-EntraIdConnectorLabDeletedUser' {
     }
 }
 
+Describe 'Wait-EntraIdConnectorLabRecreationStaged' {
+
+    BeforeEach {
+        Mock Start-Sleep {}
+        Mock Write-Host {}
+        # What each pass read and staged, in order, the last one repeating.
+        $script:PassResults = @()
+        $script:PassesRun = @()
+        $script:Pass = {
+            param([int]$Number)
+            $script:PassesRun += $Number
+            $script:PassResults[[Math]::Min($Number, $script:PassResults.Count) - 1]
+        }
+        $script:Stale = [PSCustomObject]@{ DeletionsRead = 0; Creates = @() }
+        $script:PutBack = [PSCustomObject]@{ DeletionsRead = 1; Creates = @('Create Pending of p01') }
+    }
+
+    It 'returns after one pass when the import reads the deletion and the synchronisation stages the Create' {
+        $script:PassResults = @($script:PutBack)
+
+        Wait-EntraIdConnectorLabRecreationStaged -Description 'p01' -Pass $script:Pass | Should -Be 1
+
+        Should -Invoke Start-Sleep -Times 0
+    }
+
+    It 'imports again while Graph still lists the deleted account to JIM' {
+        $script:PassResults = @($script:Stale, $script:Stale, $script:PutBack)
+
+        Wait-EntraIdConnectorLabRecreationStaged -Description 'p01' -Pass $script:Pass -IntervalSeconds 7 | Should -Be 3
+
+        $script:PassesRun | Should -Be @(1, 2, 3)
+        Should -Invoke Start-Sleep -Times 2 -Exactly -ParameterFilter { $Seconds -eq 7 }
+    }
+
+    It 'fails at once when the import read the deletion and <Count> Create(s) were staged' -ForEach @(
+        @{ Count = 0; Creates = @() }
+        @{ Count = 2; Creates = @('Create Pending of p01', 'Create Pending of p02') }
+    ) {
+        # JIM knew the account was gone, so another import would only hide the fault.
+        $script:PassResults = @([PSCustomObject]@{ DeletionsRead = 1; Creates = $Creates }, $script:PutBack)
+
+        { Wait-EntraIdConnectorLabRecreationStaged -Description 'p01' -Pass $script:Pass } | Should -Throw "*read the deletion of p01*staged $Count Create(s)*"
+
+        $script:PassesRun | Should -Be @(1)
+    }
+
+    It 'fails at once when a Create is staged though the import read no deletion' {
+        $script:PassResults = @([PSCustomObject]@{ DeletionsRead = 0; Creates = @('Create Pending of p01') }, $script:PutBack)
+
+        { Wait-EntraIdConnectorLabRecreationStaged -Description 'p01' -Pass $script:Pass } | Should -Throw '*read no deletion*staged 1 Create(s)*p01*'
+
+        $script:PassesRun | Should -Be @(1)
+    }
+
+    It 'fails, blaming the list and not JIM, when Graph still lists the account as the time runs out' {
+        $script:PassResults = @($script:Stale)
+
+        { Wait-EntraIdConnectorLabRecreationStaged -Description 'p01' -Pass $script:Pass -TimeoutSeconds 0 } |
+            Should -Throw '*Microsoft Graph still listed p01 to JIM*after 1 import(s)*'
+    }
+
+    It 'lets a failure of the pass itself through' {
+        { Wait-EntraIdConnectorLabRecreationStaged -Description 'p01' -Pass { throw 'the import failed' } } | Should -Throw 'the import failed'
+    }
+}
+
 Describe 'Add-EntraIdConnectorLabCredential and Remove-EntraIdConnectorLabCredential' {
 
     BeforeAll { $script:Certificate = New-EntraIdConnectorLabCertificate }

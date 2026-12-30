@@ -819,13 +819,21 @@ try {
         if ($oldId -in $listed) { "Graph still lists $($recreated.AccountName)" }
     }
 
-    $result = Start-JIMRunProfile -ConnectedSystemId $entraSystem.id -RunProfileName "Full Import" -Wait -PassThru
-    Assert-ActivitySuccess -ActivityId $result.activityId -Name "Entra ID Full Import (deleted out of band)"
-    $result = Start-JIMRunProfile -ConnectedSystemId $entraSystem.id -RunProfileName "Full Synchronisation" -Wait -PassThru
-    Assert-ActivitySuccess -ActivityId $result.activityId -Name "Entra ID Full Synchronisation (deleted out of band)"
-    $staged = @(Get-JIMPendingExport -ConnectedSystemId $entraSystem.id -All)
-    $creates = @($staged | Where-Object { "$($_.changeType)" -eq 'Create' })
-    Assert-Equal -Actual $creates.Count -Expected 1 -Message "Creates staged for the one account deleted outside JIM ($(Get-PendingExportExample -PendingExports $creates))"
+    # The wait above reads Graph once with a query of its own, and JIM's import can still be given the account after it.
+    # JIM then has nothing to put back until its next import, so it runs again until it reads the deletion.
+    $deletionPasses = Wait-EntraIdConnectorLabRecreationStaged -Description $recreated.AccountName -Pass {
+        param([int]$Number)
+        $result = Start-JIMRunProfile -ConnectedSystemId $entraSystem.id -RunProfileName "Full Import" -Wait -PassThru
+        $null = Assert-ActivitySuccess -ActivityId $result.activityId -Name "Entra ID Full Import (deleted out of band, pass $Number)"
+        $deletionsRead = [int](Get-JIMActivityStats -ActivityId $result.activityId).totalCsoDeletes
+        $result = Start-JIMRunProfile -ConnectedSystemId $entraSystem.id -RunProfileName "Full Synchronisation" -Wait -PassThru
+        $null = Assert-ActivitySuccess -ActivityId $result.activityId -Name "Entra ID Full Synchronisation (deleted out of band, pass $Number)"
+        [PSCustomObject]@{
+            DeletionsRead = $deletionsRead
+            Creates = @(Get-JIMPendingExport -ConnectedSystemId $entraSystem.id -All | Where-Object { "$($_.changeType)" -eq 'Create' } |
+                ForEach-Object { Get-PendingExportExample -PendingExports @($_) })
+        }
+    }
 
     $recreatedCheck = {
         $user = Get-GraphObject -Path "/users/$($recreated.Upn)?`$select=id"
@@ -847,7 +855,7 @@ try {
     Wait-EntraState -Description "$($recreated.AccountName)'s new account, their reports and groups in Entra ID" -Check $recreatedCheck
     $entraIds[$recreated.AccountName] = (Get-GraphObject -Path "/users/$($recreated.Upn)?`$select=id").id
 
-    Add-StepResult -Name "DeletedOutOfBand" -Passed $true -Detail "Deleted outside JIM, $($recreated.AccountName) was created again with a new id, its Initial Password delivered, back in $($recreatedGroups.Count) group(s) and manager of $($recreatedReports.Count) report(s) again; $(Get-AwaitingConfirmationDetail)"
+    Add-StepResult -Name "DeletedOutOfBand" -Passed $true -Detail "Deleted outside JIM, which read it in $deletionPasses Full Import(s), $($recreated.AccountName) was created again with a new id, its Initial Password delivered, back in $($recreatedGroups.Count) group(s) and manager of $($recreatedReports.Count) report(s) again; $(Get-AwaitingConfirmationDetail)"
     Write-Host "  OK $($recreated.AccountName)'s account, deleted outside JIM, was put back, and every group and report points at it" -ForegroundColor Green
 
     # --- 10: An export confirmed straight away by a Delta Import ---

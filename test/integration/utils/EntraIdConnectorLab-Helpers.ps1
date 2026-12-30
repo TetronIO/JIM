@@ -490,6 +490,55 @@ function Wait-EntraIdConnectorLabCondition {
     }
 }
 
+function Wait-EntraIdConnectorLabRecreationStaged {
+    <#
+    .SYNOPSIS
+        Has JIM import and synchronise until it reads that an account was deleted outside it and stages the Create that
+        puts the account back, and returns how many passes that took.
+
+    .DESCRIPTION
+        Graph's lists lag its writes, and differ from one query and one replica to the next, so JIM's import can still be
+        given an account the harness has already read as gone. JIM then has nothing to put back, and its next import does,
+        as a Schedule's would. Only that is tried again: an import that read the deletion and a synchronisation that did
+        not stage exactly one Create is JIM's fault and fails at once, as does a Create no deletion explains.
+
+    .PARAMETER Pass
+        Runs one import and synchronisation, given the pass's number, and returns DeletionsRead, how many objects the
+        import read as deleted, and Creates, a description of each Create staged after it.
+
+    .PARAMETER TimeoutSeconds
+        How long to go on trying while the import still reads the account.
+    #>
+    [CmdletBinding()]
+    [OutputType([int])]
+    param(
+        [Parameter(Mandatory)][string]$Description,
+        [Parameter(Mandatory)][scriptblock]$Pass,
+        [int]$TimeoutSeconds = 300,
+        [int]$IntervalSeconds = 15
+    )
+
+    $started = [DateTime]::UtcNow
+    for ($number = 1; ; $number++) {
+        $result = & $Pass $number
+        $creates = @($result.Creates)
+        $staged = "staged $($creates.Count) Create(s)$(if ($creates.Count -gt 0) { ": $($creates -join '; ')" })"
+
+        if ([int]$result.DeletionsRead -gt 0) {
+            if ($creates.Count -ne 1) { throw "JIM's import read the deletion of $Description, but its synchronisation $staged. Expected one, to put the account back." }
+            return $number
+        }
+        if ($creates.Count -gt 0) { throw "JIM's import read no deletion, but its synchronisation $staged." }
+
+        $waited = ([DateTime]::UtcNow - $started).TotalSeconds
+        if ($waited -ge $TimeoutSeconds) {
+            throw ("Microsoft Graph still listed {0} to JIM {1:N0}s after it was deleted, after {2} import(s), so JIM had no deletion to act on." -f $Description, $waited, $number)
+        }
+        Write-Host "    Graph still listed $Description to JIM's import $number; importing again in $IntervalSeconds seconds" -ForegroundColor DarkGray
+        Start-Sleep -Seconds $IntervalSeconds
+    }
+}
+
 function Get-EntraIdConnectorLabSnapshot {
     <#
     .SYNOPSIS
