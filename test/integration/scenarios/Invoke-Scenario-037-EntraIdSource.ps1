@@ -533,10 +533,9 @@ try {
     Write-TestStep "Restore" "The deleted user, restored from deleted items, comes back to the group"
 
     # Restoring a user needs User.DeleteRestore.All, which the CI app holds and the Connector app does not. Entra ID
-    # restores the user under the id they had, with the memberships they had. The request takes a JSON body, empty
-    # here: Microsoft Graph refuses one with no content type (415).
+    # restores the user under the id they had, with the memberships they had.
     $restoreToken = Get-EntraIdLabGraphToken -TenantId $tenantId -ClientId $ciClientId
-    $null = Invoke-EntraIdConnectorLabGraph -Token $restoreToken -Method Post -Path "/directory/deletedItems/$($entraIds[$leaver.AccountName])/restore" -Body @{}
+    Restore-EntraIdConnectorLabDeletedUser -Token $restoreToken -ReadToken $script:HarnessToken -Id $entraIds[$leaver.AccountName]
     $leavers.Members.Add($leaver.AccountName)
 
     Wait-EntraState -Description "Graph to show the restored user and their membership" -Check {
@@ -602,7 +601,7 @@ try {
     Write-Host "  OK $($survivor.AccountName) is kept, pending deletion from $($pending.deletionEligibleDate), and left $($survivorGroups.Count) group(s)" -ForegroundColor Green
 
     $restoreToken = Get-EntraIdLabGraphToken -TenantId $tenantId -ClientId $ciClientId
-    $null = Invoke-EntraIdConnectorLabGraph -Token $restoreToken -Method Post -Path "/directory/deletedItems/$($entraIds[$survivor.AccountName])/restore" -Body @{}
+    Restore-EntraIdConnectorLabDeletedUser -Token $restoreToken -ReadToken $script:HarnessToken -Id $entraIds[$survivor.AccountName]
     foreach ($group in $survivorGroups) { $group.Members.Add($survivor.AccountName) }
     Wait-EntraState -Description "Graph to show $($survivor.AccountName) restored, in their groups" -Check {
         if (-not (Get-GraphObject -Path "/users/$($entraIds[$survivor.AccountName])?`$select=id")) { "$($survivor.AccountName) is not readable yet" }
