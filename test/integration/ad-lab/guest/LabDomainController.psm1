@@ -675,6 +675,31 @@ function ConvertFrom-LabVmNote {
     }
 }
 
+function Get-LabHostAvailableMemory {
+    <#
+    .SYNOPSIS
+        The memory Hyper-V has available to start VMs with, in bytes.
+
+    .DESCRIPTION
+        Not the free memory Windows reports, which is higher: Hyper-V keeps some back for the host, about 3 GB on a
+        64 GB one. Checking against Windows' figure let exchange-source through, and Hyper-V then refused to start it
+        (run 52424645791).
+
+        Get-VMHostNumaNode rather than the "Hyper-V Dynamic Memory Balancer" performance counter, which gives the same
+        figure, because the account the runner connects as is a member of Hyper-V Administrators only, and reading
+        performance counters takes membership of another group.
+    #>
+    [CmdletBinding()]
+    [OutputType([uint64])]
+    param()
+
+    $nodes = @(Get-VMHostNumaNode -ErrorAction Stop)
+    if ($nodes.Count -eq 0) { throw 'Hyper-V reported no NUMA node, so its available memory is unknown.' }
+    # MemoryAvailable is in MB.
+    $megabytes = ($nodes | Measure-Object -Property MemoryAvailable -Sum).Sum
+    return [uint64]$megabytes * 1MB
+}
+
 function Test-LabHostMemory {
     <#
     .SYNOPSIS
@@ -694,14 +719,15 @@ function Test-LabHostMemory {
         The VM's startup memory.
 
     .PARAMETER FreeBytes
-        The host's free physical memory now.
+        The memory Hyper-V has available now (Get-LabHostAvailableMemory).
 
     .PARAMETER ReleasedBytes
         The memory the VM holds now, which reverting it to a checkpoint taken while it was off releases first. 0 when
         it is off.
 
     .PARAMETER ReserveBytes
-        Memory to leave free for the host and Hyper-V's own per-VM overhead. Default 1 GB.
+        Memory to allow for Hyper-V's own overhead for the VM. Default 256 MB. What the host itself needs is already left
+        out of the figure Hyper-V reports.
 
     .OUTPUTS
         Fits, ShortBytes (0 when it fits) and Message.
@@ -720,7 +746,7 @@ function Test-LabHostMemory {
 
         [uint64]$ReleasedBytes = 0,
 
-        [uint64]$ReserveBytes = 1GB
+        [uint64]$ReserveBytes = 256MB
     )
 
     $available = [double]$FreeBytes + [double]$ReleasedBytes
@@ -732,7 +758,7 @@ function Test-LabHostMemory {
         "The host can start ${VmName}: it needs $(& $toGb $RequiredBytes) GB, and $(& $toGb $available) GB is available."
     }
     else {
-        "Not enough free memory on the host to start ${VmName}: it needs $(& $toGb $RequiredBytes) GB plus $(& $toGb $ReserveBytes) GB to spare, and the host has $(& $toGb $FreeBytes) GB free" +
+        "Not enough free memory on the host to start ${VmName}: it needs $(& $toGb $RequiredBytes) GB plus $(& $toGb $ReserveBytes) GB to spare, and Hyper-V has $(& $toGb $FreeBytes) GB available" +
         $(if ($ReleasedBytes -gt 0) { " (plus $(& $toGb $ReleasedBytes) GB the revert releases)" } else { '' }) +
         ", $(& $toGb $short) GB short. Nothing was reverted. Stop a lab VM this run does not need (Stop-LabMachine.ps1 -Name <vm>), such as an Exchange server or dc-target, and try again."
     }
@@ -5375,7 +5401,7 @@ Export-ModuleMember -Function @(
     'ConvertTo-LabDelegationSddl', 'Get-LabDaclAce', 'Test-LabSddlContainsSid', 'Test-LabAclGrant', 'Merge-LabDelegationSddl',
     'Get-LabCheckpointName', 'Test-LabCheckpointName', 'Test-LabVmName',
     'Get-LabDomainInfo', 'Get-LabCertificateName', 'Get-LabAdministratorUserName',
-    'ConvertTo-LabVmNote', 'Test-LabVmNote', 'ConvertFrom-LabVmNote', 'Test-LabHostMemory',
+    'ConvertTo-LabVmNote', 'Test-LabVmNote', 'ConvertFrom-LabVmNote', 'Get-LabHostAvailableMemory', 'Test-LabHostMemory',
     'Get-LabAvmaKey', 'ConvertTo-LabUnattendPassword', 'Get-LabUnattendPlaceholder', 'ConvertTo-LabUnattendXml',
     'ConvertTo-LabKeylessUnattend', 'Test-LabEvaluationEdition', 'Get-LabAdProviderPath', 'Get-LabDirectoryResultCode',
     'ConvertFrom-LabDirectoryExtensionSetting', 'Get-LabDirectoryExtensionBuildParameter', 'Get-LabExchangeOrganizationName',

@@ -1429,7 +1429,7 @@ Describe 'Test-LabHostMemory' {
         $verdict = Test-LabHostMemory -VmName 'exchange-source' -RequiredBytes 12GB -FreeBytes 12.5GB -ReserveBytes 1GB
         $verdict.Fits | Should -BeFalse
         $verdict.ShortBytes | Should -Be 0.5GB
-        $verdict.Message | Should -BeLike "*exchange-source*12.0 GB*12.5 GB free*"
+        $verdict.Message | Should -BeLike "*exchange-source*12.0 GB*12.5 GB available*"
     }
 
     It 'counts the memory a running VM holds, since the revert stops it first' {
@@ -1440,6 +1440,37 @@ Describe 'Test-LabHostMemory' {
 
     It 'names Stop-LabMachine.ps1 as the way to make room' {
         (Test-LabHostMemory -VmName 'exchange-source' -RequiredBytes 12GB -FreeBytes 3GB).Message | Should -BeLike '*Stop-LabMachine.ps1*'
+    }
+}
+
+Describe 'Test-LabHostMemory with the memory Hyper-V reports' {
+    It 'keeps back only what Hyper-V adds for each VM, since its figure already leaves out the memory it holds for the host' {
+        (Test-LabHostMemory -VmName 'exchange-source' -RequiredBytes 12GB -FreeBytes 12.3GB).Fits | Should -BeTrue
+        (Test-LabHostMemory -VmName 'exchange-source' -RequiredBytes 12GB -FreeBytes 12.1GB).Fits | Should -BeFalse
+    }
+}
+
+Describe 'Get-LabHostAvailableMemory' {
+    BeforeAll {
+        # The Hyper-V module is absent where these tests usually run, so there is something to mock.
+        function global:Get-VMHostNumaNode { }
+    }
+
+    AfterAll {
+        Remove-Item -Path Function:\Get-VMHostNumaNode -ErrorAction SilentlyContinue
+    }
+
+    It 'returns the memory Hyper-V has available, in bytes, over every NUMA node' {
+        Mock -CommandName Get-VMHostNumaNode -ModuleName LabDomainController -MockWith {
+            [pscustomobject]@{ NodeId = 0; MemoryAvailable = 10240 }
+            [pscustomobject]@{ NodeId = 1; MemoryAvailable = 2048 }
+        }
+        Get-LabHostAvailableMemory | Should -Be 12GB
+    }
+
+    It 'throws when Hyper-V reports no node, rather than reading that as no memory' {
+        Mock -CommandName Get-VMHostNumaNode -ModuleName LabDomainController -MockWith { }
+        { Get-LabHostAvailableMemory } | Should -Throw '*no NUMA node*'
     }
 }
 
