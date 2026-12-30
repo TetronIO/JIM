@@ -22,9 +22,9 @@
     run (Get-LabExchangeReadinessProbe, Test-LabExchangeReady). That can only be asked through PowerShell Direct, so
     an Exchange server needs JIM_AD_LAB_ADMIN_PASSWORD, and its default timeout is 1800 seconds.
 
-    Before it reverts anything, it checks the host has the free memory to start the VM (its static memory plus 1 GB to
-    spare, counting the memory a running VM releases), and refuses with the shortfall if not (Test-LabHostMemory), so
-    a run fails at once with the reason rather than with Hyper-V refusing the VM part way through.
+    Before it reverts anything, it checks Hyper-V has the memory available to start the VM (its static memory plus
+    256 MB for Hyper-V's overhead, counting the memory a running VM releases), and refuses with the shortfall if not
+    (Test-LabHostMemory), so a run fails at once with the reason rather than with Hyper-V refusing the VM part way through.
 
     A revert is a restore from backup as far as the directory is concerned: the domain controller boots fresh,
     the clock comes from the host, and it renews its invocationId, so a Delta Import watermark taken before the
@@ -124,10 +124,10 @@ try {
 
     # Refuse rather than overcommit (#2412): checked before the revert, so a run that cannot fit changes nothing and
     # says why, instead of Hyper-V refusing to start the VM afterwards. A running VM's memory counts as available,
-    # since the revert stops it first. Where the host's free memory cannot be read, Hyper-V's own refusal still stands.
+    # since the revert stops it first. Where Hyper-V's available memory cannot be read, Hyper-V's own refusal still stands.
     $freeBytes = $null
-    try { $freeBytes = [uint64](Get-CimInstance -ClassName Win32_OperatingSystem -ErrorAction Stop).FreePhysicalMemory * 1KB }
-    catch { Write-Progress-Line "Could not read the host's free memory ($($_.Exception.Message)); starting $Name without checking it." 'Yellow' }
+    try { $freeBytes = Get-LabHostAvailableMemory }
+    catch { Write-Progress-Line "Could not read Hyper-V's available memory ($($_.Exception.Message)); starting $Name without checking it." 'Yellow' }
     if ($null -ne $freeBytes) {
         $released = if ($vm.State -eq 'Running') { [uint64]$vm.MemoryAssigned } else { [uint64]0 }
         $memory = Test-LabHostMemory -VmName $Name -RequiredBytes ([uint64]$vm.MemoryStartup) -FreeBytes $freeBytes -ReleasedBytes $released

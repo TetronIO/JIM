@@ -509,8 +509,8 @@ mailboxes whose users no longer exist:
   again).
 - The two are reverted together, each to its own baseline, before any scenario that creates or changes recipients in
   that forest. Every other scenario has the Exchange servers stopped before it starts (the runner's power plan), so a run that left one up cannot starve the next.
-  Before any revert, `Restore-LabDomainController.ps1` checks the host has the free memory to start the VM (its static
-  memory plus 1 GB to spare, counting what a running VM releases) and, if not, fails before changing anything, naming
+  Before any revert, `Restore-LabDomainController.ps1` checks Hyper-V has the memory available to start the VM (its
+  static memory plus 256 MB for Hyper-V's overhead, counting what a running VM releases) and, if not, fails before changing anything, naming
   the VM and the shortfall (`Test-LabHostMemory`). That catches what the power plan cannot, such as a VM left running by
   hand, instead of Hyper-V refusing the VM part way through a run.
 - It never changes its machine account password (`DisablePasswordChange=1`), for the same reason as the AD FS server.
