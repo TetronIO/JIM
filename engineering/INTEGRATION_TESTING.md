@@ -1719,22 +1719,22 @@ Not lagged: a deletion, a user's manager, a group's owners, and counts. The cont
 
 **Timings**: printed and written to `results/scenario-040-<template>-<time>.json`.
 
-Measured on 2026-12-31 ([#3074](https://github.com/TetronIO/JIM/issues/3074)), one run per template, all on commit `c2d769b3f` and the same host (16 logical processors, 61 GB of RAM). Every run passed with no Error or Fatal lines and no container restarts.
+Measured on 2026-12-31 ([#3074](https://github.com/TetronIO/JIM/issues/3074)), one run per template on the same host (16 logical processors, 61 GB of RAM): 100k and 500k on commit `c2d769b3f`, a million users on the same code with the fix for [#3440](https://github.com/TetronIO/JIM/issues/3440). Every run passed with no Error or Fatal lines and no container restarts.
 
 | Step | Scale100k50Groups | Scale500k65Groups | Scale1m80Groups | 1m against 500k |
 |------|------------------:|------------------:|----------------:|----------------:|
-| Full Import | 28.2s | 150.7s | 357.2s | 2.4x |
-| Full Synchronisation | 46.2s | 210.7s | 443.6s | 2.1x |
-| Delta Import | 10.1s | 48.2s | 154.5s | 3.2x |
-| Delta Synchronisation | 14.1s | 74.3s | 172.5s | 2.3x |
+| Full Import | 28.2s | 150.7s | 361.6s | 2.4x |
+| Full Synchronisation | 46.2s | 210.7s | 443.5s | 2.1x |
+| Delta Import | 10.1s | 48.2s | 126.5s | 2.6x |
+| Delta Synchronisation | 14.1s | 74.3s | 170.6s | 2.3x |
 | Delta Import (nothing changed) | 2.0s | 2.0s | 2.0s | 1.0x |
-| Full Import (everything again) | 8.0s | 38.2s | 80.3s | 2.1x |
-| Full Synchronisation (everything again) | 18.1s | 96.3s | 214.7s | 2.2x |
-| Peak memory, all containers | 4.9 GiB | 14.4 GiB | 27.8 GiB | 1.9x |
+| Full Import (everything again) | 8.0s | 38.2s | 76.3s | 2.0x |
+| Full Synchronisation (everything again) | 18.1s | 96.3s | 210.7s | 2.2x |
+| Peak memory, all containers | 4.9 GiB | 14.4 GiB | 27.4 GiB | 1.9x |
 | Peak memory, `jim.database` | 1.8 GiB | 8.4 GiB | 17.6 GiB | 2.1x |
-| Peak memory, `jim.worker` | 1.2 GiB | 3.1 GiB | 5.8 GiB | 1.9x |
+| Peak memory, `jim.worker` | 1.2 GiB | 3.1 GiB | 6.0 GiB | 1.9x |
 
-The Delta Import is the one step that does not scale close to linearly: at a million users, loading each page can read the whole `ConnectedSystemObjects` table ([#3440](https://github.com/TetronIO/JIM/issues/3440)). Memory is sampled from `docker stats`, so a short peak can be missed.
+Before #3440's fix the Delta Import took 154.5s at a million users, partly because loading each page could read the whole `ConnectedSystemObjects` table. It still grows a little faster than the user count: asking which held group members changed took 31.6s against 10.6s at 500,000 users, and the larger template's groups also hold about 2.3 times as many members, by the templates' averages. Expect runs to vary: one run with the fix took a quarter to a half longer than another in several steps, with no cause found. Memory is sampled from `docker stats`, so a short peak can be missed.
 
 **Running it**: `./Run-IntegrationTests.ps1 -Scenario 40 -Template Scale1m80Groups -DirectoryType OpenLDAP`. It needs no credentials and no directory.
 
