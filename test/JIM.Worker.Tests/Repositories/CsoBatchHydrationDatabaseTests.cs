@@ -300,6 +300,67 @@ public class CsoBatchHydrationDatabaseTests
             "the type's Attributes collection must contain exactly the one attribute, once, not once per CSO sharing the type");
     }
 
+    /// <summary>
+    /// #3440: the values are read by object id alone. Joined to <c>ConnectedSystemObjects</c>, as EF's split query joins
+    /// them, PostgreSQL could choose to read that whole table for every page of a million-user import: a few very large
+    /// groups make it overestimate the values each object holds, and the indexed plan then looks the dearer one.
+    /// </summary>
+    [TestCase(false, TestName = "GetConnectedSystemObjectsByIdsAsync_LoadingValues_DoesNotJoinConnectedSystemObjectsAsync")]
+    [TestCase(true, TestName = "GetConnectedSystemObjectsCoreByIdsNoTrackingAsync_LoadingValues_DoesNotJoinConnectedSystemObjectsAsync")]
+    public async Task LoadingValues_DoesNotJoinConnectedSystemObjectsAsync(bool reconciliationLoad)
+    {
+        await using var seed = NewContext();
+        var (system, type, attribute) = await SeedSystemAndTypeAsync(seed);
+        var csos = new[] { CreateCso(system, type, attribute, "E1"), CreateCso(system, type, attribute, "E2") };
+        seed.AddRange(csos);
+        await seed.SaveChangesAsync();
+
+        await using var ctx = NewContext(countCommands: true);
+        var connectedSystems = new PostgresDataRepository(ctx).ConnectedSystems;
+        var ids = csos.Select(c => c.Id).ToList();
+
+        var result = reconciliationLoad
+            ? await connectedSystems.GetConnectedSystemObjectsCoreByIdsNoTrackingAsync(system.Id, ids)
+            : await connectedSystems.GetConnectedSystemObjectsByIdsAsync(system.Id, ids);
+
+        var valueCommands = _interceptor.CommandTexts
+            .Where(sql => sql.Contains("\"ConnectedSystemObjectAttributeValues\"", StringComparison.Ordinal))
+            .ToList();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.ToDictionary(c => c.Id, c => c.AttributeValues.Single().StringValue),
+                Is.EquivalentTo(new Dictionary<Guid, string?> { [csos[0].Id] = "E1", [csos[1].Id] = "E2" }),
+                "each object must hold its own values");
+            Assert.That(result.SelectMany(c => c.AttributeValues.Select(av => ReferenceEquals(av.ConnectedSystemObject, c))), Is.All.True,
+                "each value must refer back to its object");
+            Assert.That(result.SelectMany(c => c.AttributeValues).Select(av => av.Attribute).Distinct().Count(), Is.EqualTo(1),
+                "the values of one attribute must share one definition instance");
+            Assert.That(valueCommands, Has.Count.EqualTo(1));
+            Assert.That(valueCommands, Has.None.Contains("\"ConnectedSystemObjects\""),
+                "the values must be selected by object id, without joining the objects");
+        }
+    }
+
+    /// <summary>
+    /// #3440: the Connected System still decides which objects are returned, now that the values are read by object id alone.
+    /// </summary>
+    [Test]
+    public async Task GetConnectedSystemObjectsByIdsAsync_IdOfAnotherConnectedSystem_IsNotReturnedAsync()
+    {
+        await using var seed = NewContext();
+        var (system, type, attribute) = await SeedSystemAndTypeAsync(seed);
+        var (otherSystem, otherType, otherAttribute) = await SeedSystemAndTypeAsync(seed, systemName: "Glitterband Target");
+        var cso = CreateCso(system, type, attribute, "E1");
+        var otherCso = CreateCso(otherSystem, otherType, otherAttribute, "E2");
+        seed.AddRange(cso, otherCso);
+        await seed.SaveChangesAsync();
+
+        await using var ctx = NewContext();
+        var result = await new PostgresDataRepository(ctx).ConnectedSystems.GetConnectedSystemObjectsByIdsAsync(system.Id, [cso.Id, otherCso.Id]);
+
+        Assert.That(result.Select(c => c.Id), Is.EqualTo(new[] { cso.Id }));
+    }
+
     #endregion
 
     /// <summary>

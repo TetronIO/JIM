@@ -19,6 +19,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - 🐛 The **Scope** tab's Container names are readable on a phone or in a narrow window, where they ran down the page one letter per line.
 
+### Performance
+
+- ⚡ An import into a Connected System of a million objects no longer risks reading the whole table of objects for each page it processes, which slowed Delta Imports most. (#3440)
+
 ## [1.2.0] - 2026-12-28
 
 ### Added

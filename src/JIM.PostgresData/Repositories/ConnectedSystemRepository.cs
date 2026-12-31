@@ -3744,31 +3744,31 @@ public partial class ConnectedSystemRepository : IConnectedSystemRepository
         // Attribute is the SAME instance as the matching element of its CSO's Type.Attributes
         // (the invariants EF's own Include-based fixup gave us before).
         //
-        // Split query stays: as a single query, every CSO's columns would repeat once per attribute
-        // value row, which for a large group (tens of thousands of member values) is the costly shape.
+        // The values are read by object id in a query of their own (AttachAttributeValuesAsync, #3440), never
+        // through an Include. As a single query, every CSO's columns would repeat once per attribute value row,
+        // the costly shape for a large group; as EF's split query, the values are joined back to
+        // ConnectedSystemObjects, a table PostgreSQL could then choose to read in full for every page.
         //
         // #2817: leaving attributes out (a Delta Import's large group, loaded with only the members the database left
         // undecided) loads the objects without values, then their values by attribute-id ranges that skip the left-out
         // attributes, plus the left-out values wanted by id (GetAttributeValuesExcludingAsync, shared with export's
         // partial load, #2816). A filtered include read every member row of the group to throw it away.
-        var leavingAttributesOut = excludedAttributeIds is { Count: > 0 };
-        var query = Repository.Database.ConnectedSystemObjects
+        var csos = await Repository.Database.ConnectedSystemObjects
             .AsNoTracking()
-            .AsSplitQuery();
-        if (!leavingAttributesOut)
-            query = query.Include(cso => cso.AttributeValues);
-
-        var csos = await query
             .Where(cso => cso.ConnectedSystemId == connectedSystemId && idList.Contains(cso.Id))
             .ToListAsync();
 
         if (csos.Count == 0)
             return csos;
 
-        if (leavingAttributesOut)
+        if (excludedAttributeIds is not { Count: > 0 })
+        {
+            await AttachAttributeValuesAsync(csos, Repository.Database.ConnectedSystemObjectAttributeValues.AsNoTracking());
+        }
+        else
         {
             var csosById = csos.ToDictionary(cso => cso.Id);
-            var rows = await GetAttributeValuesExcludingAsync(csos.Select(cso => (cso.Id, excludedAttributeIds!)), includedValueIds ?? []);
+            var rows = await GetAttributeValuesExcludingAsync(csos.Select(cso => (cso.Id, excludedAttributeIds)), includedValueIds ?? []);
             foreach (var (value, cso) in rows.Select(row => (row.Value, csosById[row.ObjectId])))
             {
                 value.ConnectedSystemObject = cso;
@@ -3825,6 +3825,32 @@ public partial class ConnectedSystemRepository : IConnectedSystemRepository
     }
 
     /// <summary>
+    /// Reads the objects' attribute values with <paramref name="values"/> and adds each to its object (#3440).
+    /// </summary>
+    /// <remarks>
+    /// The values are selected by object id alone. An Include's split query joins them to <c>ConnectedSystemObjects</c>,
+    /// and a few very large groups make PostgreSQL overestimate the values each object holds, so at a million users it
+    /// could read that whole table for each page: 34 ms against 0.4 ms. The objects are already loaded and already
+    /// limited to their Connected System, so the join adds nothing.
+    /// </remarks>
+    private static async Task AttachAttributeValuesAsync(List<ConnectedSystemObject> csos, IQueryable<ConnectedSystemObjectAttributeValue> values)
+    {
+        var csosById = csos.ToDictionary(cso => cso.Id);
+        var objectIds = csosById.Keys.ToList();
+        var rows = await values
+            .Where(value => objectIds.Contains(EF.Property<Guid>(value, "ConnectedSystemObjectId")))
+            .Select(value => new { ObjectId = EF.Property<Guid>(value, "ConnectedSystemObjectId"), Value = value })
+            .ToListAsync();
+
+        foreach (var row in rows)
+        {
+            var cso = csosById[row.ObjectId];
+            row.Value.ConnectedSystemObject = cso;
+            cso.AttributeValues.Add(row.Value);
+        }
+    }
+
+    /// <summary>
     /// Core-weight load for Pending Export reconciliation (#2669): untracked, with attribute values and each value's
     /// attribute definition, and nothing a reference value points at.
     /// </summary>
@@ -3851,29 +3877,25 @@ public partial class ConnectedSystemRepository : IConnectedSystemRepository
         if (idList.Count == 0)
             return new List<ConnectedSystemObject>();
 
-        var query = Repository.Database.ConnectedSystemObjects
-            .AsNoTrackingWithIdentityResolution()
-            .AsSplitQuery();
-
-        if (excludedAttributeIds is not { Count: > 0 })
-        {
-            return await query
-                .Include(cso => cso.AttributeValues)
-                    .ThenInclude(av => av.Attribute)
-                .Where(cso => cso.ConnectedSystemId == connectedSystemId && idList.Contains(cso.Id))
-                .ToListAsync();
-        }
-
-        // The probed attributes left out by attribute-id ranges rather than a filter (GetAttributeValuesExcludingAsync, shared
-        // with the export and Delta Import partial loads, #2816, #2817): a filtered include read every member row of the
-        // group to discard it. The values join their objects and one instance of each attribute definition, as the
-        // identity-resolved include joined them.
-        var csos = await query
+        var csos = await Repository.Database.ConnectedSystemObjects
+            .AsNoTracking()
             .Where(cso => cso.ConnectedSystemId == connectedSystemId && idList.Contains(cso.Id))
             .ToListAsync();
         if (csos.Count == 0)
             return csos;
 
+        if (excludedAttributeIds is not { Count: > 0 })
+        {
+            await AttachAttributeValuesAsync(csos, Repository.Database.ConnectedSystemObjectAttributeValues
+                .AsNoTrackingWithIdentityResolution()
+                .Include(value => value.Attribute));
+            return csos;
+        }
+
+        // The probed attributes left out by attribute-id ranges rather than a filter (GetAttributeValuesExcludingAsync, shared
+        // with the export and Delta Import partial loads, #2816, #2817): a filtered include read every member row of the
+        // group to discard it. The values join their objects and one instance of each attribute definition, as the
+        // full load above joins them.
         var csosById = csos.ToDictionary(cso => cso.Id);
         var rows = await GetAttributeValuesExcludingAsync(csos.Select(cso => (cso.Id, excludedAttributeIds)), []);
         var attributes = new Dictionary<int, ConnectedSystemObjectTypeAttribute>();
