@@ -410,43 +410,6 @@ internal class SeedingServer
                 Constants.BuiltInAttributes.AccountEnabled);
         }
 
-        // Deprecated, and removed in 2.0: every User is a person now that Workload holds service accounts (#3350), so
-        // it matches what All Users does. Seeded until then because scripts may name its URI.
-        var peopleUsersPredefinedSearch = await Application.Repository.Search.GetPredefinedSearchAsync("people");
-        if (peopleUsersPredefinedSearch == null)
-        {
-            peopleUsersPredefinedSearch = new PredefinedSearch
-            {
-                Name = "People",
-                Uri = "people",
-                BuiltIn = true,
-                MetaverseObjectType = userObjectType
-            };
-
-            peopleUsersPredefinedSearch.Attributes.Add(new() { MetaverseAttribute = displayNameAttribute, Position = 0 });
-            peopleUsersPredefinedSearch.Attributes.Add(new() { MetaverseAttribute = jobTitleAttribute, Position = 1 });
-            peopleUsersPredefinedSearch.Attributes.Add(new() { MetaverseAttribute = departmentAttribute, Position = 2 });
-            peopleUsersPredefinedSearch.Attributes.Add(new() { MetaverseAttribute = companyAttribute, Position = 3 });
-            peopleUsersPredefinedSearch.Attributes.Add(new() { MetaverseAttribute = emailAttribute, Position = 4 });
-            peopleUsersPredefinedSearch.Attributes.Add(new() { MetaverseAttribute = statusAttribute, Position = 5 });
-
-            peopleUsersPredefinedSearch.CriteriaGroups.Add(new PredefinedSearchCriteriaGroup
-            {
-                Type = SearchGroupType.All,
-                Criteria = new List<PredefinedSearchCriteria> {
-                    new() {
-                        ComparisonType = SearchComparisonType.Equals,
-                        MetaverseAttribute = typeAttribute,
-                        StringValue = "PersonEntity"
-                    }
-                }
-            });
-
-            AuditHelper.SetCreatedBySystem(peopleUsersPredefinedSearch);
-            predefinedSearchesToCreate.Add(peopleUsersPredefinedSearch);
-            Log.Information("SeedAsync: Preparing People PredefinedSearch");
-        }
-
         var groupsPredefinedSearch = await Application.Repository.Search.GetPredefinedSearchAsync("groups");
         if (groupsPredefinedSearch == null)
         {

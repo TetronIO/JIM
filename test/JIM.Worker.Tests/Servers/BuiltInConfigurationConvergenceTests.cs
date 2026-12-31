@@ -361,7 +361,7 @@ public class BuiltInConfigurationConvergenceTests
         // look like from an existing deployment's point of view (and what truncate collateral looks like after a
         // factory reset).
         _harness.PersistBuiltInConfiguration();
-        _harness.PredefinedSearches.Remove("people");
+        _harness.PredefinedSearches.Remove("security-groups");
         _harness.ExampleDataSets.Remove(Constants.BuiltInExampleDataSets.Departments);
         _harness.ObjectTypes.Remove(Constants.BuiltInObjectTypes.Group);
         _harness.Attributes.Remove(Constants.BuiltInAttributes.DisplayName);
@@ -372,7 +372,7 @@ public class BuiltInConfigurationConvergenceTests
 
         await _harness.Jim.Seeding.ApplyBuiltInConfigurationAsync();
 
-        Assert.That(_harness.PredefinedSearches.ContainsKey("people"), Is.True);
+        Assert.That(_harness.PredefinedSearches.ContainsKey("security-groups"), Is.True);
         Assert.That(_harness.ExampleDataSets.ContainsKey(Constants.BuiltInExampleDataSets.Departments), Is.True);
         Assert.That(_harness.ObjectTypes.ContainsKey(Constants.BuiltInObjectTypes.Group), Is.True);
         Assert.That(_harness.Attributes.ContainsKey(Constants.BuiltInAttributes.DisplayName), Is.True);

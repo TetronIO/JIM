@@ -19,7 +19,7 @@ function Get-JIMPredefinedSearch {
         Returns the search with this ID, in full.
 
     .PARAMETER Uri
-        Returns the search with this URI, the stable slug such as people or security-groups. A literal URI returns
+        Returns the search with this URI, the stable slug such as users or security-groups. A literal URI returns
         the search in full; a wildcard pattern returns the header of each search it matches.
 
     .OUTPUTS

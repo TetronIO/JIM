@@ -85,7 +85,7 @@ These steps call the system the service accounts are imported from the **source*
 
 ## :material-check-decagram-outline: Check it worked
 
-- **Workloads**, in the portal's navigation, lists every service account, and the Users list has none.
+- **Workloads** > **All Workloads**, in the portal's navigation, lists every service account, and the Users list has none.
 - A Workload's **Connections** tab shows the source and every target.
 - In a target, one of the accounts has the same identifier as before and is still in its groups.
 - No target has Pending Exports left for the service accounts.

@@ -26,7 +26,7 @@ public class PredefinedSearchHeader
     public string Name { get; set; } = null!;
 
     /// <summary>
-    /// The stable, human-readable slug that identifies the search in URLs and the API, such as people.
+    /// The stable, human-readable slug that identifies the search in URLs and the API, such as users.
     /// </summary>
     public string Uri { get; set; } = null!;
 

@@ -38,6 +38,8 @@ You can upgrade from v0.16.0 or any later release straight to the latest. Upgrad
 - [ ] **Let in-flight work finish** before stopping services ([why](#pausing-work)).
 - [ ] **Keep the outgoing images.** Do not run `docker image prune` until the new version is verified; they are your fastest rollback. Air-gapped, keep the old bundle.
 - [ ] **Compare `.env.example` with your `.env`.** New releases can add variables ([Configuration Reference](configuration.md)).
+- [ ] **Upgrading from v1.2.0 or earlier:**
+    - **Point scripts that use the `people` search at `users`.** The upgrade removes that search, not its Users.
 - [ ] **Upgrading from v1.1.1 or earlier:**
     - **Point scripts that use the `service-principals` search at `workloads`.** The upgrade removes that search, not its Users ([moving them](../configuration/moving-to-workloads.md)).
     - **If import rules for two Metaverse Object Types cover the same objects, check Pending Exports before exporting** ([why](troubleshooting-matching.md#metaverse-object-type-conflict-this-object-is-joined-to-metaverse-object-type-but-is-in-scope-of-import-synchronisation-rules-for-another-type)).

@@ -134,6 +134,9 @@
   <data name="NavWorkloads" xml:space="preserve">
     <value>Workloads</value>
   </data>
+  <data name="NavAllWorkloads" xml:space="preserve">
+    <value>Alle Workloads</value>
+  </data>
   <data name="NavJoiningSoon" xml:space="preserve">
     <value>Baldige Eintritte</value>
   </data>

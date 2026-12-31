@@ -55,7 +55,7 @@ Get-JIMPredefinedSearch -Uri <string>
 | Name | Type | Required | Default | Description |
 |------|------|----------|---------|-------------|
 | `Id` | `int` | Yes (ById) |  | Returns the search with this ID, in full. Accepts pipeline input by property name. |
-| `Uri` | `string` | Yes (ByUri) |  | Returns the search with this URI, the stable slug such as people or security-groups. A literal URI returns the search in full; a wildcard pattern returns the header of each search it matches. Accepts pipeline input by property name. Supports wildcards. |
+| `Uri` | `string` | Yes (ByUri) |  | Returns the search with this URI, the stable slug such as users or security-groups. A literal URI returns the search in full; a wildcard pattern returns the header of each search it matches. Accepts pipeline input by property name. Supports wildcards. |
 
 ### Output
 
@@ -69,7 +69,7 @@ The list and a wildcard `-Uri` return a header per search; `-Id` and a literal `
 | `MetaverseObjectTypeName` | `string` | The name of the Metaverse Object Type the search finds. |
 | `IsDefaultForMetaverseObjectType` | `bool` | Whether this is the search the portal uses for its Metaverse Object Type's list. |
 | `Name` | `string` | The search's display name. |
-| `Uri` | `string` | The stable, human-readable slug that identifies the search in URLs and the API, such as people. |
+| `Uri` | `string` | The stable, human-readable slug that identifies the search in URLs and the API, such as users. |
 | `BuiltIn` | `bool` | Whether the search ships with JIM, rather than being created by an administrator. |
 | `IsEnabled` | `bool` | Whether end users can see and run the search. A disabled search stays visible to administrators. |
 | `MetaverseAttributeCount` | `int` | How many attributes the search shows as columns in its results. |
@@ -383,7 +383,7 @@ One object per top-level criteria group, with its criteria and nested groups.
 ### Examples
 
 ```powershell title="List the criteria groups for a search"
-Get-JIMPredefinedSearch -Uri people | Get-JIMPredefinedSearchCriteriaGroup
+Get-JIMPredefinedSearch -Uri security-groups | Get-JIMPredefinedSearchCriteriaGroup
 ```
 
 ---

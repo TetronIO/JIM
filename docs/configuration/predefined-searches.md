@@ -60,9 +60,6 @@ Searches that ship with JIM are marked **built-in**. Their name, URI and Metaver
 | Groups | `groups` | Every Group |
 | Security Groups | `security-groups` | Groups whose Group Type is `Security` |
 | Distribution Groups | `distribution-groups` | Groups whose Group Type is `Distribution` |
-| People (deprecated) | `people` | Users whose Type is `PersonEntity` |
-
-**People** is not in the portal's menu and will be removed in JIM 2.0. Use `users` instead, which also lists any administrator, shared or test accounts you hold as Users.
 
 ### Joiners and leavers {#joiners-and-leavers}
 
