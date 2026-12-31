@@ -30,9 +30,11 @@ properties:
 
 ## :material-arrow-expand-vertical: Scrolling, not paging
 
-Lists have no page size and no page controls. Rows load as you scroll towards them, so a list of eight objects and a list of eight hundred thousand are read the same way: scroll until you find what you want, or narrow the list first.
+Lists have no page size and no page controls. Rows load as you scroll towards them, so a list of eight objects and a list of a hundred thousand are read the same way: scroll until you find what you want, or narrow the list first.
 
 Only the rows you can see (and a screen or so beyond them) are ever fetched, so opening a very large list costs no more than opening a small one.
+
+A list shows up to its first 200,000 rows, because browsers limit how tall a page can be. A longer list says so underneath; sort, search or filter it to reach the rest.
 
 A list also takes only the space it needs. A short list collapses to its rows and reads as an ordinary table; a long one fills the page down to the footer.
 

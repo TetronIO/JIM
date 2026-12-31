@@ -128,6 +128,12 @@
             </NoRecordsContent>
         </MudDataGrid>
         </div>
+        @if (TotalItems > MaxScrollableRows)
+        {
+            <div class="jim-virtualised-list-limit" data-testid="list-limit">
+                <SectionCaption>@string.Format(System.Globalization.CultureInfo.CurrentCulture, SharedText.GridRowLimit, MaxScrollableRows.ToString("N0", System.Globalization.CultureInfo.InvariantCulture))</SectionCaption>
+            </div>
+        }
             </text>;
     }
     @* A collapsed section folds its rows away under a toolbar that keeps standing. The grid stays mounted inside
@@ -362,6 +368,17 @@ else if (ReservesHeight)
     /// invalidated only where the filters change (see <see cref="RefreshAsync"/>). Sorting deliberately does not
     /// reset it: reordering the same match set cannot change its size.</summary>
     public int? TotalItems { get; private set; }
+
+    /// <summary>
+    /// The most rows the grid lays out. The virtualiser reserves the height of every row, and browsers cap how tall an
+    /// element can be: Firefox at 17,895,698px, Chromium at 33,554,428px. Past the cap the reserved height is cut short,
+    /// the virtualiser works out its position from the wrong height, and the table collapses to nothing as the reader
+    /// scrolls (#3446). This many rows at the taller density come to 10.4 million pixels, well inside both.
+    /// </summary>
+    public const int MaxScrollableRows = 200_000;
+
+    /// <summary>How many of <see cref="TotalItems"/> the reader can scroll through; see <see cref="MaxScrollableRows"/>.</summary>
+    public int ScrollableItems => Math.Min(TotalItems ?? 0, MaxScrollableRows);
 
     /// <summary>The match count with no search text and no page-owned filter, held so the count can read "12 of 3,868"
     /// while either narrows the list. Taken from the window when the page supplies it, otherwise captured whenever a
@@ -602,7 +619,7 @@ else if (ReservesHeight)
 
         return new GridData<T>
         {
-            TotalItems = TotalItems ?? 0,
+            TotalItems = ScrollableItems,
             Items = window.Items
         };
     }

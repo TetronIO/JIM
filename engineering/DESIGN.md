@@ -394,6 +394,16 @@ Header row uses `background` token. Row content uses `body-sm` typography. Alter
 
 In the portal this is the `<YesNoValue>` component, enforced by a build check; see `src/JIM.Web/CLAUDE.md` > Yes and No in tables.
 
+### Slide-in detail panel
+
+A row that opens in full without leaving its list opens in a panel over the page's right-hand edge: Operations history, Logs and Object Changes.
+
+- **One pattern.** `<MudOverlay DarkBackground="true" AutoClose="true" ZIndex="1250" />` and a fixed `div` at z-index 1300 on `--mud-palette-surface`, never a `MudDrawer`. The dimmed page is what sets the panel apart in dark mode, where the two surfaces are nearly the same colour.
+- **Closing.** A cross (`Icons.Material.Filled.Close`) at the top right, or a click on the dimmed page. Object Changes also closes with Esc and is `inert` while closed, so its links cannot take keyboard focus off screen; a new panel does the same.
+- **It starts at `top: var(--jim-status-bar-height)`,** as "Status bar" below requires; starting any higher hides its heading and its cross.
+- **Width:** 500px for a summary (Operations), 700px where it holds a table of values or a log entry; at most 90vw.
+- **A large attribute gets its own table at the panel's full width,** under the attribute's name, never nested in a cell of the attribute table.
+
 ### Notifications
 
 A notification is the short message that confirms what just happened in answer to something the administrator did: a save, a queued run, a refusal. In the portal it is MudBlazor's snackbar (`ISnackbar.Add`), and one configuration serves every page.
@@ -440,7 +450,7 @@ The bar fixed across the top of every page (`Shared/SynchronisationStatusBar.raz
 - **The button never leaves the page.** On a narrow window the status text gives way with an ellipsis and the button holds its place; a paused bar whose **Resume** has been pushed off the edge cannot be acted on.
 - **Opaque and square.** The bar is fixed above a page that scrolls beneath it, so a paused bar's wash is the severity colour mixed over the page background, not over transparent as an alert on the page is; and it runs edge to edge, so it takes no corner radius.
 - **The reason is the administrator's own sentence.** Wherever a pause's reason runs into the portal's own text (the bar, `<PausedRunNotice>`), write it through `PauseReasonText.AsSentence`, which closes it only when it does not already end its sentence; never put a full stop after it in a template.
-- **One variable owns the height.** The bar tells `MainLayout` what it shows whenever that differs from what it last said, including on its first render (the layout starts out assuming no bar). `MainLayout` sets `--jim-status-bar-height` on a wrapper to the name or the administrator height. The drawer, its container and every slide-in panel (`.jim-log-panel`, `.jim-activity-panel`) start at `top: var(--jim-status-bar-height)`; a new fixed or sliding surface does the same, never a literal `28px`.
+- **One variable owns the height.** The bar tells `MainLayout` what it shows whenever that differs from what it last said, including on its first render (the layout starts out assuming no bar). `MainLayout` sets `--jim-status-bar-height` on a wrapper to the name or the administrator height. The drawer, its container and every slide-in panel (`.jim-log-panel`, `.jim-activity-panel`, `.jim-object-change-panel`) start at `top: var(--jim-status-bar-height)`; a new fixed or sliding surface does the same, never a literal `28px`.
 - **Non-administrators are told nothing about synchronisation.** They see the instance name, or no bar when there is none; the state is not read for them, and only administrators cost the queue read behind "what is running".
 - **Fresh without polling the world.** It re-reads on a state-change notification and on a run starting or finishing, and polls every 15 seconds only while real time is unavailable. The one exception is progress, which raises no notification the bar listens to (it would be one per batch, on every open page): while a run is being processed with synchronisation on, it re-reads every 5 seconds. A notification is a hint, never the data. A failed read is logged and the last state stands.
 

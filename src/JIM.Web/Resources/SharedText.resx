@@ -274,6 +274,10 @@
     <value>Loading…</value>
     <comment>Shown in the toolbar while the first rows load.</comment>
   </data>
+  <data name="GridRowLimit" xml:space="preserve">
+    <value>Only the first {0} rows are listed. Sort, search or filter to reach the rest.</value>
+    <comment>Under a list too long for a browser to lay out whole. {0} is the number of rows it can show.</comment>
+  </data>
   <data name="GridSearching" xml:space="preserve">
     <value>Searching…</value>
     <comment>Shown in the toolbar while a search runs.</comment>
