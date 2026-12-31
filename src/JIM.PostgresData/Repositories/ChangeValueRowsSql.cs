@@ -236,6 +236,49 @@ internal static class ChangeValueRowsSql
         AddQueryParameters(command, side, query);
     }
 
+    /// <summary>
+    /// Reads the ids of each attribute change's first <paramref name="limit"/> values, in id order. An attribute change
+    /// with no values has no entry.
+    /// </summary>
+    /// <remarks>
+    /// Written as a LATERAL so each attribute change is one index probe. EF Core translates the same cap
+    /// (<c>Take</c> inside a projected collection) to a ROW_NUMBER over every change value held, which took over seven
+    /// seconds a read with 22 million values (#3444).
+    /// </remarks>
+    internal static async Task<Dictionary<Guid, List<Guid>>> ReadFirstValueIdsAsync(
+        DbConnection connection, Side side, IReadOnlyCollection<Guid> attributeChangeIds, int limit)
+    {
+        var valueIds = new Dictionary<Guid, List<Guid>>();
+        if (attributeChangeIds.Count == 0)
+            return valueIds;
+
+        await using var command = connection.CreateCommand();
+        command.CommandText = $"""
+            SELECT ac.id, v."Id"
+            FROM unnest(@attribute_change_ids) AS ac(id)
+            CROSS JOIN LATERAL (
+                SELECT cv."Id" FROM "{side.ValuesTable}" cv
+                WHERE cv."{side.AttributeChangeForeignKey}" = ac.id
+                ORDER BY cv."Id"
+                LIMIT @value_limit
+            ) AS v
+            ORDER BY ac.id, v."Id"
+            """;
+        AddParameter(command, "attribute_change_ids", attributeChangeIds.ToArray(), NpgsqlDbType.Array | NpgsqlDbType.Uuid);
+        AddParameter(command, "value_limit", limit, NpgsqlDbType.Integer);
+
+        await using var reader = await command.ExecuteReaderAsync();
+        while (await reader.ReadAsync())
+        {
+            var attributeChangeId = reader.GetGuid(0);
+            if (!valueIds.TryGetValue(attributeChangeId, out var ids))
+                valueIds[attributeChangeId] = ids = [];
+            ids.Add(reader.GetGuid(1));
+        }
+
+        return valueIds;
+    }
+
     /// <summary>One row of a window, before its value is read in full.</summary>
     internal sealed record WindowRow(Guid ChangeId, Guid ValueId, Guid? PreviousValueId, ChangeValueOperation Operation);
 

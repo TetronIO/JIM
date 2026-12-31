@@ -58,7 +58,7 @@ public partial class MetaverseRepository
             .Where(c => windowIds.Contains(c.Id))
             .Select(MvoChangeHistoryProjection)
             .ToDictionaryAsync(c => c.Id);
-        await ResolveChangeValueContributingSystemsAsync(changes.Values.ToList());
+        await CompleteChangeHistoryAsync(changes.Values.ToList());
 
         var identities = await LoadChangeSearchIdentitiesAsync(windowIds);
         var matchedAttributeIds = query.Conditions.Select(c => c.AttributeId).Distinct().ToList();

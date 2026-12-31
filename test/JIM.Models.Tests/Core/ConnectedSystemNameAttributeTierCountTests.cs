@@ -14,8 +14,8 @@ namespace JIM.Models.Tests.Core;
 /// tier, sorting and labelling by a stale subset while the detail pages resolved the new one.
 /// <para>
 /// If this fails, extend the tier coalescing in <c>ConnectedSystemRepository</c>
-/// (GetConnectedSystemObjectHeadersAsync sort and projection, GetCsoChangeHistoryAsync reference
-/// labels) and <c>ActivitiesRepository.GetActivityRunProfileExecutionItemHeadersAsync</c> (search, sort
+/// (GetConnectedSystemObjectHeadersAsync sort and projection), <c>ChangeValueRowsSql</c>
+/// (ConnectedSystemObjectNameSql) and <c>ActivitiesRepository.GetActivityRunProfileExecutionItemHeadersAsync</c> (search, sort
 /// and projection), then update the expected count here.
 /// </para>
 /// </summary>

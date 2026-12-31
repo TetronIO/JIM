@@ -8893,24 +8893,13 @@ public partial class ConnectedSystemRepository : IConnectedSystemRepository
             .ToListAsync();
     }
 
-    // Reference values can belong to any Connected System, so their name candidates are matched by attribute name
-    // rather than by pre-resolved ids. Lowered here so the comparison translates to a plain lower(...) = ... in SQL.
-    // Coalesced in tier order in the projection below; extend alongside ObjectNaming.ConnectedSystemNameAttributes
-    // (guarded by ConnectedSystemNameAttributeTierCountTests).
-    private static readonly string CsoChangeReferenceNameCandidate1 = ObjectNaming.ConnectedSystemNameAttributes[0].ToLower();
-    private static readonly string CsoChangeReferenceNameCandidate2 = ObjectNaming.ConnectedSystemNameAttributes[1].ToLower();
-    private static readonly string CsoChangeReferenceNameCandidate3 = ObjectNaming.ConnectedSystemNameAttributes[2].ToLower();
-
     /// <summary>
     /// The one projection from a Connected System Object change row to the change-history shape, shared by object
     /// change history and an Activity item's changes (#2033) so the two can never describe a change differently. Flat:
-    /// no Includes; EF generates the joins from the Select. Reference target display labels come from a small set of
-    /// known attributes via correlated subqueries rather than materialising the reference target's attribute graph
-    /// (the source of a ~3 s eager-load cost).
+    /// no Includes; EF generates the joins from the Select. It describes the change alone: every caller passes what
+    /// it reads to <see cref="LoadAttributeChangesAsync"/>, which adds the attributes changed and their values.
     /// </summary>
-    private Expression<Func<ConnectedSystemObjectChange, CsoChangeHistoryDto>> CsoChangeHistoryProjection => BuildCsoChangeHistoryProjection(Repository.Database);
-
-    private static Expression<Func<ConnectedSystemObjectChange, CsoChangeHistoryDto>> BuildCsoChangeHistoryProjection(JimDbContext database) =>
+    private static readonly Expression<Func<ConnectedSystemObjectChange, CsoChangeHistoryDto>> CsoChangeHistoryProjection =
         c => new CsoChangeHistoryDto
         {
             Id = c.Id,
@@ -8925,82 +8914,61 @@ public partial class ConnectedSystemRepository : IConnectedSystemRepository
                 : null,
             ConnectedSystemRunType = c.ActivityRunProfileExecutionItem != null && c.ActivityRunProfileExecutionItem.Activity != null
                 ? c.ActivityRunProfileExecutionItem.Activity.ConnectedSystemRunType
-                : null,
-            AttributeChanges = c.AttributeChanges
-                .OrderBy(ac => ac.AttributeName)
-                .Select(ac => new CsoAttributeChangeDto
+                : null
+        };
+
+    /// <summary>
+    /// Fills in the attributes each change touched, with each attribute's first values and how many it has in all. Capped
+    /// as the detail loads cap an object's values (#2498): a large group's change carries one value change per member, and
+    /// the rest are read a window at a time. A reference to an object no longer held reads as none (#2669).
+    /// </summary>
+    /// <remarks>
+    /// Read apart from the changes, never as collections of their projection: EF Core translates the cap and the reference
+    /// lookups there to rankings of whole tables, which took half a minute a window with a million objects (#3444).
+    /// </remarks>
+    private async Task LoadAttributeChangesAsync(IReadOnlyCollection<CsoChangeHistoryDto> changes)
+    {
+        if (changes.Count == 0)
+            return;
+
+        var changeIds = changes.Select(c => c.Id).ToList();
+        var attributeChanges = await Repository.Database.Set<ConnectedSystemObjectChangeAttribute>()
+            .AsNoTracking()
+            .Where(ac => changeIds.Contains(ac.ConnectedSystemChange.Id))
+            .OrderBy(ac => ac.AttributeName)
+            .ThenBy(ac => ac.Id)
+            .Select(ac => new
+            {
+                ac.Id,
+                ChangeId = ac.ConnectedSystemChange.Id,
+                Change = new CsoAttributeChangeDto
                 {
                     AttributeName = ac.AttributeName,
                     AttributeType = ac.AttributeType,
                     // The row's own copies (#2936), so a deleted attribute's history reads as it did while it was there.
                     AttributePlurality = ac.AttributePlurality,
-                    // Capped as the detail loads cap an object's values (#2498): a large group's change carries one
-                    // value change per member, and the rest are read a window at a time.
-                    ValueChangeTotal = ac.ValueChanges.Count(),
-                    ValueChanges = ac.ValueChanges
-                        .OrderBy(vc => vc.Id)
-                        .Take(CappedMvaLimit)
-                        .Select(vc => new CsoValueChangeDto
-                        {
-                            ValueChangeType = vc.ValueChangeType,
-                            StringValue = vc.StringValue,
-                            DateTimeValue = vc.DateTimeValue,
-                            IntValue = vc.IntValue,
-                            LongValue = vc.LongValue,
-                            DecimalValue = vc.DecimalValue,
-                            ByteValueLength = vc.ByteValueLength,
-                            GuidValue = vc.GuidValue,
-                            BoolValue = vc.BoolValue,
-                            // Looked up by the id the value holds, not through a navigation: the id is kept after the
-                            // object goes (#2669), and a reference to an object that is not there reads as none here.
-                            ReferenceValue = database.ConnectedSystemObjects
-                                .Where(referenced => referenced.Id == vc.ReferenceValueId)
-                                .Select(referenced => new CsoChangeReferenceDto
-                                {
-                                    Id = referenced.Id,
-                                    ConnectedSystemId = referenced.ConnectedSystemId,
-                                    TypeName = referenced.Type.Name,
-                                    // Best-effort label, mirroring ConnectedSystemObject.NameOrId: the
-                                    // ordered name candidates, then external id, then secondary external id.
-                                    DisplayName =
-                                        referenced.AttributeValues
-                                            .Where(av => av.Attribute.Name.ToLower() == CsoChangeReferenceNameCandidate1 && av.StringValue != null)
-                                            .Select(av => av.StringValue)
-                                            .FirstOrDefault()
-                                        ?? referenced.AttributeValues
-                                            .Where(av => av.Attribute.Name.ToLower() == CsoChangeReferenceNameCandidate2 && av.StringValue != null)
-                                            .Select(av => av.StringValue)
-                                            .FirstOrDefault()
-                                        ?? referenced.AttributeValues
-                                            .Where(av => av.Attribute.Name.ToLower() == CsoChangeReferenceNameCandidate3 && av.StringValue != null)
-                                            .Select(av => av.StringValue)
-                                            .FirstOrDefault()
-                                        ?? referenced.AttributeValues
-                                            .Where(av => av.AttributeId == referenced.ExternalIdAttributeId && av.StringValue != null)
-                                            .Select(av => av.StringValue)
-                                            .FirstOrDefault()
-                                        ?? (referenced.SecondaryExternalIdAttributeId.HasValue
-                                            ? referenced.AttributeValues
-                                                .Where(av => av.AttributeId == referenced.SecondaryExternalIdAttributeId && av.StringValue != null)
-                                                .Select(av => av.StringValue)
-                                                .FirstOrDefault()
-                                            : null),
-                                    SecondaryId = referenced.SecondaryExternalIdAttributeId.HasValue
-                                        ? referenced.AttributeValues
-                                            .Where(av => av.AttributeId == referenced.SecondaryExternalIdAttributeId && av.StringValue != null)
-                                            .Select(av => av.StringValue)
-                                            .FirstOrDefault()
-                                        : null
-                                })
-                                .FirstOrDefault(),
-                            IsPendingExportStub = vc.IsPendingExportStub,
-                            SyncRuleId = vc.SyncRuleId,
-                            SyncRuleName = vc.SyncRuleName
-                        })
-                        .ToList()
-                })
-                .ToList()
-        };
+                    ValueChangeTotal = ac.ValueChanges.Count()
+                }
+            })
+            .ToListAsync();
+
+        var connection = Repository.Database.Database.GetDbConnection();
+        await using (var connectionLease = await RawSqlConnectionLease.AcquireAsync(connection))
+        {
+            var valueIds = await ChangeValueRowsSql.ReadFirstValueIdsAsync(connection, ChangeValueRowsSql.ConnectedSystemObject,
+                attributeChanges.Select(ac => ac.Id).ToList(), CappedMvaLimit);
+            var values = await ReadCsoChangeValueDetailsAsync(connection, valueIds.Values.SelectMany(ids => ids).ToArray());
+            foreach (var attributeChange in attributeChanges)
+                attributeChange.Change.ValueChanges = valueIds.GetValueOrDefault(attributeChange.Id, [])
+                    .Where(values.ContainsKey)
+                    .Select(id => values[id].Value)
+                    .ToList();
+        }
+
+        var attributeChangesByChange = attributeChanges.ToLookup(ac => ac.ChangeId, ac => ac.Change);
+        foreach (var change in changes)
+            change.AttributeChanges = attributeChangesByChange[change.Id].ToList();
+    }
 
     /// <inheritdoc />
     public async Task<(List<CsoChangeHistoryDto> Items, int TotalCount)> GetCsoChangeHistoryAsync(Guid connectedSystemObjectId, int page, int pageSize)
@@ -9029,6 +8997,8 @@ public partial class ConnectedSystemRepository : IConnectedSystemRepository
             .Select(CsoChangeHistoryProjection)
             .ToListAsync();
 
+        await LoadAttributeChangesAsync(items);
+
         span?.SetTag("returned", items.Count);
         span?.SetTag("totalCount", totalCount);
         return (items, totalCount);
@@ -9038,11 +9008,15 @@ public partial class ConnectedSystemRepository : IConnectedSystemRepository
     public async Task<CsoChangeHistoryDto?> GetCsoChangeForExecutionItemAsync(Guid runProfileExecutionItemId)
     {
         // At most one: the change's Run Profile Execution Item foreign key is unique.
-        return await Repository.Database.ConnectedSystemObjectChanges
+        var change = await Repository.Database.ConnectedSystemObjectChanges
             .AsNoTracking()
             .Where(c => c.ActivityRunProfileExecutionItemId == runProfileExecutionItemId)
             .Select(CsoChangeHistoryProjection)
             .SingleOrDefaultAsync();
+        if (change != null)
+            await LoadAttributeChangesAsync([change]);
+
+        return change;
     }
 
     /// <inheritdoc />
@@ -9052,11 +9026,14 @@ public partial class ConnectedSystemRepository : IConnectedSystemRepository
             return [];
 
         var ids = changeIds.ToList();
-        return await Repository.Database.ConnectedSystemObjectChanges
+        var changes = await Repository.Database.ConnectedSystemObjectChanges
             .AsNoTracking()
             .Where(c => ids.Contains(c.Id))
             .Select(CsoChangeHistoryProjection)
             .ToListAsync();
+
+        await LoadAttributeChangesAsync(changes);
+        return changes;
     }
 
     /// <inheritdoc />
@@ -9243,12 +9220,15 @@ public partial class ConnectedSystemRepository : IConnectedSystemRepository
         // Projected as change history projects a live object's changes, so each attribute brings its first values and
         // its total rather than every value of a large group (#2498).
         var ids = changeIds.ToList();
-        return await Repository.Database.ConnectedSystemObjectChanges
+        var changes = await Repository.Database.ConnectedSystemObjectChanges
             .AsNoTracking()
             .Where(c => ids.Contains(c.Id))
             .OrderByDescending(c => c.ChangeTime)
             .Select(CsoChangeHistoryProjection)
             .ToListAsync();
+
+        await LoadAttributeChangesAsync(changes);
+        return changes;
     }
 
     public async Task<ConnectedSystemPasswordPolicy?> GetPasswordPolicyAsync(int connectedSystemId)
