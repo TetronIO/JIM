@@ -37,12 +37,15 @@ public class AuditReferenceReadersDatabaseTests
     private string _connectionString = null!;
     private AuditReferenceTestSeed _seed = null!;
 
-    private JimDbContext NewContext()
+    private JimDbContext NewContext() => NewContext([]);
+
+    private JimDbContext NewContext(params IInterceptor[] interceptors)
     {
         var options = new DbContextOptionsBuilder<JimDbContext>()
             .UseNpgsql(_connectionString)
             .UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking)
             .ConfigureWarnings(w => w.Ignore(RelationalEventId.PendingModelChangesWarning))
+            .AddInterceptors(interceptors)
             .Options;
         return new JimDbContext(options);
     }
@@ -148,6 +151,78 @@ public class AuditReferenceReadersDatabaseTests
 
         Assert.That(total, Is.EqualTo(1));
         Assert.That(items.Single().AttributeChanges.Single().ValueChanges.Single().ReferenceValue, Is.Null);
+    }
+
+    /// <summary>
+    /// #3444: the values and the objects they refer to are read by id, in queries of their own. Read inside the change
+    /// query, EF ranks every change value, or every Metaverse Object, with ROW_NUMBER to pick the few it needs, which took
+    /// 25 to 36 seconds a window with a million objects.
+    /// </summary>
+    [TestCase(ChangeReader.History)]
+    [TestCase(ChangeReader.DeletedHistory)]
+    [TestCase(ChangeReader.Search)]
+    public async Task MvoChangeReaders_ReferenceToALiveObject_NameItWithoutReadingObjectsInTheChangeQueryAsync(ChangeReader reader)
+    {
+        var schema = await _seed.SeedMvoSchemaAsync();
+        var manager = await _seed.CreateMvoAsync(schema, "Alice Smith");
+        var report = await _seed.CreateMvoAsync(schema, "Bob Jones");
+        var changeId = await SeedMvoReportChangeAsync(schema, manager, report);
+        var recorder = new CommandRecordingInterceptor();
+        var metaverse = new JimApplication(new PostgresDataRepository(NewContext(recorder))).Metaverse;
+
+        var change = reader switch
+        {
+            ChangeReader.History => (await metaverse.GetMvoChangeHistoryAsync(manager, 1, 10)).Items.Single(),
+            ChangeReader.DeletedHistory => (await metaverse.GetDeletedMvoChangeHistoryAsync(changeId)).Single(),
+            _ => (await metaverse.SearchMetaverseObjectChangesRangeAsync(new MetaverseObjectChangeSearchCriteria(), 0, 10)).Results.Single().Change
+        };
+
+        var reference = change.AttributeChanges.Single().ValueChanges.Single().ReferenceValue;
+        await using var ctx = NewContext();
+        var type = await ctx.MetaverseObjects.Where(m => m.Id == report).Select(m => new { m.Type.Name, m.Type.PluralName }).SingleAsync();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(reference, Is.Not.Null);
+            Assert.That(reference!.Id, Is.EqualTo(report));
+            Assert.That(reference.DisplayName, Is.EqualTo("Bob Jones"));
+            Assert.That(reference.TypeName, Is.EqualTo(type.Name));
+            Assert.That(reference.TypePluralName, Is.EqualTo(type.PluralName));
+            AssertChangeQueriesDoNotRead(recorder, "\"MetaverseObjectChangeAttributeValues\"", "\"MetaverseObjects\"");
+        }
+    }
+
+    /// <summary>#3444: as above, for the Connected System Object change readers.</summary>
+    [TestCase(ChangeReader.History)]
+    [TestCase(ChangeReader.DeletedHistory)]
+    [TestCase(ChangeReader.ByChangeId)]
+    public async Task CsoChangeReaders_ReferenceToALiveObject_NameItWithoutReadingObjectsInTheChangeQueryAsync(ChangeReader reader)
+    {
+        var schema = await _seed.SeedCsoSchemaAsync();
+        var group = await _seed.CreateCsoAsync(schema, "Engineers", "G1");
+        var member = await _seed.CreateCsoAsync(schema, "Tina Adams", "E1001");
+        var changeId = await SeedCsoMemberChangeAsync(schema, group, member, "CN=Tina Adams,OU=People");
+        var recorder = new CommandRecordingInterceptor();
+        var connectedSystems = new PostgresDataRepository(NewContext(recorder)).ConnectedSystems;
+
+        var change = reader switch
+        {
+            ChangeReader.History => (await connectedSystems.GetCsoChangeHistoryAsync(group, 1, 10)).Items.Single(),
+            ChangeReader.DeletedHistory => (await connectedSystems.GetDeletedCsoChangeHistoryAsync(changeId)).Single(),
+            _ => (await connectedSystems.GetCsoChangesAsync([changeId])).Single()
+        };
+
+        var reference = change.AttributeChanges.Single().ValueChanges.Single().ReferenceValue;
+        await using var ctx = NewContext();
+        var typeName = await ctx.ConnectedSystemObjects.Where(o => o.Id == member).Select(o => o.Type.Name).SingleAsync();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(reference, Is.Not.Null);
+            Assert.That(reference!.Id, Is.EqualTo(member));
+            Assert.That(reference.ConnectedSystemId, Is.EqualTo(schema.ConnectedSystemId));
+            Assert.That(reference.DisplayName, Is.EqualTo("Tina Adams"));
+            Assert.That(reference.TypeName, Is.EqualTo(typeName));
+            AssertChangeQueriesDoNotRead(recorder, "\"ConnectedSystemObjectChangeAttributeValues\"", "\"ConnectedSystemObjects\"");
+        }
     }
 
     [Test]
@@ -494,7 +569,17 @@ public class AuditReferenceReadersDatabaseTests
 
     // ─── Helpers ───
 
-    private async Task SeedCsoMemberChangeAsync(CsoSchema schema, Guid group, Guid member, string distinguishedName)
+    public enum ChangeReader { History, DeletedHistory, Search, ByChangeId }
+
+    private static void AssertChangeQueriesDoNotRead(CommandRecordingInterceptor recorder, string valuesTable, string objectsTable)
+    {
+        var changeQueries = recorder.Commands.Select(c => c.Text).Where(sql => sql.Contains(valuesTable, StringComparison.Ordinal)).ToList();
+        Assert.That(changeQueries, Is.Not.Empty);
+        Assert.That(changeQueries, Has.None.Contains(objectsTable));
+        Assert.That(recorder.Commands.Select(c => c.Text), Has.None.Contains("ROW_NUMBER"), "a ranking reads the whole of the table it ranks");
+    }
+
+    private async Task<Guid> SeedCsoMemberChangeAsync(CsoSchema schema, Guid group, Guid member, string distinguishedName)
     {
         await using var ctx = NewContext();
         var change = new ConnectedSystemObjectChange
@@ -514,9 +599,10 @@ public class AuditReferenceReadersDatabaseTests
         });
         change.AttributeChanges.Add(members);
         await ctx.SaveChangesAsync();
+        return change.Id;
     }
 
-    private async Task SeedMvoReportChangeAsync(MvoSchema schema, Guid manager, Guid report)
+    private async Task<Guid> SeedMvoReportChangeAsync(MvoSchema schema, Guid manager, Guid report)
     {
         await using var ctx = NewContext();
         var change = new MetaverseObjectChange
@@ -536,6 +622,7 @@ public class AuditReferenceReadersDatabaseTests
         change.AttributeChanges.Add(reports);
         ctx.Add(change);
         await ctx.SaveChangesAsync();
+        return change.Id;
     }
 
     private async Task<Guid> SeedActivityAsync(int connectedSystemId, DateTime executed)

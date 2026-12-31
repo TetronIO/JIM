@@ -1989,9 +1989,8 @@ public partial class MetaverseRepository : IMetaverseRepository
     /// <summary>
     /// The one projection from a Metaverse Object change row to the change-history shape, shared by object change history
     /// and an Activity item's changes (#2033) so the two can never describe a change differently. Flat: no Includes; EF
-    /// generates the joins from the Select. Reference target display names come from
-    /// <see cref="MetaverseObject.CachedDisplayName"/>. The contributing Connected System is resolved afterwards by
-    /// <see cref="ResolveChangeValueContributingSystemsAsync"/>.
+    /// generates the joins from the Select. It describes the change alone: every caller passes what it reads to
+    /// <see cref="CompleteChangeHistoryAsync"/>, which adds the attributes changed and their values.
     /// </summary>
     private Expression<Func<MetaverseObjectChange, MvoChangeHistoryDto>> MvoChangeHistoryProjection => BuildMvoChangeHistoryProjection(Repository.Database);
 
@@ -2027,58 +2026,7 @@ public partial class MetaverseRepository : IMetaverseRepository
                 : null,
             ConnectedSystemRunType = c.ActivityRunProfileExecutionItem != null && c.ActivityRunProfileExecutionItem.Activity != null
                 ? c.ActivityRunProfileExecutionItem.Activity.ConnectedSystemRunType
-                : (ConnectedSystemRunType?)null,
-            AttributeChanges = c.AttributeChanges
-                .OrderBy(ac => ac.AttributeName)
-                .Select(ac => new MvoAttributeChangeDto
-                {
-                    AttributeName = ac.AttributeName,
-                    AttributeType = ac.AttributeType,
-                    // The name, type and plurality are the row's own copies (#2936), so a deleted attribute's history
-                    // reads as it did while it was there. The attribute is named by plain id (#2931), and its id is
-                    // given only while it is still there, so nothing links to an attribute that has gone.
-                    AttributePlurality = ac.AttributePlurality,
-                    AttributeId = database.MetaverseAttributes
-                        .Where(attribute => attribute.Id == ac.AttributeId)
-                        .Select(attribute => (int?)attribute.Id)
-                        .FirstOrDefault(),
-                    // Capped as the detail loads cap an object's values (#2498): a large group's change carries one
-                    // value change per member, and the rest are read a window at a time.
-                    ValueChangeTotal = ac.ValueChanges.Count(),
-                    ValueChanges = ac.ValueChanges
-                        .OrderBy(vc => vc.Id)
-                        .Take(CappedMvaLimit)
-                        .Select(vc => new MvoValueChangeDto
-                        {
-                            ValueChangeType = vc.ValueChangeType,
-                            StringValue = vc.StringValue,
-                            DateTimeValue = vc.DateTimeValue,
-                            IntValue = vc.IntValue,
-                            LongValue = vc.LongValue,
-                            DecimalValue = vc.DecimalValue,
-                            ByteValueLength = vc.ByteValueLength,
-                            GuidValue = vc.GuidValue,
-                            BoolValue = vc.BoolValue,
-                            // Looked up by the id the value holds, not through a navigation: the id is kept after the
-                            // object goes (#2669), and a reference to an object that is not there reads as none here.
-                            ReferenceValue = database.MetaverseObjects
-                                .Where(referenced => referenced.Id == vc.ReferenceValueId)
-                                .Select(referenced => new MvoChangeReferenceDto
-                                {
-                                    Id = referenced.Id,
-                                    DisplayName = referenced.CachedDisplayName,
-                                    TypeName = referenced.Type.Name,
-                                    TypePluralName = referenced.Type.PluralName
-                                })
-                                .FirstOrDefault(),
-                            ContributedBySyncRuleId = vc.ContributedBySyncRuleId,
-                            ContributedBySyncRuleName = vc.ContributedBySyncRuleName,
-                            ContributedByKind = vc.ContributedByKind,
-                            ContributedByClaimType = vc.ContributedByClaimType
-                        })
-                        .ToList()
-                })
-                .ToList()
+                : (ConnectedSystemRunType?)null
         };
 
     public async Task<(List<MvoChangeHistoryDto> Items, int TotalCount)> GetMvoChangeHistoryAsync(Guid metaverseObjectId, int page, int pageSize)
@@ -2109,7 +2057,7 @@ public partial class MetaverseRepository : IMetaverseRepository
             .Select(MvoChangeHistoryProjection)
             .ToListAsync();
 
-        await ResolveChangeValueContributingSystemsAsync(items);
+        await CompleteChangeHistoryAsync(items);
 
         span?.SetTag("returned", items.Count);
         span?.SetTag("totalCount", totalCount);
@@ -2128,8 +2076,77 @@ public partial class MetaverseRepository : IMetaverseRepository
         if (change == null)
             return null;
 
-        await ResolveChangeValueContributingSystemsAsync([change]);
+        await CompleteChangeHistoryAsync([change]);
         return change;
+    }
+
+    /// <summary>
+    /// Completes changes read through <see cref="MvoChangeHistoryProjection"/>: adds the attributes each changed with
+    /// their values, and resolves each value's contributing Connected System.
+    /// </summary>
+    private async Task CompleteChangeHistoryAsync(List<MvoChangeHistoryDto> items)
+    {
+        await LoadAttributeChangesAsync(items);
+        await ResolveChangeValueContributingSystemsAsync(items);
+    }
+
+    /// <summary>
+    /// Fills in the attributes each change touched, with each attribute's first values and how many it has in all. Capped
+    /// as the detail loads cap an object's values (#2498): a large group's change carries one value change per member, and
+    /// the rest are read a window at a time. A reference to an object no longer held reads as none (#2669).
+    /// </summary>
+    /// <remarks>
+    /// Read apart from the changes, never as collections of their projection: EF Core translates the cap and the reference
+    /// lookups there to rankings of whole tables, which took half a minute a window with a million objects (#3444).
+    /// </remarks>
+    private async Task LoadAttributeChangesAsync(IReadOnlyCollection<MvoChangeHistoryDto> changes)
+    {
+        if (changes.Count == 0)
+            return;
+
+        var changeIds = changes.Select(c => c.Id).ToList();
+        var attributeChanges = await Repository.Database.Set<MetaverseObjectChangeAttribute>()
+            .AsNoTracking()
+            .Where(ac => changeIds.Contains(ac.MetaverseObjectChange.Id))
+            .OrderBy(ac => ac.AttributeName)
+            .ThenBy(ac => ac.Id)
+            .Select(ac => new
+            {
+                ac.Id,
+                ChangeId = ac.MetaverseObjectChange.Id,
+                Change = new MvoAttributeChangeDto
+                {
+                    AttributeName = ac.AttributeName,
+                    AttributeType = ac.AttributeType,
+                    // The name, type and plurality are the row's own copies (#2936), so a deleted attribute's history
+                    // reads as it did while it was there. The attribute is named by plain id (#2931), and its id is
+                    // given only while it is still there, so nothing links to an attribute that has gone.
+                    AttributePlurality = ac.AttributePlurality,
+                    AttributeId = Repository.Database.MetaverseAttributes
+                        .Where(attribute => attribute.Id == ac.AttributeId)
+                        .Select(attribute => (int?)attribute.Id)
+                        .FirstOrDefault(),
+                    ValueChangeTotal = ac.ValueChanges.Count()
+                }
+            })
+            .ToListAsync();
+
+        var connection = Repository.Database.Database.GetDbConnection();
+        await using (var connectionLease = await RawSqlConnectionLease.AcquireAsync(connection))
+        {
+            var valueIds = await ChangeValueRowsSql.ReadFirstValueIdsAsync(connection, ChangeValueRowsSql.MetaverseObject,
+                attributeChanges.Select(ac => ac.Id).ToList(), CappedMvaLimit);
+            var values = await ReadMvoChangeValueDetailsAsync(connection, valueIds.Values.SelectMany(ids => ids).ToArray());
+            foreach (var attributeChange in attributeChanges)
+                attributeChange.Change.ValueChanges = valueIds.GetValueOrDefault(attributeChange.Id, [])
+                    .Where(values.ContainsKey)
+                    .Select(id => values[id].Value)
+                    .ToList();
+        }
+
+        var attributeChangesByChange = attributeChanges.ToLookup(ac => ac.ChangeId, ac => ac.Change);
+        foreach (var change in changes)
+            change.AttributeChanges = attributeChangesByChange[change.Id].ToList();
     }
 
     /// <summary>
@@ -4996,7 +5013,7 @@ public partial class MetaverseRepository : IMetaverseRepository
                 .Select(MvoChangeHistoryProjection)
                 .ToListAsync();
 
-        await ResolveChangeValueContributingSystemsAsync(history);
+        await CompleteChangeHistoryAsync(history);
         return history;
     }
 

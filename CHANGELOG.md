@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Performance
 
+- ⚡ **Object Changes**, and the change history of an object or an Activity item, no longer slow down as the number of objects grows. With a million objects, **Object Changes** took about half a minute to show each set of rows. (#3444)
 - ⚡ An import into a Connected System of a million objects no longer risks reading the whole table of objects for each page it processes, which slowed Delta Imports most. (#3440)
 
 ## [1.2.0] - 2026-12-28
