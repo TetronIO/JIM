@@ -495,11 +495,11 @@ Choose the appropriate template based on test goals. For run times see [Run-Time
 | **Scale500k25kGroups** | 500,000 | 24,997 | ~10 | 524,997 | Scenario 008 long-tail group shape (OpenLDAP only) | 40+ GB |
 | **Scale750k70Groups** | 750,000 | 70 | 14 | 750,070 | Near-million scale validation | 32+ GB |
 | **Scale750k40kGroups** | 750,000 | 40,011 | ~11 | 790,011 | Scenario 008 long-tail group shape (OpenLDAP only) | 48+ GB |
-| **Scale1m80Groups** | 1,000,000 | 70 | 15 | 1,000,070 | Global enterprise, scale limits | 64+ GB |
+| **Scale1m80Groups** | 1,000,000 | 80 | 15 | 1,000,080 | Global enterprise, scale limits | 64+ GB |
 | **Scale1m60kGroups** | 1,000,000 | 60,073 | ~13 | 1,060,073 | Scenario 008 long-tail group shape (OpenLDAP only) | 64+ GB |
 
 - **Groups depend on the scenario**: the group (and so total object) counts apply only to scenarios that synchronise groups sized by the template. Scenarios 039 and 040 use the shared counts (`Get-TemplateScale`); Scenarios 008 and 032 have tables of their own (`Get-Scenario8GroupScale`, which makes Medium 118 groups, and `Get-Scenario32Scale`, which also sets its own user counts). Other scenarios, including Scenario 001, synchronise no groups from the template. The interactive template menu shows the counts for the scenario you chose.
-- **Scale1m80Groups**: the name's "80" reflects the originally planned group count; the actual count is 70. The capped-groups templates (`Scale*Groups`) are kept for Samba AD scale testing; the long-tail counterparts (`Scale*kGroups`) model realistic group topology and are OpenLDAP only.
+- **Capped and long-tail groups**: the capped-groups templates (`Scale*Groups`) are kept for Samba AD scale testing; the long-tail counterparts (`Scale*kGroups`) model realistic group topology and are OpenLDAP only.
 - **Scale1m60kGroups**: also requires raising the OpenLDAP accesslog `olcDbMaxSize` proportionally (see Troubleshooting -> "OpenLDAP accesslog full").
 
 ### Data Characteristics
@@ -1690,7 +1690,7 @@ The Connected System writes at 20 a second, Graph's limit for an application in 
 
 #### Scenario 040: Entra ID at Scale, Stand-in
 
-**Status**: implemented for [#3053](https://github.com/TetronIO/JIM/issues/3053). On request only: never part of `-Scenario All`, never nightly.
+**Status**: implemented for [#3053](https://github.com/TetronIO/JIM/issues/3053). Part of `-Scenario All` on the container directory types, so Pre-Release runs it once at its first pass's template; never on the Active Directory lab. The Scale templates are run by hand.
 
 **Purpose**: how JIM performs reading a large tenant, at every template up to `Scale1m80Groups`: how long a Full Import, a Delta Import and their synchronisations take, and how many objects a second each moves. It measures reading only. The Connector writes no faster than Graph's 20 writes a second per application whatever answers it, so a million users would take days to provision whatever the tenant; writing at scale is Scenario 039's, against the real tenant.
 
@@ -1718,6 +1718,23 @@ Not lagged: a deletion, a user's manager, a group's owners, and counts. The cont
 - **Full Import again:** a Full Import and Full Synchronisation of the whole tenant change nothing.
 
 **Timings**: printed and written to `results/scenario-040-<template>-<time>.json`.
+
+Measured on 2026-12-31 ([#3074](https://github.com/TetronIO/JIM/issues/3074)), one run per template, all on commit `c2d769b3f` and the same host (16 logical processors, 61 GB of RAM). Every run passed with no Error or Fatal lines and no container restarts.
+
+| Step | Scale100k50Groups | Scale500k65Groups | Scale1m80Groups | 1m against 500k |
+|------|------------------:|------------------:|----------------:|----------------:|
+| Full Import | 28.2s | 150.7s | 357.2s | 2.4x |
+| Full Synchronisation | 46.2s | 210.7s | 443.6s | 2.1x |
+| Delta Import | 10.1s | 48.2s | 154.5s | 3.2x |
+| Delta Synchronisation | 14.1s | 74.3s | 172.5s | 2.3x |
+| Delta Import (nothing changed) | 2.0s | 2.0s | 2.0s | 1.0x |
+| Full Import (everything again) | 8.0s | 38.2s | 80.3s | 2.1x |
+| Full Synchronisation (everything again) | 18.1s | 96.3s | 214.7s | 2.2x |
+| Peak memory, all containers | 4.9 GiB | 14.4 GiB | 27.8 GiB | 1.9x |
+| Peak memory, `jim.database` | 1.8 GiB | 8.4 GiB | 17.6 GiB | 2.1x |
+| Peak memory, `jim.worker` | 1.2 GiB | 3.1 GiB | 5.8 GiB | 1.9x |
+
+The Delta Import is the one step that does not scale close to linearly: at a million users, loading each page can read the whole `ConnectedSystemObjects` table ([#3440](https://github.com/TetronIO/JIM/issues/3440)). Memory is sampled from `docker stats`, so a short peak can be missed.
 
 **Running it**: `./Run-IntegrationTests.ps1 -Scenario 40 -Template Scale1m80Groups -DirectoryType OpenLDAP`. It needs no credentials and no directory.
 
