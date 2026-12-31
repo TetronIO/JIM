@@ -1734,7 +1734,7 @@ Measured on 2026-12-31 ([#3074](https://github.com/TetronIO/JIM/issues/3074)), o
 | Peak memory, `jim.database` | 1.8 GiB | 8.4 GiB | 17.6 GiB | 2.1x |
 | Peak memory, `jim.worker` | 1.2 GiB | 3.1 GiB | 5.8 GiB | 1.9x |
 
-The Delta Import is the one step that does not scale close to linearly: at a million users, loading each page can read the whole `ConnectedSystemObjects` table ([#3440](https://github.com/TetronIO/JIM/issues/3440)). Memory is sampled from `docker stats`, so a short peak can be missed.
+The Delta Import is the one step that does not scale close to linearly. At a million users, loading each page could read the whole `ConnectedSystemObjects` table; [#3440](https://github.com/TetronIO/JIM/issues/3440) fixed that after these runs, halving the time spent loading pages other than the groups' (45.6s to 22.8s). The run that measured it was slower throughout, including steps the fix does not touch, so its other times are not recorded here; the Delta Import's total is still to be measured again. Memory is sampled from `docker stats`, so a short peak can be missed.
 
 **Running it**: `./Run-IntegrationTests.ps1 -Scenario 40 -Template Scale1m80Groups -DirectoryType OpenLDAP`. It needs no credentials and no directory.
 
