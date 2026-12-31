@@ -134,6 +134,9 @@
   <data name="NavWorkloads" xml:space="preserve">
     <value>Charges de travail</value>
   </data>
+  <data name="NavAllWorkloads" xml:space="preserve">
+    <value>Toutes les charges de travail</value>
+  </data>
   <data name="NavJoiningSoon" xml:space="preserve">
     <value>Arrivées prochaines</value>
   </data>

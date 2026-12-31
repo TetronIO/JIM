@@ -10,8 +10,11 @@ using JIM.Models.Core;
 using JIM.Models.Search;
 using JIM.Models.Search.DTOs;
 using JIM.Web.Shared;
+using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
+using MudBlazor;
+using MudBlazor.Extensions;
 using NUnit.Framework;
 
 namespace JIM.Web.Tests;
@@ -45,18 +48,54 @@ public class NavMenuTests : JimComponentTestContext
     {
         _headers =
         [
-            Header("users"), Header("groups"), Header("people"), Header("security-groups"), Header("distribution-groups"),
+            Header("users"), Header("groups"), Header("security-groups"), Header("distribution-groups"),
             Header(PredefinedSearch.WorkloadsUri), Header(PredefinedSearch.JoiningSoonUri), Header(PredefinedSearch.LeavingSoonUri),
             Header(PredefinedSearch.HaveLeftUri), Header(PredefinedSearch.LeftButStillEnabledUri)
         ];
     }
 
     [Test]
-    public void Workloads_SearchEnabled_IsATopLevelLink()
+    public void Workloads_SearchEnabled_IsAGroupHoldingTheListOfEveryWorkload()
     {
         var cut = RenderMenu();
 
-        Assert.That(cut.FindAll($"a[href='{WorkloadsHref}']"), Has.Count.EqualTo(1));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(cut.FindAll($"a[href='{WorkloadsHref}']"), Has.Count.EqualTo(1));
+            Assert.That(WorkloadsGroup(cut), Is.Not.Null, "a group, as Users and Groups are");
+        }
+    }
+
+    [Test]
+    public void Workloads_OnlyOnAWorkloadsPage_OpensExpanded([Values("t/workloads", "t/groups")] string page)
+    {
+        Services.GetRequiredService<NavigationManager>().NavigateTo(page);
+
+        var cut = RenderMenu();
+
+        Assert.That(WorkloadsGroup(cut)!.Instance.GetState(x => x.Expanded), Is.EqualTo(page == "t/workloads"));
+    }
+
+    [Test]
+    public void Workloads_NavigatedToFromAnotherPage_Expands()
+    {
+        var cut = RenderMenu();
+        Assert.That(WorkloadsGroup(cut)!.Instance.GetState(x => x.Expanded), Is.False);
+
+        Services.GetRequiredService<NavigationManager>().NavigateTo("t/workloads");
+
+        cut.WaitForAssertion(() => Assert.That(WorkloadsGroup(cut)!.Instance.GetState(x => x.Expanded), Is.True));
+    }
+
+    [Test]
+    public void Workloads_DrawerCloses_Collapses()
+    {
+        Services.GetRequiredService<NavigationManager>().NavigateTo("t/workloads");
+        var cut = RenderMenu();
+
+        cut.Render(p => p.Add(m => m.DrawerOpen, false));
+
+        Assert.That(WorkloadsGroup(cut)!.Instance.GetState(x => x.Expanded), Is.False);
     }
 
     [Test]
@@ -84,7 +123,7 @@ public class NavMenuTests : JimComponentTestContext
     }
 
     [Test]
-    public void Users_ListsTheJoinerAndLeaverSearches_AndNotTheDeprecatedPeopleSearch()
+    public void Users_ListsTheJoinerAndLeaverSearches()
     {
         var cut = RenderMenu();
 
@@ -111,6 +150,10 @@ public class NavMenuTests : JimComponentTestContext
 
         Assert.That(cut.FindAll($"a[href='/t/users/s/{uri}']"), Is.Empty);
     }
+
+    /// <summary>The navigation group that holds the link to every Workload, or null when that link is in no group.</summary>
+    private static IRenderedComponent<MudNavGroup>? WorkloadsGroup(IRenderedComponent<NavMenu> cut) =>
+        cut.FindComponents<MudNavGroup>().SingleOrDefault(g => g.FindAll($"a[href='{WorkloadsHref}']").Count > 0);
 
     private IRenderedComponent<NavMenu> RenderMenu()
     {

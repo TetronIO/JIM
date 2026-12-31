@@ -25,6 +25,7 @@ namespace JIM.Worker.Tests.Migrations;
 public class RemoveServicePrincipalsPredefinedSearchMigrationDatabaseTests
 {
     private const string ScratchDatabaseName = "jim_3350_migration_test";
+    private const string MigrationId = "20261227081231_RemoveServicePrincipalsPredefinedSearch";
     private const string PreviousMigrationId = "20261222102149_ReEnableReturningAccounts";
 
     private string _adminConnectionString = null!;
@@ -71,7 +72,8 @@ public class RemoveServicePrincipalsPredefinedSearchMigrationDatabaseTests
 
         await using (var headContext = NewScratchContext())
         {
-            await headContext.Database.MigrateAsync();
+            // Its own migration rather than the newest: a later one removes the People search too.
+            await headContext.GetService<IMigrator>().MigrateAsync(MigrationId);
         }
 
         await using var verifyContext = NewScratchContext();

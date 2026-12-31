@@ -164,7 +164,11 @@
   </data>
   <data name="NavWorkloads" xml:space="preserve">
     <value>Workloads</value>
-    <comment>Navigation menu. Non-human accounts: applications, scripts, services and integrations.</comment>
+    <comment>Navigation menu group. Non-human accounts: applications, scripts, services and integrations.</comment>
+  </data>
+  <data name="NavAllWorkloads" xml:space="preserve">
+    <value>All Workloads</value>
+    <comment>Navigation menu.</comment>
   </data>
   <data name="NavJoiningSoon" xml:space="preserve">
     <value>Joining Soon</value>

@@ -38,6 +38,7 @@ You can upgrade from v0.16.0 or any later release straight to the latest. Upgrad
 - [ ] **Let in-flight work finish** before stopping services ([why](#pausing-work)).
 - [ ] **Keep the outgoing images.** Do not run `docker image prune` until the new version is verified; they are your fastest rollback. Air-gapped, keep the old bundle.
 - [ ] **Compare `.env.example` with your `.env`.** New releases can add variables ([Configuration Reference](configuration.md)).
+- [ ] **Upgrading from v1.2.0 or earlier:** point scripts that use the `people` search at `users`.
 - [ ] **Upgrading from v1.1.1 or earlier:**
     - **Point scripts that use the `service-principals` search at `workloads`.** The upgrade removes that search, not its Users ([moving them](../configuration/moving-to-workloads.md)).
     - **If import rules for two Metaverse Object Types cover the same objects, check Pending Exports before exporting** ([why](troubleshooting-matching.md#metaverse-object-type-conflict-this-object-is-joined-to-metaverse-object-type-but-is-in-scope-of-import-synchronisation-rules-for-another-type)).
@@ -46,16 +47,16 @@ You can upgrade from v0.16.0 or any later release straight to the latest. Upgrad
     - **With your own PostgreSQL server, set `JIM_DB_SSL_MODE`** ([why](database-connection-security.md#your-own-postgresql-server)).
 - [ ] **Upgrading from v0.18.0 or earlier:**
     - **With Microsoft Entra ID, set `"requestedAccessTokenVersion": 2` in the application's manifest.** JIM's API no longer accepts Entra ID's version 1 access tokens ([Microsoft Entra ID Troubleshooting](sso-setup/microsoft-entra-id.md#microsoft-entra-id-troubleshooting)).
-    - **Set `JIM_SSO_API_SCOPE` if people sign in to JIM's API through your identity provider**, with `Connect-JIM` or the API reference's Try It: where the audience JIM requires is `JIM_SSO_CLIENT_ID` (as with Keycloak and Entra ID), JIM now accepts an access token only when it grants that scope, and with none set it accepts none. API keys are unaffected ([what JIM requires of a token](sso-setup.md#confidential-vs-public-clients)).
+    - **Set `JIM_SSO_API_SCOPE` if people sign in to JIM's API through your identity provider**, with `Connect-JIM` or the API reference's Try It: where the audience JIM requires is `JIM_SSO_CLIENT_ID` (as with Keycloak and Entra ID), JIM now accepts only access tokens granting that scope, so none until it is set. API keys are unaffected ([what JIM requires of a token](sso-setup.md#confidential-vs-public-clients)).
 - [ ] **Upgrading from v0.17.0 or earlier:**
     - **With your own PostgreSQL server, run `ALTER DATABASE jim SET jit = off;`** ([why](configuration.md#jit)).
     - **Expect a longer first Delta Import per LDAP partition:** each reads every object once.
     - **On OpenLDAP, keep `olcAccessLogPurge` over twice the longest gap between Delta Imports** ([why](../connectors/jim-ldap-connector-permissions.md#openldap)).
 - [ ] **Upgrading from v0.16.0 or earlier:**
-    - **Reinstall rather than upgrade, where you can**, starting from an empty database. Five built-in Metaverse Attributes are renamed: `objectGUID`, `objectSid`, `sIDHistory`, `StreetAddress` and `WebPage` become **Object GUID**, **Object SID**, **SID History**, **Street Address** and **Web Page**. An upgrade in place keeps the old attributes and adds the renamed ones beside them.
-    - **With AD FS, run `Register-JIMIdentityProvider -Provider ADFS` again first** ([Keep the registration right](sso-setup/ad-fs.md#keep-the-registration-right)): the portal asks AD FS for the `allatclaims` scope, and AD FS refuses sign-in until the registration permits it.
+    - **Reinstall rather than upgrade, where you can**, starting from an empty database. Five built-in Metaverse Attributes are renamed: `objectGUID`, `objectSid`, `sIDHistory`, `StreetAddress` and `WebPage` become **Object GUID**, **Object SID**, **SID History**, **Street Address** and **Web Page**. Upgrading in place keeps the old ones beside the new.
+    - **With AD FS, run `Register-JIMIdentityProvider -Provider ADFS` again first** ([Keep the registration right](sso-setup/ad-fs.md#keep-the-registration-right)): AD FS refuses sign-in until the registration permits the portal's `allatclaims` scope.
     - **Upgrade the PowerShell module with JIM, and send API keys as `Authorization: Bearer`.** JIM refuses a key in `X-API-Key`, which earlier modules send ([API Keys](../api/authentication.md#api-keys)).
-    - **Afterwards, refresh each Connected System's schema** ([Refreshing the schema](../configuration/connected-system-schema.md#refreshing-the-schema)) and run a Full Import, to pick up changes to how attributes are discovered, such as date resolutions. Pending Exports that had **Failed** are queued again, for the next export run, and an Attribute Flow to a `password` attribute exports nothing, as [Credential errors after upgrading](#credential-errors-after-upgrading) describes.
+    - **Afterwards, refresh each Connected System's schema** ([Refreshing the schema](../configuration/connected-system-schema.md#refreshing-the-schema)) and run a Full Import, to pick up changes to how attributes are discovered, such as date resolutions. Pending Exports that had **Failed** are queued again, and an Attribute Flow to a `password` attribute exports nothing, as [Credential errors after upgrading](#credential-errors-after-upgrading) describes.
 
 ### Pausing work first {#pausing-work}
 

@@ -87,11 +87,12 @@ JIM follows semantic versioning from v1.0.0: a breaking change to the API comes 
 **v1.3.0**
 
 - **`lastSynchronised` is replaced by `created` and `lastUpdated`** on each connection returned with a Metaverse Object and by its connection explanations. The old field held the date an import last changed the Connected System Object, not the date it was synchronised. `lastUpdated` holds that same date, and is null where nothing has changed since the object was created; `created` says when that was. Read `lastUpdated` instead.
+- **The People Predefined Search (`people`) is removed**, earlier than v1.2.0 announced. It found Users whose Type is `PersonEntity`. The Users themselves are unchanged, but a request that names the search answers `404 Not Found`. Use `users`, which lists every User ([the built-in searches](../configuration/predefined-searches.md#built-in-searches)).
 
 **v1.2.0**
 
 - **The Service Principals Predefined Search (`service-principals`) is removed.** It found Users whose Type is `NonPersonEntity`. The Users themselves are unchanged, but a request that names the search answers `404 Not Found`. Service accounts have an Object Type of their own, Workload, with its own search, `workloads`: see [Move Service Accounts to Workloads](../configuration/moving-to-workloads.md).
-- **Deprecated: the People Predefined Search (`people`).** It still answers, but the portal's menu no longer shows it, and it will be removed in JIM 2.0. Use `users` ([the built-in searches](../configuration/predefined-searches.md#built-in-searches)).
+- **Deprecated: the People Predefined Search (`people`).** It still answers, but the portal's menu no longer shows it. It is removed in v1.3.0: use `users` ([the built-in searches](../configuration/predefined-searches.md#built-in-searches)).
 - **Deprecated: the LDAP Connector's `NTLM` Authentication Type.** It does not work, because the LDAP client library JIM runs on cannot sign in with it, so a request that saves settings with it is refused, with the reason given against `Authentication Type`. It will be removed in JIM 2.0: set Authentication Type to `Simple`, over LDAPS ([JIM LDAP Connector](../connectors/jim-ldap-connector.md#security-and-connectivity)).
 
 **v1.1.0**

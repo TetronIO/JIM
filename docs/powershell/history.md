@@ -173,7 +173,7 @@ Get-JIMRole -Name "Administrator" | Get-JIMConfigurationChangeHistory -Type Role
 ```
 
 ```powershell title="List the recorded changes for a Predefined Search (int-keyed), covering the search and its criteria"
-Get-JIMPredefinedSearch -Uri people | Get-JIMConfigurationChangeHistory -Type PredefinedSearch
+Get-JIMPredefinedSearch -Uri users | Get-JIMConfigurationChangeHistory -Type PredefinedSearch
 ```
 
 ```powershell title="List the recorded changes for a Connector Definition (int-keyed), covering its capabilities, settings and files"
