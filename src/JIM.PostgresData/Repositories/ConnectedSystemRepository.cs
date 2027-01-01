@@ -2929,9 +2929,9 @@ public partial class ConnectedSystemRepository : IConnectedSystemRepository
             {
                 using var iterSpan = ActivitySource.StartActivity("Cso.LoadCappedMvaValues.Attribute");
                 iterSpan?.SetTag("attributeId", attrId);
-                var values = await Repository.Database.Set<ConnectedSystemObjectAttributeValue>()
+                var values = await Repository.Database.ConnectedSystemObjectValuesOf(id)
                     .AsNoTracking()
-                    .Where(av => EF.Property<Guid>(av, "ConnectedSystemObjectId") == id && av.AttributeId == attrId)
+                    .Where(av => av.AttributeId == attrId)
                     .OrderBy(av => av.Id)
                     .Take(CappedMvaLimit)
                     .Include(av => av.Attribute)
@@ -3043,14 +3043,14 @@ public partial class ConnectedSystemRepository : IConnectedSystemRepository
             .ToListAsync();
         attributeName = ConfigurationName.Resolve(candidateNames, attributeName) ?? attributeName;
 
-        var query = Repository.Database.Set<ConnectedSystemObjectAttributeValue>()
-            .Where(av => av.ConnectedSystemObject.Id == connectedSystemObjectId
-                         && av.Attribute.Name == attributeName);
-
-        if (!string.IsNullOrWhiteSpace(searchText))
+        IQueryable<ConnectedSystemObjectAttributeValue> Matching(IQueryable<ConnectedSystemObjectAttributeValue> source)
         {
+            source = source.Where(av => av.Attribute.Name == attributeName);
+            if (string.IsNullOrWhiteSpace(searchText))
+                return source;
+
             var search = searchText.ToLowerInvariant();
-            query = query.Where(av =>
+            return source.Where(av =>
                 (av.StringValue != null && av.StringValue.ToLower().Contains(search))
                 || (av.UnresolvedReferenceValue != null && av.UnresolvedReferenceValue.ToLower().Contains(search))
                 || (av.ReferenceValue != null && av.ReferenceValue.AttributeValues
@@ -3062,9 +3062,9 @@ public partial class ConnectedSystemRepository : IConnectedSystemRepository
         // caller already holds the total. Ordering cannot change how many values match.
         int? totalCount = null;
         if (includeTotalCount)
-            totalCount = await query.CountAsync();
+            totalCount = await Matching(Repository.Database.Set<ConnectedSystemObjectAttributeValue>().Where(av => av.ConnectedSystemObject.Id == connectedSystemObjectId)).CountAsync();
 
-        var values = await query
+        var values = await Matching(Repository.Database.ConnectedSystemObjectValuesOf(connectedSystemObjectId))
             .AsNoTracking()
             // The id is the whole sort key, so it is already the total order Skip/Take windows need; there is no
             // second key that could tie.
@@ -7372,8 +7372,8 @@ public partial class ConnectedSystemRepository : IConnectedSystemRepository
         var cappedMvaChanges = new List<PendingExportAttributeValueChange>();
         foreach (var attrName in mvaAttributeIds)
         {
-            var values = await Repository.Database.Set<PendingExportAttributeValueChange>()
-                .Where(avc => avc.PendingExportId == id && avc.Attribute.Name == attrName)
+            var values = await Repository.Database.PendingExportChangesOf(id)
+                .Where(avc => avc.Attribute.Name == attrName)
                 .OrderBy(avc => avc.Id)
                 .Take(PendingExportCappedMvaLimit)
                 .Include(avc => avc.Attribute)
@@ -7472,14 +7472,14 @@ public partial class ConnectedSystemRepository : IConnectedSystemRepository
             .ToListAsync();
         attributeName = ConfigurationName.Resolve(candidateNames, attributeName) ?? attributeName;
 
-        var query = Repository.Database.Set<PendingExportAttributeValueChange>()
-            .Where(avc => avc.PendingExportId == pendingExportId
-                          && avc.Attribute.Name == attributeName);
-
-        if (!string.IsNullOrWhiteSpace(searchText))
+        IQueryable<PendingExportAttributeValueChange> Matching(IQueryable<PendingExportAttributeValueChange> source)
         {
+            source = source.Where(avc => avc.Attribute.Name == attributeName);
+            if (string.IsNullOrWhiteSpace(searchText))
+                return source;
+
             var searchPattern = LikePattern.Contains(searchText);
-            query = query.Where(avc =>
+            return source.Where(avc =>
                 (avc.StringValue != null && EF.Functions.ILike(avc.StringValue, searchPattern))
                 || (avc.UnresolvedReferenceValue != null && EF.Functions.ILike(avc.UnresolvedReferenceValue, searchPattern)));
         }
@@ -7488,9 +7488,9 @@ public partial class ConnectedSystemRepository : IConnectedSystemRepository
         // caller already holds the total. Ordering cannot change how many changes match.
         int? totalCount = null;
         if (includeTotalCount)
-            totalCount = await query.CountAsync();
+            totalCount = await Matching(Repository.Database.Set<PendingExportAttributeValueChange>().Where(avc => avc.PendingExportId == pendingExportId)).CountAsync();
 
-        var items = await query
+        var items = await Matching(Repository.Database.PendingExportChangesOf(pendingExportId))
             // The id is the whole sort key, so it is already the total order Skip/Take windows need; there is no
             // second key that could tie.
             .OrderBy(avc => avc.Id)

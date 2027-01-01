@@ -1957,9 +1957,9 @@ public partial class MetaverseRepository : IMetaverseRepository
             {
                 using var iterSpan = ActivitySource.StartActivity("Mvo.LoadCappedMvaValues.Attribute");
                 iterSpan?.SetTag("attributeId", attrId);
-                var values = await Repository.Database.Set<MetaverseObjectAttributeValue>()
+                var values = await Repository.Database.MetaverseObjectValuesOf(id)
                     .AsNoTracking()
-                    .Where(av => EF.Property<Guid>(av, "MetaverseObjectId") == id && av.AttributeId == attrId)
+                    .Where(av => av.AttributeId == attrId)
                     .OrderBy(av => av.Id)
                     .Take(CappedMvaLimit)
                     .Include(av => av.Attribute)
@@ -2376,7 +2376,9 @@ public partial class MetaverseRepository : IMetaverseRepository
         if (totalCount == 0)
             return (new List<ProvenanceValue>(), 0);
 
-        var rows = await baseQuery
+        var rows = await Repository.Database.MetaverseObjectValuesOf(metaverseObjectId)
+            .AsNoTracking()
+            .Where(av => av.AttributeId == attributeId)
             .OrderBy(av => av.Id)
             .Take(cap)
             .Select(av => new
@@ -5101,14 +5103,14 @@ public partial class MetaverseRepository : IMetaverseRepository
     {
         // Attribute names ignore case (#2051).
         attributeName = await ResolveMetaverseAttributeNameAsync(attributeName);
-        var query = Repository.Database.Set<MetaverseObjectAttributeValue>()
-            .Where(av => av.MetaverseObject.Id == metaverseObjectId
-                         && av.Attribute.Name == attributeName);
-
-        if (!string.IsNullOrWhiteSpace(searchText))
+        IQueryable<MetaverseObjectAttributeValue> Matching(IQueryable<MetaverseObjectAttributeValue> source)
         {
+            source = source.Where(av => av.Attribute.Name == attributeName);
+            if (string.IsNullOrWhiteSpace(searchText))
+                return source;
+
             var search = searchText.ToLowerInvariant();
-            query = query.Where(av =>
+            return source.Where(av =>
                 (av.StringValue != null && av.StringValue.ToLower().Contains(search))
                 || (av.ReferenceValue != null && av.ReferenceValue.AttributeValues
                     .Any(rav => rav.StringValue != null && rav.StringValue.ToLower().Contains(search)))
@@ -5119,9 +5121,9 @@ public partial class MetaverseRepository : IMetaverseRepository
         // caller already holds the total. Ordering cannot change how many values match.
         int? totalCount = null;
         if (includeTotalCount)
-            totalCount = await query.CountAsync();
+            totalCount = await Matching(Repository.Database.Set<MetaverseObjectAttributeValue>().Where(av => av.MetaverseObject.Id == metaverseObjectId)).CountAsync();
 
-        var values = await query
+        var values = await Matching(Repository.Database.MetaverseObjectValuesOf(metaverseObjectId))
             .AsNoTracking()
             // The id is the whole sort key, so it is already the total order Skip/Take windows need; there is no
             // second key that could tie.
