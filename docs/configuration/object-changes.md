@@ -81,7 +81,7 @@ Each row is one change to one Metaverse Object, newest first:
 - **Made by**: the Synchronisation Rule, or the user or API key, that made the change. A change JIM made itself, such as creating the initial administrator at first sign-in, shows **System**.
 - **Activity**: a link to the [Activity](activities.md) the change was made in: a synchronisation, a scheduled deletion, a sign-in or data generation. A change has no link once history retention has removed its Activity.
 
-Select a row to open the change in a panel beside the list: every attribute it changed, with old and new values in full, who made it and a link to its Activity. For an object that still exists, **Open Metaverse Object** goes to the object. Selecting another row shows that change instead; close the panel with its close button or Esc.
+Select a row to open the change in a panel over the list: every attribute it changed, with old and new values in full, who made it and a link to its Activity. For an object that still exists, **Open Metaverse Object** goes to the object. Close the panel with its close button, with Esc or by selecting the page behind it.
 
 The filters are kept in the page's address, so a search can be bookmarked or shared.
 

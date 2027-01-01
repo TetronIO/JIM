@@ -218,6 +218,9 @@
   <data name="GridLoading" xml:space="preserve">
     <value>Chargement…</value>
   </data>
+  <data name="GridRowLimit" xml:space="preserve">
+    <value>Seules les {0} premières lignes sont affichées. Triez, recherchez ou filtrez pour atteindre les autres.</value>
+  </data>
   <data name="GridSearching" xml:space="preserve">
     <value>Recherche…</value>
   </data>

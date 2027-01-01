@@ -168,6 +168,47 @@ public class VirtualisedDataGridTests : JimComponentTestContext
         cut.WaitForAssertion(() => Assert.That(cut.Instance.ShowToolBar, Is.True));
     }
 
+    /// <summary>
+    /// Firefox cannot lay an element out taller than about 17.9 million pixels, and past that the virtualiser misplaces
+    /// the rows and the table collapses to nothing (#3446). A longer list is laid out only as far as that allows, and says so.
+    /// </summary>
+    [Test]
+    public void VirtualisedDataGrid_MoreRowsThanABrowserCanLayOut_StopsAtTheLimitSaysSoAndStillCountsThemAll()
+    {
+        var cut = RenderGridOfLength(1_110_147);
+
+        cut.WaitForState(() => cut.Instance.TotalItems != null);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(cut.Instance.TotalItems, Is.EqualTo(1_110_147), "the count is of the whole list");
+            Assert.That(cut.Instance.ScrollableItems, Is.EqualTo(VirtualisedDataGrid<string>.MaxScrollableRows));
+            Assert.That(VirtualisedDataGrid<string>.MaxScrollableRows * 52L, Is.LessThan(17_895_698L), "the limit must hold at the taller density");
+            Assert.That(cut.FindAll("[data-testid=list-limit]"), Has.Count.EqualTo(1));
+        }
+    }
+
+    [Test]
+    public void VirtualisedDataGrid_ListWithinTheLimit_IsLaidOutWholeAndSaysNothing()
+    {
+        var cut = RenderGridOfLength(VirtualisedDataGrid<string>.MaxScrollableRows);
+
+        cut.WaitForState(() => cut.Instance.TotalItems != null);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(cut.Instance.ScrollableItems, Is.EqualTo(cut.Instance.TotalItems));
+            Assert.That(cut.FindAll("[data-testid=list-limit]"), Is.Empty);
+        }
+    }
+
+    private IRenderedComponent<VirtualisedDataGrid<string>> RenderGridOfLength(int total) =>
+        Render<VirtualisedDataGrid<string>>(p => p
+            .Add(c => c.ContainerId, "long-test-grid")
+            .Add(c => c.DefaultSortBy, "name")
+            .Add(c => c.LoadWindow, (request, _) => Task.FromResult(new VirtualisedWindow<string>(
+                Enumerable.Range(request.StartIndex, Math.Min(request.Count, total - request.StartIndex)).Select(i => $"Row {i}").ToList(),
+                request.IncludeTotalCount ? total : null)))
+            .Add(c => c.Columns, (RenderFragment)(_ => { })));
+
     [Test]
     public void VirtualisedDataGrid_RowClassFunc_IsForwardedToTheUnderlyingGrid()
     {
