@@ -216,6 +216,7 @@ nav:
       - Factory Reset: administration/factory-reset.md
       - Logs: administration/logs.md
       - Troubleshooting: administration/troubleshooting.md
+      - Troubleshooting Sign-in: administration/troubleshooting-sign-in.md
       - Troubleshooting Synchronisation: administration/troubleshooting-synchronisation.md
       - Troubleshooting Matching and Rule Conflicts: administration/troubleshooting-matching.md
       - Troubleshooting Exports: administration/troubleshooting-exports.md

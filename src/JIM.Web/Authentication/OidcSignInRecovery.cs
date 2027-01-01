@@ -54,7 +54,7 @@ public static class OidcSignInRecovery
     public const string RestartCountItemKey = "jim.signin.restarts";
 
     public const string TlsAndReverseProxyDocsUrl = "https://docs.junctional.io/administration/tls-and-reverse-proxy/";
-    public const string SignInLoopsDocsUrl = "https://docs.junctional.io/administration/troubleshooting/#sign-in-loops-between-jim-and-the-identity-provider";
+    public const string SignInLoopsDocsUrl = "https://docs.junctional.io/administration/troubleshooting-sign-in/#sign-in-loops-between-jim-and-the-identity-provider";
 
     /// <summary>
     /// Whether the failure is one a fresh sign-in attempt recovers completely.

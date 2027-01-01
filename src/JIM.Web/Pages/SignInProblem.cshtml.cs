@@ -17,7 +17,7 @@ namespace JIM.Web.Pages;
 [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
 public class SignInProblemModel(SignInProblemLog problems) : PageModel
 {
-    public const string DocsUrl = "https://docs.junctional.io/administration/troubleshooting/#a-setting-stopped-sign-in";
+    public const string DocsUrl = "https://docs.junctional.io/administration/troubleshooting-sign-in/#a-setting-stopped-sign-in";
 
     /// <summary>The problem to explain, or null when JIM no longer holds it.</summary>
     public SignInProblem? Problem { get; private set; }
