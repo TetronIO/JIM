@@ -179,6 +179,7 @@ You sign in at your identity provider and land on a page titled **A setting stop
 | `JIM_SSO_VALID_ISSUERS` | The token came from an issuer JIM does not accept. |
 | `JIM_SSO_VALID_ALGORITHMS` | The token's signing algorithm is not listed. |
 | `JIM_SSO_CLAIM_TYPE` | The sign-in carried no claim of the type JIM identifies people by. JIM lists the claim types it did carry, never their values. |
+| `JIM_SSO_MV_ATTRIBUTE` | More than one User has this person's value for the attribute it names, so JIM cannot tell which is signing in. See [Two Users have the same identifier](#two-users-have-the-same-identifier). |
 
 JIM reports an access token only once its signature shows your identity provider issued it, so nobody else can make JIM report a problem. JIM still refuses the token: an API caller sees only `401`, and the details go to the log and to administrators.
 
@@ -190,6 +191,22 @@ Connect-JIM -Url https://jim.example.com -ApiKey $env:JIM_INFRASTRUCTURE_API_KEY
 ```
 
 `Get-JIMSignInDiagnostic` also shows the redirect URIs JIM sends your identity provider when reached at the address you connected to. When sign-in stops on the identity provider's own error page about a redirect URI, compare them with the ones registered for the portal's client: JIM never sees that error, because the identity provider does not send the browser back.
+
+#### Two Users have the same identifier
+
+The setting named is `JIM_SSO_MV_ATTRIBUTE`, and JIM expected `1` User and found more. An API caller is refused with `403 Forbidden`. Only the person whose identifier is shared is affected. The `jim.web` log records `More than one Metaverse Object has the same`, with the ID of each User.
+
+How to put it right depends on where the extra User came from:
+
+- **From a Connected System.** Correct the identifier there, then run an import and a synchronisation.
+- **From the initial administrator's first sign-in.** In v1.2.0 and earlier, signing in for the first time in two browsers at once could create the initial administrator twice. On a new installation with nothing configured yet, start again: connect with the infrastructure API key, run the command below, then sign in. It removes **all** data and configuration.
+
+    ```powershell
+    Connect-JIM -Url https://jim.example.com -ApiKey $env:JIM_INFRASTRUCTURE_API_KEY
+    Reset-JIMSystem -IncludeAdministrators
+    ```
+
+    On an installation you have already configured, do not reset it. Set `JIM_SSO_INITIAL_ADMIN` to another person's identifier and restart JIM: they become an administrator when they sign in.
 
 ### Opening JIM shows **Sign-in is unavailable**
 

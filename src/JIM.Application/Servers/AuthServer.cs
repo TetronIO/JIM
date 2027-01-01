@@ -41,6 +41,8 @@ public class AuthServer
     /// via synchronisation, not from a token).
     /// </summary>
     /// <param name="identity">The provider-agnostic identity built from the validated token.</param>
+    /// <exception cref="JIM.Models.Exceptions.MetaverseObjectNotUniqueException">More than one User has the identity's
+    /// identifier, so JIM cannot tell which is signing in.</exception>
     public async Task<MetaverseObject?> ResolveOrProvisionSsoIdentityAsync(SsoIdentity identity)
     {
         ArgumentNullException.ThrowIfNull(identity);
@@ -78,21 +80,30 @@ public class AuthServer
             isInitialAdmin = !string.IsNullOrEmpty(initialAdminId) && identity.UniqueId == initialAdminId;
         }
 
-        var user = identifierGuid is { } identifier
-            ? await Application.Metaverse.GetMetaverseObjectByTypeAndAttributeAsync(userType, identifierAttribute, identifier)
-            : await Application.Metaverse.GetMetaverseObjectByTypeAndAttributeAsync(userType, identifierAttribute, identity.UniqueId);
+        Task<MetaverseObject?> FindUserAsync() => identifierGuid is { } identifier
+            ? Application.Metaverse.GetMetaverseObjectByTypeAndAttributeAsync(userType, identifierAttribute, identifier)
+            : Application.Metaverse.GetMetaverseObjectByTypeAndAttributeAsync(userType, identifierAttribute, identity.UniqueId);
 
-        // Bootstrap the initial admin just-in-time on first contact (web or API/CLI).
-        if (user == null && isInitialAdmin)
-            user = await CreateInitialAdminUserAsync(userType, identifierAttribute, identifierGuid, identity, serviceSettings.SSOUniqueIdentifierClaimType);
+        var user = await FindUserAsync();
+
+        // Bootstrap the initial admin just-in-time on first contact (web or API/CLI), and make sure they always retain
+        // the Administrator role, even if they already existed.
+        if (isInitialAdmin && (user == null || !await IsAdministratorAsync(user)))
+        {
+            // Two first sign-ins at once would each find no User and create one, and two Users with one identifier
+            // lock their owner out (#3447). One at a time, each looking again once it is its turn.
+            await using var initialAdministratorLock = await Application.Repository.Security.AcquireInitialAdministratorLockAsync();
+
+            user = await FindUserAsync()
+                ?? await CreateInitialAdminUserAsync(userType, identifierAttribute, identifierGuid, identity, serviceSettings.SSOUniqueIdentifierClaimType);
+
+            if (!await IsAdministratorAsync(user))
+                await Application.Security.AddObjectToRoleAsync(user, Constants.BuiltInRoles.Administrator);
+        }
 
         // Unknown user who isn't the initial admin: they must be provisioned via synchronisation.
         if (user == null)
             return null;
-
-        // The initial admin always retains the Administrator role, even if they already existed.
-        if (isInitialAdmin && !await Application.Security.IsObjectInRoleAsync(user, Constants.BuiltInRoles.Administrator))
-            await Application.Security.AddObjectToRoleAsync(user, Constants.BuiltInRoles.Administrator);
 
         // Keep the profile attributes the token owns in step with it, and fill any that are missing. This is a
         // no-op for a freshly created user (attributes were set during creation) and for one already up to date.
@@ -100,6 +111,9 @@ public class AuthServer
 
         return user;
     }
+
+    private Task<bool> IsAdministratorAsync(MetaverseObject user) =>
+        Application.Security.IsObjectInRoleAsync(user, Constants.BuiltInRoles.Administrator);
 
     /// <summary>
     /// Creates the initial admin user just-in-time on their first sign-in, with all available

@@ -2909,35 +2909,49 @@ public partial class MetaverseRepository : IMetaverseRepository
 
     public async Task<MetaverseObject?> GetMetaverseObjectByTypeAndAttributeAsync(MetaverseObjectType metaverseObjectType, MetaverseAttribute metaverseAttribute, string attributeValue)
     {
-        // AsTracking required: the Include path MetaverseObjectAttributeValue -> MetaverseObject -> AttributeValues
-        // creates a cycle that EF Core forbids in no-tracking queries (no identity resolution to break the cycle).
-        var av = await Repository.Database.MetaverseObjectAttributeValues
-            .AsTracking()
-            .Include(q => q.MetaverseObject)
-            .ThenInclude(mo => mo.AttributeValues)
-            .ThenInclude(av => av.Attribute)
-            .SingleOrDefaultAsync(av =>
+        return await GetOnlyHolderAsync(metaverseAttribute, Repository.Database.MetaverseObjectAttributeValues
+            .Where(av =>
                 av.Attribute.Id == metaverseAttribute.Id &&
                 av.StringValue != null && av.StringValue == attributeValue &&
-                av.MetaverseObject.Type.Id == metaverseObjectType.Id);
-
-        return av?.MetaverseObject;
+                av.MetaverseObject.Type.Id == metaverseObjectType.Id));
     }
 
     public async Task<MetaverseObject?> GetMetaverseObjectByTypeAndAttributeAsync(MetaverseObjectType metaverseObjectType, MetaverseAttribute metaverseAttribute, Guid attributeValue)
     {
-        // AsTracking for the same reason as the text lookup above.
-        var av = await Repository.Database.MetaverseObjectAttributeValues
-            .AsTracking()
-            .Include(q => q.MetaverseObject)
-            .ThenInclude(mo => mo.AttributeValues)
-            .ThenInclude(av => av.Attribute)
-            .SingleOrDefaultAsync(av =>
+        return await GetOnlyHolderAsync(metaverseAttribute, Repository.Database.MetaverseObjectAttributeValues
+            .Where(av =>
                 av.Attribute.Id == metaverseAttribute.Id &&
                 av.GuidValue == attributeValue &&
-                av.MetaverseObject.Type.Id == metaverseObjectType.Id);
+                av.MetaverseObject.Type.Id == metaverseObjectType.Id));
+    }
 
-        return av?.MetaverseObject;
+    /// <summary>
+    /// The one Metaverse Object holding a matching attribute value, with its attribute values, or null when none does.
+    /// </summary>
+    /// <exception cref="MetaverseObjectNotUniqueException">More than one holds it (#3447).</exception>
+    private static async Task<MetaverseObject?> GetOnlyHolderAsync(MetaverseAttribute metaverseAttribute, IQueryable<MetaverseObjectAttributeValue> matches)
+    {
+        try
+        {
+            // AsTracking required: the Include path MetaverseObjectAttributeValue -> MetaverseObject -> AttributeValues
+            // creates a cycle that EF Core forbids in no-tracking queries (no identity resolution to break the cycle).
+            var match = await matches
+                .AsTracking()
+                .Include(q => q.MetaverseObject)
+                .ThenInclude(mo => mo.AttributeValues)
+                .ThenInclude(av => av.Attribute)
+                .SingleOrDefaultAsync();
+
+            return match?.MetaverseObject;
+        }
+        catch (InvalidOperationException ex)
+        {
+            // SingleOrDefault throws this for a second match, among other things, so look before saying so.
+            var holders = await matches.Select(av => av.MetaverseObject.Id).Distinct().OrderBy(id => id).ToListAsync();
+            if (holders.Count > 1)
+                throw new MetaverseObjectNotUniqueException(metaverseAttribute.Name, holders, ex);
+            throw;
+        }
     }
 
     public async Task<int> GetMetaverseObjectCountAsync()

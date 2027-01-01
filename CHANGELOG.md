@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- 🐛 Signing in for the first time in two browsers at once no longer creates the initial administrator twice, which locked them out. If two Users do have the same sign-in identifier, JIM now says so instead of showing an error page. (#3447)
 - 🐛 The **Scope** tab's Container names are readable on a phone or in a narrow window, where they ran down the page one letter per line.
 - 🐛 A list of several hundred thousand rows no longer goes blank as you scroll it in Firefox. A list now shows up to its first 200,000 rows and says so; sort, search or filter to reach the rest. (#3446)
 - 🐛 The panel that shows an **Object Changes** row in full is no longer cut off at the top, dims the page behind it as other panels do, and gives a large attribute, such as a group's members, a full-width table. (#3446)

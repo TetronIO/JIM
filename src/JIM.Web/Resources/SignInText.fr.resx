@@ -41,6 +41,12 @@
   <data name="ProblemMissingClaimFix" xml:space="preserve">
     <value>Définissez {0} sur une revendication que le fournisseur d’identité émet pour tout le monde, ou faites-lui émettre « {1} ».</value>
   </data>
+  <data name="ProblemUserNotUniqueDescription" xml:space="preserve">
+    <value>JIM n’a pas pu déterminer qui s’est connecté, car plusieurs utilisateurs ont la même valeur pour « {0} ».</value>
+  </data>
+  <data name="ProblemUserNotUniqueFix" xml:space="preserve">
+    <value>Assurez-vous qu’un seul utilisateur a la valeur « {0} » de cette personne. Le journal de jim.web indique les utilisateurs qui le partagent.</value>
+  </data>
   <data name="ProblemEntraVersion1Fix" xml:space="preserve">
     <value>Microsoft Entra ID a émis un jeton d’accès de version 1. Définissez requestedAccessTokenVersion sur 2 dans le manifeste de l’inscription d’application (Register-JIMIdentityProvider -Provider EntraId le fait), afin que ses jetons portent l’identifiant client comme audience et proviennent de l’émetteur de version 2 du locataire, ce que JIM accepte.</value>
   </data>

@@ -3,10 +3,12 @@
 
 using JIM.Models.Localisation;
 using JIM.Web.Resources;
+using System.Globalization;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text.RegularExpressions;
 using JIM.Models.Core;
+using JIM.Models.Exceptions;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
@@ -281,6 +283,23 @@ public static partial class SignInProblemDiagnosis
             Value(claimType),
             JoinOrNone(claims.Select(c => c.Type).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList()),
             Message(nameof(SignInText.ProblemMissingClaimFix), Constants.Config.SsoClaimType, claimType));
+    }
+
+    /// <summary>
+    /// Diagnoses a sign-in whose identifier more than one User has, so JIM cannot tell which of them is signing in
+    /// (#3447). It says how many, never which: the page showing it is anonymous. The log names them.
+    /// </summary>
+    public static SignInProblemReport UserNotUnique(SignInProblemSource source, MetaverseObjectNotUniqueException failure)
+    {
+        ArgumentNullException.ThrowIfNull(failure);
+
+        return Report(
+            source,
+            Constants.Config.SsoMvAttribute,
+            Message(nameof(SignInText.ProblemUserNotUniqueDescription), failure.AttributeName),
+            Value("1"),
+            Value(failure.MetaverseObjectIds.Count.ToString(CultureInfo.InvariantCulture)),
+            Message(nameof(SignInText.ProblemUserNotUniqueFix), failure.AttributeName));
     }
 
     private const string EntraIdVersion1IssuerPrefix = "https://sts.windows.net/";

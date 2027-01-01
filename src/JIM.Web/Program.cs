@@ -16,6 +16,7 @@ using JIM.Web.Models;
 using JIM.Web.Services;
 using JIM.Models.Activities;
 using JIM.Models.Core;
+using JIM.Models.Exceptions;
 using JIM.Models.Security;
 using JIM.PostgresData;
 using JIM.Utilities;
@@ -1091,7 +1092,8 @@ static async Task InitialiseInfrastructureApiKeyAsync(JimApplication jim)
 /// (<c>OnTicketReceived</c>) uses a non-null result to record an interactive sign-in success security audit event;
 /// the bearer-token flow (<c>OnTokenValidated</c>) discards it, since bearer calls are per-request, not per-session.
 /// With no user, the sign-in problem a setting explains, when there is one (#2443): the sign-in carried no claim of the
-/// type JIM identifies people by. Someone JIM simply does not know is not a problem.</returns>
+/// type JIM identifies people by, or more than one User has its identifier. Someone JIM simply does not know is not a
+/// problem.</returns>
 static async Task<(MetaverseObject? User, SignInProblem? Problem)> ResolveAndAttachJimIdentityAsync(ClaimsPrincipal? principal, HttpContext httpContext,
     SignInProblemSource source)
 {
@@ -1137,7 +1139,18 @@ static async Task<(MetaverseObject? User, SignInProblem? Problem)> ResolveAndAtt
         Email = principal.FindFirstValue(SsoIdentity.EmailClaimType)
     };
 
-    var user = await jim.Auth.ResolveOrProvisionSsoIdentityAsync(ssoIdentity);
+    MetaverseObject? user;
+    try
+    {
+        user = await jim.Auth.ResolveOrProvisionSsoIdentityAsync(ssoIdentity);
+    }
+    catch (MetaverseObjectNotUniqueException ex)
+    {
+        // Two Users have this person's identifier (#3447). The log names them; the page and the diagnostics do not.
+        Log.Warning("ResolveAndAttachJimIdentityAsync: Cannot tell which User is signing in. {Reason}", ex.Message);
+        return (null, httpContext.RequestServices.GetRequiredService<SignInProblemLog>().Record(SignInProblemDiagnosis.UserNotUnique(source, ex)));
+    }
+
     if (user == null)
     {
         // Not a known user and not the initial admin: no roles are added, so they cannot access JIM.

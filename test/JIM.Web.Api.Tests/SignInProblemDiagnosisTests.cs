@@ -6,6 +6,7 @@ using System.Globalization;
 using System.Linq;
 using System.Security.Claims;
 using JIM.Models.Localisation;
+using JIM.Models.Exceptions;
 using JIM.Web.Authentication;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.IdentityModel.JsonWebTokens;
@@ -281,6 +282,26 @@ public class SignInProblemDiagnosisTests
         var report = SignInProblemDiagnosis.MissingClaim(SignInProblemSource.Api, "oid", []);
 
         Assert.That(report.Received, Is.EqualTo("(none)"));
+    }
+
+    [Test]
+    public void UserNotUnique_NamesTheAttributeAndHowManyUsersButNotWhich()
+    {
+        var first = Guid.NewGuid();
+        var second = Guid.NewGuid();
+
+        var report = SignInProblemDiagnosis.UserNotUnique(SignInProblemSource.Portal,
+            new MetaverseObjectNotUniqueException("Subject Identifier", [first, second]));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(report.Setting, Is.EqualTo("JIM_SSO_MV_ATTRIBUTE"));
+            Assert.That(report.Description, Does.Contain("Subject Identifier"));
+            Assert.That(report.Expected, Is.EqualTo("1"));
+            Assert.That(report.Received, Is.EqualTo("2"));
+            Assert.That(report.ToString(), Does.Not.Contain(first.ToString()).And.Not.Contain(second.ToString()),
+                "the page is anonymous, so it does not identify anyone");
+        }
     }
 
     private static OpenIdConnectOptions PortalOptions()
