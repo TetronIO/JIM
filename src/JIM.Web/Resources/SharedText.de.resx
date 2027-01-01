@@ -216,6 +216,9 @@
   <data name="GridLoading" xml:space="preserve">
     <value>Wird geladen…</value>
   </data>
+  <data name="GridRowLimit" xml:space="preserve">
+    <value>Nur die ersten {0} Zeilen werden aufgelistet. Sortieren, suchen oder filtern Sie, um die übrigen zu erreichen.</value>
+  </data>
   <data name="GridSearching" xml:space="preserve">
     <value>Suche läuft…</value>
   </data>

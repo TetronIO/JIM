@@ -129,6 +129,25 @@ public class ObjectChangeDetailTests : JimComponentTestContext
         }
     }
 
+    /// <summary>With nothing but large attributes to show, the panel has no attribute table to head with column names.</summary>
+    [Test]
+    public void ObjectChangeDetail_OnlyLargeAttributes_ListsEachInItsOwnTableWithNoEmptyAttributeTable()
+    {
+        var members = Attribute("Static Members", Enumerable.Range(0, 10).Select(i => (ValueChangeType.Remove, $"Member {i}")).ToArray());
+        members.AttributePlurality = JIM.Models.Core.AttributePlurality.MultiValued;
+        members.ValueChangeTotal = 1_266;
+
+        var cut = Render<ObjectChangeDetail>(p => p
+            .Add(c => c.Result, Result(ObjectChangeType.AttributeFlow, deleted: false, members))
+            .Add(c => c.ValueReader, new RecordingReader()));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(cut.FindAll(".jim-object-change-detail-table"), Is.Empty);
+            Assert.That(cut.FindAll("[data-testid=capped-attribute]"), Has.Count.EqualTo(1));
+        }
+    }
+
     private sealed class RecordingReader : JIM.Web.Models.IChangeHistoryValueReader
     {
         public List<JIM.Models.Utility.ChangeValueRowQuery> Queries { get; } = [];

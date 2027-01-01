@@ -3253,8 +3253,9 @@ html[lang] .jim-schema-change-table td {
     color: var(--mud-palette-text-disabled);
 }
 
-/* Log detail slide-out panel */
-.jim-log-panel {
+/* Log and object change detail slide-out panels */
+.jim-log-panel,
+.jim-object-change-panel {
     position: fixed;
     top: var(--jim-status-bar-height);
     right: 0;
@@ -3262,14 +3263,16 @@ html[lang] .jim-schema-change-table td {
     max-width: 90vw;
     height: calc(100vh - var(--jim-status-bar-height));
     background: var(--mud-palette-surface);
-    box-shadow: -4px 0 20px rgba(0, 0, 0, 0.2);
     transform: translateX(100%);
     transition: transform 0.25s ease-in-out;
     z-index: 1300;
     overflow: hidden;
 }
 
-.jim-log-panel-open {
+.jim-log-panel-open,
+.jim-object-change-panel-open {
+    /* Only while open: closed, the panel is just off screen and its shadow would show down the page's edge. */
+    box-shadow: -4px 0 20px rgba(0, 0, 0, 0.2);
     transform: translateX(0);
 }
 
@@ -3383,7 +3386,6 @@ html[lang] [data-jim-compact="2"] .jim-initiator-chip .jim-object-chip {
     max-width: 90vw;
     height: calc(100vh - var(--jim-status-bar-height));
     background: var(--mud-palette-surface);
-    box-shadow: -4px 0 20px rgba(0, 0, 0, 0.2);
     transform: translateX(100%);
     transition: transform 0.25s ease-in-out;
     z-index: 1300;
@@ -3391,6 +3393,8 @@ html[lang] [data-jim-compact="2"] .jim-initiator-chip .jim-object-chip {
 }
 
 .jim-activity-panel-open {
+    /* Only while open: closed, the panel is just off screen and its shadow would show down the page's edge. */
+    box-shadow: -4px 0 20px rgba(0, 0, 0, 0.2);
     transform: translateX(0);
 }
 
@@ -7066,6 +7070,15 @@ html[lang] .jim-activity-table > .mud-table-container > table > tbody .jim-objec
     height: min(var(--jim-virtualised-list-reserved-height, 0px), var(--jim-virtualised-list-max-height, min(480px, 60vh)));
 }
 
+/* The note under a list longer than a browser can lay out: a caption gap below the list, in a section stack or not. */
+html[lang] .jim-virtualised-list-limit {
+    margin-top: var(--jim-space-caption) !important;
+}
+
+html[lang] .jim-section-stack > .jim-virtualised-list-limit {
+    margin-top: calc(var(--jim-space-caption) - var(--jim-space-section)) !important;
+}
+
 .jim-virtualised-list-placeholder-toolbar {
     height: 64px;
     border-bottom: 1px solid var(--mud-palette-table-lines);
@@ -8387,12 +8400,6 @@ html[lang] .mud-table tbody tr.jim-row-selected > td:first-child {
     margin-right: 8px;
 }
 
-/* The side panel sits below the app bar, like the navigation drawer, and scrolls its own content. */
-.jim-object-change-drawer.mud-drawer {
-    top: var(--mud-appbar-height);
-    height: calc(100% - var(--mud-appbar-height));
-}
-
 .jim-object-change-detail {
     display: flex;
     flex-direction: column;
@@ -8401,6 +8408,22 @@ html[lang] .mud-table tbody tr.jim-row-selected > td:first-child {
     height: 100%;
     overflow-y: auto;
     outline: none;
+}
+
+/* The panel scrolls, so its blocks keep their own height rather than being squeezed to fit it. */
+.jim-object-change-detail > * {
+    flex: none;
+}
+
+/* A large attribute's name sits a caption gap above its own table of values. */
+.jim-object-change-detail-values {
+    display: flex;
+    flex-direction: column;
+    gap: var(--jim-space-caption);
+}
+
+html[lang] .jim-object-change-detail-values .jim-virtualised-list > * {
+    margin-block: 0 !important;
 }
 
 .jim-object-change-detail-fields {

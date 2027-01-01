@@ -89,15 +89,17 @@
 </MudPaper>
 
 @* ─── Change detail ─── *@
-@* A temporary drawer without an overlay: the list stays usable beside it, and another row swaps what it shows. *@
-<MudDrawer Open="@(_selected != null)" OpenChanged="@(open => { if (!open) CloseDetail(); })" Anchor="Anchor.End"
-           Variant="DrawerVariant.Temporary" Overlay="false" Width="560px" Elevation="4" Class="jim-object-change-drawer">
+@* The slide-in detail panel the Operations and Logs pages use (engineering/DESIGN.md > Slide-in detail panel). Inert
+   while closed: it is only moved off screen, so its links would otherwise still take keyboard focus. *@
+<MudOverlay @bind-Visible="_panelOpen" DarkBackground="true" AutoClose="true" ZIndex="1250" />
+<div class="jim-object-change-panel @(_panelOpen ? "jim-object-change-panel-open" : "")" inert="@(!_panelOpen)">
     @if (_selected is { } selected)
     {
-        <ObjectChangeDetail Result="@selected" OnClose="CloseDetail"
+        @* Keyed on the opening, so each one starts afresh at the top with focus in the panel, the same change included. *@
+        <ObjectChangeDetail @key="_opening" Result="@selected" OnClose="CloseDetail"
                             ValueReader="@(new MvoChangeHistoryValueReader(JimFactory, selected.MetaverseObjectId ?? Guid.Empty, selected.MetaverseObjectDeleted ? null : selected.MetaverseObjectTypePluralName))" />
     }
-</MudDrawer>
+</div>
 
 @if (_searchError != null)
 {
@@ -261,6 +263,8 @@
     private List<MetaverseAttribute> _attributes = [];
     private string? _searchError;
     private MetaverseObjectChangeSearchResult? _selected;
+    private bool _panelOpen;
+    private int _opening;
 
     private DateRange? DateRange => _state.From.HasValue || _state.To.HasValue ? new DateRange(_state.From, _state.To) : null;
 
@@ -309,7 +313,7 @@
         result.MetaverseObjectDeletedAt is { } deletedAt ? string.Format(System.Globalization.CultureInfo.CurrentCulture, ActivityText.ActivityObjectChangesDeleted, deletedAt.ToRelativeTime()) : null;
 
     private string? RowClass(MetaverseObjectChangeSearchResult result, int _) =>
-        _selected?.Change.Id == result.Change.Id ? "jim-row-selected" : null;
+        _panelOpen && _selected?.Change.Id == result.Change.Id ? "jim-row-selected" : null;
 
     private string ValueHint(ObjectChangeConditionRow condition)
     {
@@ -332,11 +336,14 @@
     private void HandleRowClicked(MetaverseObjectChangeSearchResult result)
     {
         _selected = result;
+        _opening++;
+        _panelOpen = true;
     }
 
     private void CloseDetail()
     {
-        _selected = null;
+        // The change stays rendered while the panel slides away, as the other slide-in panels do.
+        _panelOpen = false;
     }
 
     private void AddCondition()

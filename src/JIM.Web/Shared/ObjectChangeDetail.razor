@@ -50,41 +50,28 @@
     @if (IsDeletion)
     {
         <MudText Typo="Typo.subtitle2" data-testid="final-values">@ActivityText.ActivityObjectChangesFinalValues</MudText>
-        <MudSimpleTable Dense="true" Outlined="true" Class="jim-object-change-detail-table">
-            <thead>
-                <tr><th>@ActivityText.ActivityColumnAttribute</th><th>@ActivityText.ActivityColumnValue</th></tr>
-            </thead>
-            <tbody>
-                @foreach (var change in _displayChanges)
-                {
-                    <tr data-testid="attribute-row">
-                        <td class="mud-text-secondary">@change.AttributeName</td>
-                        <td><ChangeValueCell Change="@change" FinalValue="true" /></td>
-                    </tr>
-                }
-                @foreach (var (attributeName, total) in _cappedAttributes)
-                {
-                    @* Too many values to list here (#2498): the attribute's own scrolling table reads them all. *@
-                    <tr data-testid="capped-attribute-row">
-                        <td class="mud-text-secondary">@attributeName</td>
-                        <td>@RenderCappedValues(attributeName, total)</td>
-                    </tr>
-                }
-            </tbody>
-        </MudSimpleTable>
     }
-    else
+
+    @* Left out when every attribute has a table of its own below, rather than drawn as column names over nothing. *@
+    @if (_displayChanges.Count > 0 || _cappedAttributes.Count == 0)
     {
         <MudSimpleTable Dense="true" Outlined="true" Class="jim-object-change-detail-table">
             <thead>
-                <tr><th>@ActivityText.ActivityColumnAttribute</th><th>@ActivityText.ActivityColumnChange</th><th>@ActivityText.ActivityColumnValue</th></tr>
+                <tr>
+                    <th>@ActivityText.ActivityColumnAttribute</th>
+                    @if (!IsDeletion)
+                    {
+                        <th>@ActivityText.ActivityColumnChange</th>
+                    }
+                    <th>@ActivityText.ActivityColumnValue</th>
+                </tr>
             </thead>
             <tbody>
                 @foreach (var change in _displayChanges)
                 {
                     <tr data-testid="attribute-row">
                         <td>
-                            @if (!string.IsNullOrEmpty(change.AttributeInspectHref))
+                            @if (!IsDeletion && !string.IsNullOrEmpty(change.AttributeInspectHref))
                             {
                                 <MudLink Href="@change.AttributeInspectHref">@change.AttributeName</MudLink>
                             }
@@ -93,20 +80,25 @@
                                 <span class="mud-text-secondary">@change.AttributeName</span>
                             }
                         </td>
-                        <td class="mud-text-secondary">@change.DisplayChangeType</td>
-                        <td><ChangeValueCell Change="@change" /></td>
-                    </tr>
-                }
-                @foreach (var (attributeName, total) in _cappedAttributes)
-                {
-                    @* Too many values to list here (#2498): the attribute's own scrolling table reads them all. *@
-                    <tr data-testid="capped-attribute-row">
-                        <td class="mud-text-secondary">@attributeName</td>
-                        <td colspan="2">@RenderCappedValues(attributeName, total)</td>
+                        @if (!IsDeletion)
+                        {
+                            <td class="mud-text-secondary">@change.DisplayChangeType</td>
+                        }
+                        <td><ChangeValueCell Change="@change" FinalValue="@IsDeletion" /></td>
                     </tr>
                 }
             </tbody>
         </MudSimpleTable>
+    }
+
+    @* Too many values to list above (#2498): the attribute's own scrolling table reads them all. It takes the panel's
+       full width under the attribute's name; inside a cell of the table above there was no room for its columns. *@
+    @foreach (var (attributeName, total) in _cappedAttributes)
+    {
+        <section class="jim-object-change-detail-values" data-testid="capped-attribute">
+            <MudText Typo="Typo.subtitle2">@attributeName</MudText>
+            @RenderCappedValues(attributeName, total)
+        </section>
     }
 
     @if (ObjectHref is { } objectHref)
@@ -188,7 +180,7 @@
         _renderedChangeId = Result.Change.Id;
         try
         {
-            await _root.FocusAsync();
+            await _root.FocusAsync(preventScroll: true);
         }
         catch (InvalidOperationException)
         {
