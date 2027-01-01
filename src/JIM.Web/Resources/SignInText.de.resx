@@ -39,6 +39,12 @@
   <data name="ProblemMissingClaimFix" xml:space="preserve">
     <value>Legen Sie {0} auf einen Claim fest, den der Identitätsanbieter für alle ausstellt, oder lassen Sie ihn „{1}“ ausstellen.</value>
   </data>
+  <data name="ProblemUserNotUniqueDescription" xml:space="preserve">
+    <value>JIM konnte nicht feststellen, wer sich angemeldet hat, da mehrere Benutzer denselben Wert für „{0}“ haben.</value>
+  </data>
+  <data name="ProblemUserNotUniqueFix" xml:space="preserve">
+    <value>Stellen Sie sicher, dass nur ein Benutzer den Wert dieser Person für „{0}“ hat. Das Protokoll von jim.web nennt die Benutzer, die ihn gemeinsam haben.</value>
+  </data>
   <data name="ProblemEntraVersion1Fix" xml:space="preserve">
     <value>Microsoft Entra ID hat ein Zugriffstoken der Version 1 ausgestellt. Legen Sie requestedAccessTokenVersion im Manifest der App-Registrierung auf 2 fest (Register-JIMIdentityProvider -Provider EntraId erledigt das), damit die Token die Client-ID als Zielgruppe tragen und vom Aussteller der Version 2 des Mandanten stammen, was JIM akzeptiert.</value>
   </data>

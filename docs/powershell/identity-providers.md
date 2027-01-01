@@ -178,7 +178,7 @@ JIM cannot sign anyone in after the secret is replaced until `JIM_SSO_SECRET` ho
 
 Shows the sign-in problems JIM has met, and the redirect URIs it sends the identity provider.
 
-When a value JIM is configured with does not match what the identity provider sends, such as an access token's audience or a client secret, JIM records the setting involved, the value it expected and the value it received. `Get-JIMSignInDiagnostic` lists each problem met since JIM started, the one seen most recently first, with where to fix it. None holds a token, a secret or a claim's value, and an access token is listed only when the identity provider signed it. [Troubleshooting](../administration/troubleshooting.md#a-setting-stopped-sign-in) explains each setting.
+When a value JIM is configured with does not match what the identity provider sends, such as an access token's audience or a client secret, JIM records the setting involved, the value it expected and the value it received. `Get-JIMSignInDiagnostic` lists each problem met since JIM started, the one seen most recently first, with where to fix it. None holds a token, a secret or a claim's value, and an access token is listed only when the identity provider signed it. [Troubleshooting Sign-in](../administration/troubleshooting-sign-in.md#a-setting-stopped-sign-in) explains each setting.
 
 It also shows the redirect URIs JIM sends the identity provider when reached at the address you connected to, to compare with those registered for the portal's client. A redirect URI the identity provider does not have stops sign-in on its own error page, which JIM never sees.
 

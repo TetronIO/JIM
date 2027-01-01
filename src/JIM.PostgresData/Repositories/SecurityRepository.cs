@@ -6,10 +6,18 @@ using JIM.Models.Core;
 using JIM.Models.Security;
 using JIM.Models.Security.DTOs;
 using Microsoft.EntityFrameworkCore;
+using Serilog;
+using System.Data.Common;
 namespace JIM.PostgresData.Repositories;
 
 public class SecurityRepository : ISecurityRepository
 {
+    /// <summary>
+    /// The PostgreSQL advisory lock the initial administrator is created under. Its value is arbitrary, but every JIM
+    /// instance must use the same one, and nothing else in JIM may.
+    /// </summary>
+    private const long InitialAdministratorLockKey = 3447_0001;
+
     private PostgresDataRepository Repository { get; }
 
     internal SecurityRepository(PostgresDataRepository dataRepository)
@@ -84,6 +92,47 @@ public class SecurityRepository : ISecurityRepository
 
         dbRole.StaticMembers.Add(dbObject);
         await Repository.Database.SaveChangesAsync();
+    }
+
+    public async Task<IAsyncDisposable> AcquireInitialAdministratorLockAsync()
+    {
+        // A session lock rather than a transaction's: creating the administrator records Activities that must survive a
+        // failure, so it cannot all be one transaction. The session holds it only while the connection stays open, so
+        // the connection is kept open until the lock is released.
+        var database = Repository.Database.Database;
+        await database.OpenConnectionAsync();
+        try
+        {
+            await database.ExecuteSqlAsync($"SELECT pg_advisory_lock({InitialAdministratorLockKey})");
+        }
+        catch
+        {
+            await database.CloseConnectionAsync();
+            throw;
+        }
+
+        return new InitialAdministratorLock(Repository.Database);
+    }
+
+    private sealed class InitialAdministratorLock(JimDbContext context) : IAsyncDisposable
+    {
+        public async ValueTask DisposeAsync()
+        {
+            try
+            {
+                await context.Database.ExecuteSqlAsync($"SELECT pg_advisory_unlock({InitialAdministratorLockKey})");
+            }
+            catch (DbException ex)
+            {
+                // The connection was lost, and PostgreSQL releases a lost session's locks itself. Throwing here would
+                // hide whatever failed while the lock was held.
+                Log.Warning(ex, "SecurityRepository: Could not release the initial administrator lock.");
+            }
+            finally
+            {
+                await context.Database.CloseConnectionAsync();
+            }
+        }
     }
 
     public async Task AddObjectToRoleByIdAsync(Guid objectId, int roleId)

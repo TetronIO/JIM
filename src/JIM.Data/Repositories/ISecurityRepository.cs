@@ -31,6 +31,14 @@ public interface ISecurityRepository
 
     public Task AddObjectToRoleAsync(Guid userId, string roleName);
 
+    /// <summary>
+    /// Waits for, then holds, the lock the initial administrator is created and given its role under, so two sign-ins at
+    /// once do each only once (#3447). Every JIM instance using the database shares it. Look again for the User once it
+    /// is held: another sign-in may have created it meanwhile.
+    /// </summary>
+    /// <returns>The lock, released when disposed.</returns>
+    public Task<IAsyncDisposable> AcquireInitialAdministratorLockAsync();
+
     public Task AddObjectToRoleByIdAsync(Guid objectId, int roleId);
 
     public Task RemoveObjectFromRoleAsync(Guid objectId, int roleId);

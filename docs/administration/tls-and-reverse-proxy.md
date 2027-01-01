@@ -43,7 +43,7 @@ footer: "Trusted proxies is the setting `JIM_TRUSTED_PROXIES`; JIM accepts TLS 1
 ```
 
 !!! warning "Browsers on other machines must use HTTPS"
-    JIM's sign-in cookies are HTTPS-only in a production deployment, and browsers discard HTTPS-only cookies sent over plain HTTP to any address other than `localhost`. Over plain HTTP from another machine, sign-in never completes: JIM stops it on a **Sign-in could not complete** page rather than send the browser back to your identity provider again (see [Troubleshooting](troubleshooting.md#sign-in-loops-between-jim-and-the-identity-provider)).
+    JIM's sign-in cookies are HTTPS-only in a production deployment, and browsers discard HTTPS-only cookies sent over plain HTTP to any address other than `localhost`. Over plain HTTP from another machine, sign-in never completes: JIM stops it on a **Sign-in could not complete** page rather than send the browser back to your identity provider again (see [Troubleshooting Sign-in](troubleshooting-sign-in.md#sign-in-loops-between-jim-and-the-identity-provider)).
 
 ## :material-certificate-outline: The Certificate
 

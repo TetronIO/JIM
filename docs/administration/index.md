@@ -149,7 +149,13 @@ edges:
 
     ---
 
-    An installation that will not start, serve HTTPS or let you sign in, by the message it shows, with its cause and fix.
+    An installation that will not start or serve HTTPS, by the message it shows, with its cause and fix.
+
+-   **[Troubleshooting Sign-in](troubleshooting-sign-in.md)**
+
+    ---
+
+    A portal, script or PowerShell session that cannot sign in, by the page or message it shows, with its cause and fix.
 
 -   **[Troubleshooting Synchronisation](troubleshooting-synchronisation.md)**
 

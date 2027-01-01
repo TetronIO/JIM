@@ -47,6 +47,14 @@
     <value>Set {0} to a claim the identity provider issues for everyone, or have it issue '{1}'.</value>
     <comment>{0} is the name of a JIM setting; {1} is a claim type.</comment>
   </data>
+  <data name="ProblemUserNotUniqueDescription" xml:space="preserve">
+    <value>JIM could not tell who signed in, because more than one User has the same '{0}'.</value>
+    <comment>{0} is the name of a Metaverse Attribute, for example 'Subject Identifier'.</comment>
+  </data>
+  <data name="ProblemUserNotUniqueFix" xml:space="preserve">
+    <value>Make sure only one User has this person's '{0}'. The jim.web log names the Users that share it.</value>
+    <comment>{0} is the name of a Metaverse Attribute.</comment>
+  </data>
   <data name="ProblemEntraVersion1Fix" xml:space="preserve">
     <value>Microsoft Entra ID issued a version 1 access token. Set requestedAccessTokenVersion to 2 in the app registration's manifest (Register-JIMIdentityProvider -Provider EntraId does), so its tokens carry the client ID as their audience and come from the tenant's version 2 issuer, which is what JIM accepts.</value>
     <comment>requestedAccessTokenVersion and the cmdlet are code; never translate them.</comment>

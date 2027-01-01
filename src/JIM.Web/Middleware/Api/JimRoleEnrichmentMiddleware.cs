@@ -4,6 +4,7 @@
 using System.Security.Claims;
 using JIM.Application;
 using JIM.Models.Core;
+using JIM.Models.Exceptions;
 using Serilog;
 
 namespace JIM.Web.Middleware.Api;
@@ -105,6 +106,11 @@ public class JimRoleEnrichmentMiddleware(RequestDelegate next)
 
             Log.Debug("JimRoleEnrichmentMiddleware: Enriched user with {RoleCount} roles: {Roles}",
                 userRoles.Count(), string.Join(", ", userRoles.Select(r => r.Name)));
+        }
+        catch (MetaverseObjectNotUniqueException ex)
+        {
+            // Two Users have this person's identifier (#3447): a known problem sign-in explains, not a fault.
+            Log.Warning("JimRoleEnrichmentMiddleware: Cannot tell which User is calling. {Reason}", ex.Message);
         }
         catch (Exception ex)
         {
