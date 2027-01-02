@@ -1,6 +1,6 @@
 # JIM SQL Connector: PostgreSQL, MySQL and MariaDB
 
-- **Status:** Doing (Phase 1 underway; the four decisions below were approved on 2027-01-02)
+- **Status:** Doing (Phases 1 and 2 complete; Phase 3 needs the 500,000-row import on PostgreSQL and an Oracle matrix run; the four decisions below were approved on 2027-01-02)
 - **Issue:** [#1452](https://github.com/TetronIO/JIM/issues/1452)
 - **PRD:** [PRD_SQL_DATABASE_CONNECTOR.md](../../prd/done/PRD_SQL_DATABASE_CONNECTOR.md) (requirement 4, Priority 2 providers)
 - **Builds on:** [SQL_DATABASE_CONNECTOR.md](../done/SQL_DATABASE_CONNECTOR.md)
@@ -103,7 +103,7 @@ Test-driven throughout. Phases 1 to 3 are one pull request; 4 and 5 a second.
 
 - Scenario 016 gains `-Provider Postgres`: seeding, setup, helpers, runner, lanes, `Wait-SystemsReady.ps1`, preserved volumes. `Both` keeps its meaning; add `All`.
 - The seeded account defaults to a time zone other than UTC, so every row runs against one. A read-only account, an `enum` column and a `char(n)` key are covered by `PostgresProviderDatabaseTests` instead of new matrix rows: that tier runs on every pull request, and no scenario does.
-- Full matrix and the 500,000-row import.
+- Full matrix and the 500,000-row import. The default tier passes (17 of 17). The import is outstanding: it needs more memory than the 15 GiB cloud sandbox has. Measured there on PostgreSQL 16 alone, at 500,000 rows: a page deep in the table takes 0.3 ms, and a composite key 0.5 ms with the row comparison against 117 ms written out.
 - Docs: connector page, security (grants), both delta import guides, values in use, examples, troubleshooting, cryptography, case sensitivity, roadmap, connector index, AI assistant context, changelog.
 
 ### Phase 4: MySQL and MariaDB providers
