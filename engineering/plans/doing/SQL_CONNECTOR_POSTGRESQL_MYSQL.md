@@ -1,9 +1,9 @@
 # JIM SQL Connector: PostgreSQL, MySQL and MariaDB
 
-- **Status:** Planned (design reassessed 2027-01-02; awaiting approval of the decisions below)
+- **Status:** Doing (Phase 1 underway; the four decisions below were approved on 2027-01-02)
 - **Issue:** [#1452](https://github.com/TetronIO/JIM/issues/1452)
-- **PRD:** [PRD_SQL_DATABASE_CONNECTOR.md](../prd/done/PRD_SQL_DATABASE_CONNECTOR.md) (requirement 4, Priority 2 providers)
-- **Builds on:** [SQL_DATABASE_CONNECTOR.md](done/SQL_DATABASE_CONNECTOR.md)
+- **PRD:** [PRD_SQL_DATABASE_CONNECTOR.md](../../prd/done/PRD_SQL_DATABASE_CONNECTOR.md) (requirement 4, Priority 2 providers)
+- **Builds on:** [SQL_DATABASE_CONNECTOR.md](../done/SQL_DATABASE_CONNECTOR.md)
 
 ## Overview
 
@@ -55,13 +55,17 @@ Pinning the server's own certificate, which is how SQL Server works, was refused
 
 Add `RequiredWhenValues` (a list) beside `RequiredWhenValue`. It is additive and needs a migration, the validator, connector seeding and sync, configuration snapshots, the REST DTO, PowerShell output, and API docs.
 
+### Existing installations would never be offered a new Database Type
+
+Connector seeding writes a drop-down's options when it first adds the setting and never updates them, so an upgraded installation would keep showing only Microsoft SQL Server and Oracle Database. Found when implementation started; fixed in Phase 1.
+
 ### Smaller corrections to the issue
 
 - The compose service is `postgres-test` (container `postgres-target`), and there is **no MariaDB container**.
 - `mysql:8` now resolves to 8.4.
 - The issue does not mention: the uniqueness probe and rejection classifier (#1941), the export refusal classifier (#2118), date resolution (#2153), the catalogue browser, portal localisation (French and German), and the cryptography page's FIPS and per-connection tables.
 
-## Decisions for approval
+## Decisions (approved 2027-01-02)
 
 1. **Dependencies** (Third-Party Dependency Governance).
 
@@ -70,7 +74,7 @@ Add `RequiredWhenValues` (a list) beside `RequiredWhenValue`. It is additive and
    | `Npgsql` | 10.0.4 | PostgreSQL | Npgsql team | Already shipped in JIM through the EF Core provider, so nothing new reaches customers. Version stays in step with `JIM.PostgresData` |
    | `MySqlConnector` | 3.1.1 | MIT | Bradley Grainger | New to JIM. Only adds `Microsoft.Extensions.Logging.Abstractions`. Covers MySQL and MariaDB |
 
-   MySqlConnector must be **3.1.1 or later**. Per its version history, 3.1.0 and 3.1.1 (2026-12-31) fixed four advisories, including forged, expired and (on Windows) wrong-host certificates being accepted with `SslCa`, and an authentication relay. 3.1.1 was two days old at assessment. The maintainer is one person, which is the main supply-chain reservation. Alternatives, including Oracle's `MySql.Data`, have not been compared. GitHub's advisory database could not be queried from the assessment session, so check both packages there before adding them.
+   MySqlConnector must be **3.1.1 or later**. Per its version history, 3.1.0 and 3.1.1 (2026-12-31) fixed four advisories, including forged, expired and (on Windows) wrong-host certificates being accepted with `SslCa`, and an authentication relay. 3.1.1 was two days old at assessment. The maintainer is one person, which is the main supply-chain reservation. Alternatives, including Oracle's `MySql.Data`, have not been compared. NuGet's vulnerability data (sourced from GitHub's advisory database) was checked on 2027-01-02: no advisory covers either version. Npgsql's only one affects versions before 8.0.3, and MySqlConnector's only one affects versions before 2.6.1, so the four certificate fixes above are not listed there.
 
 2. **MariaDB is its own Database Type**, not "MySQL / MariaDB". Recommended: they differ on generated keys, catalogue visibility and JSON and UUID types, and a customer should see exactly what is tested. The MariaDB provider derives from the MySQL one. Cost: a fifth engine in the matrix.
 
@@ -84,6 +88,7 @@ Test-driven throughout. Phases 1 to 3 are one pull request; 4 and 5 a second.
 
 ### Phase 1: Groundwork
 
+- Keep drop-down options in step with the Connector on upgrade.
 - `RequiredWhenValues` across the model, migration, validator, seeding, snapshots, REST, PowerShell and docs.
 - Tie the PostgreSQL classifier rows to PostgreSQL.
 - Pass the column's type to import's date handling, and the CLR type to statement discovery. No behaviour change for SQL Server or Oracle.
