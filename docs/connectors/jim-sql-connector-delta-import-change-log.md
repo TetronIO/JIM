@@ -69,6 +69,15 @@ CREATE TABLE HR.IDM_CHANGE_LOG (
 );
 ```
 
+```sql title="PostgreSQL"
+CREATE TABLE hr.idm_change_log (
+    change_id    bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    employee_id  integer      NOT NULL,
+    change_type  char(1)      NOT NULL,    -- I, U or D
+    changed_at   timestamptz  NOT NULL DEFAULT clock_timestamp()
+);
+```
+
 The primary key on the sequence column doubles as the index JIM's `WHERE CHANGE_ID > :watermark ORDER BY CHANGE_ID` reads through, so no further index is needed for JIM's own query.
 
 !!! tip "An audit table you already have"
@@ -142,6 +151,41 @@ END;
 /
 ```
 
+```sql title="PostgreSQL"
+CREATE FUNCTION hr.log_employee_change() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = hr AS $$
+BEGIN
+    IF TG_OP = 'DELETE' THEN
+        INSERT INTO hr.idm_change_log (employee_id, change_type) VALUES (OLD.employee_id, 'D');
+    ELSE
+        INSERT INTO hr.idm_change_log (employee_id, change_type)
+        VALUES (NEW.employee_id, CASE TG_OP WHEN 'INSERT' THEN 'I' ELSE 'U' END);
+    END IF;
+    RETURN NULL;
+END;
+$$;
+
+CREATE TRIGGER employees_idm_change_log
+AFTER INSERT OR UPDATE OR DELETE ON hr.employees
+FOR EACH ROW EXECUTE FUNCTION hr.log_employee_change();
+
+-- A related table's change is a change to its parent.
+CREATE FUNCTION hr.log_employee_phone_change() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = hr AS $$
+BEGIN
+    INSERT INTO hr.idm_change_log (employee_id, change_type)
+    VALUES (CASE TG_OP WHEN 'DELETE' THEN OLD.employee_id ELSE NEW.employee_id END, 'U');
+    RETURN NULL;
+END;
+$$;
+
+CREATE TRIGGER employee_phones_idm_change_log
+AFTER INSERT OR UPDATE OR DELETE ON hr.employee_phones
+FOR EACH ROW EXECUTE FUNCTION hr.log_employee_phone_change();
+```
+
+On PostgreSQL, `SECURITY DEFINER` lets the trigger write to the change log whichever account made the change, so the application's account, and JIM's when it exports, need no grant to write to it.
+
 Where the Object Type reads from a **view**, put the triggers on the underlying table or tables, logging the anchor as the view exposes it.
 
 ## :material-book-open-outline: 3. Let JIM read it
@@ -154,6 +198,10 @@ GRANT SELECT ON HR.IDM_CHANGE_LOG TO jim_sync;
 
 ```sql title="Oracle Database"
 GRANT SELECT ON HR.IDM_CHANGE_LOG TO jim_sync;
+```
+
+```sql title="PostgreSQL"
+GRANT SELECT ON hr.idm_change_log TO jim_sync;
 ```
 
 ## :material-tune-variant: 4. Choose the mode
@@ -233,6 +281,10 @@ DELETE FROM HR.IDM_CHANGE_LOG WHERE CHANGED_AT < DATEADD(DAY, -30, SYSUTCDATETIM
 
 ```sql title="Oracle Database"
 DELETE FROM HR.IDM_CHANGE_LOG WHERE CHANGED_AT < SYSTIMESTAMP - INTERVAL '30' DAY;
+```
+
+```sql title="PostgreSQL"
+DELETE FROM hr.idm_change_log WHERE changed_at < now() - INTERVAL '30 days';
 ```
 
 ## :material-check-decagram-outline: Check it worked

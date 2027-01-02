@@ -70,7 +70,7 @@ hide:
 
     ---
 
-    LDAP, Microsoft Entra ID, File, SCIM 2.0 and SQL (Microsoft SQL Server, Oracle Database) connectors ship with JIM, with nothing extra to install, and every one synchronises through the same Metaverse.
+    LDAP, Microsoft Entra ID, File, SCIM 2.0 and SQL (Microsoft SQL Server, Oracle Database, PostgreSQL) connectors ship with JIM, with nothing extra to install, and every one synchronises through the same Metaverse.
 
 -   :material-sort:{ .lg .middle } **[Attribute Priority](concepts/attribute-priority.md)**
 

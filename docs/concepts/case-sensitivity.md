@@ -105,6 +105,7 @@ Where the Connected System's schema says so, JIM discovers it when it retrieves 
 | SCIM service providers | The schema declares the attribute `caseExact`; `id` and `externalId` always are |
 | Microsoft SQL Server | The column's collation is case-sensitive; a SELECT statement's columns have no collation to read and ignore case |
 | Oracle Database | The column's collation does not ignore case, which is Oracle's own default; a SELECT statement's columns are case-exact |
+| PostgreSQL | The column is not `citext` and its collation does not ignore case, which is every collation PostgreSQL ships; a SELECT statement's columns are case-exact |
 | Delimited files | Never discovered: a file says nothing about case |
 
 Only Text attributes carry the declaration. The Schema tab shows a **Case-exact** column wherever an Object Type has a case-exact attribute.

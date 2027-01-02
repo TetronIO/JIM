@@ -12,7 +12,7 @@ Each entry is titled by what you see on a run, an Activity or a connection test.
 ```jim-diagram
 archetype: decision
 title: Where a SQL Connected System usually goes wrong
-desc: "Work down four checks. Does the connection test pass? If it fails on the certificate (SQL Server), trust the certificate from the card the test shows. If it fails otherwise, check the host, port, database name, service name or SID, and password: the driver's message says which. If it passes, does the schema import see every table? If not, grant the account SELECT on the table, or correct its name or schema. If it does, are deleted rows still in JIM after a Delta Import? If so, Watermark Column mode cannot see deletions: use a change-log table or schedule a Full Import. If not, does an export report that no row was written? If so, check the table's triggers and the account's grants. If not, collect the Activity, the worker's log and the Object Types document, and ask for help."
+desc: "Work down four checks. Does the connection test pass? If it fails on the certificate (SQL Server or PostgreSQL), trust the certificate from the card the test shows. If it fails otherwise, check the host, port, database name, service name or SID, and password: the driver's message says which. If it passes, does the schema import see every table? If not, grant the account SELECT on the table, or correct its name or schema. If it does, are deleted rows still in JIM after a Delta Import? If so, Watermark Column mode cannot see deletions: use a change-log table or schedule a Full Import. If not, does an export report that no row was written? If so, check the table's triggers and the account's grants. If not, collect the Activity, the worker's log and the Object Types document, and ask for help."
 questions:
   - { id: connect, label: "Connection test passes?" }
   - { id: schema, label: "Schema import sees every table?" }
@@ -43,13 +43,19 @@ The database driver's own message follows. A wrong host or blocked port times ou
 
 On Oracle with Native Network Encryption, `ORA-12660` (encryption or crypto-checksumming parameters incompatible) or `ORA-12650` (no common encryption or data integrity algorithm) means the server will not encrypt the way JIM requires. Check its `sqlnet.ora` against [What an Oracle server needs for Native Network Encryption](jim-sql-connector-security.md#what-an-oracle-server-needs-for-native-network-encryption). The driver reports both as `ORA-50201` ("failed to parse connect string"), which JIM shows after the cause; it does not mean the host or service name is wrong.
 
-## :material-certificate-outline: The connection test fails on the certificate (SQL Server)
+On PostgreSQL, `28000` with "no pg_hba.conf entry" means the server's `pg_hba.conf` does not allow this account to reach this database from the JIM host, or allows it only with encryption on or off.
+
+## :material-clock-remove-outline: "The PostgreSQL session is in time zone ... although JIM asked for UTC"
+
+Something between JIM and the server, usually a connection pooler, dropped the time zone JIM asks for as it connects. JIM refuses the connection because a Delta Import could otherwise compare dates in the wrong zone and miss changes. Have the pooler pass the `TimeZone` setting through, or connect JIM to the server directly.
+
+## :material-certificate-outline: The connection test fails on the certificate (SQL Server, PostgreSQL)
 
 See [When the connection test fails on the certificate](jim-sql-connector-security.md#when-the-connection-test-fails-on-the-certificate).
 
 ## :material-eye-off-outline: "Object Type 'X' reads from HR.TABLE, which this database account cannot see"
 
-The name or schema is wrong, or the account has not been granted `SELECT` on it. On Oracle, grants are per table; see [Database account permissions](jim-sql-connector-security.md#database-account-permissions).
+The name or schema is wrong, or the account has not been granted `SELECT` on it. On Oracle, grants are per table, and on PostgreSQL the account also needs `USAGE` on the schema; PostgreSQL holds a name created without quotes in lower case, so write it that way. See [Database account permissions](jim-sql-connector-security.md#database-account-permissions).
 
 ## :material-table-multiple: "Object Type 'X' names 'TABLE', which exists in more than one schema"
 
@@ -62,6 +68,10 @@ Check the import's warnings: a column whose type JIM cannot synchronise is named
 ## :material-numeric: "The value has a fractional part, and this attribute's data type is Number"
 
 The column holds fractional values but the attribute's type is a whole number, usually because the type was changed on the Schema tab. Change it to Decimal, or correct the source data.
+
+## :material-infinity: A PostgreSQL date or number is reported as having no equivalent
+
+The column holds `infinity` or `-infinity` (a date) or `NaN` (a number), which JIM cannot hold. It reports the value against that object rather than importing an invented one, and leaves the attribute as it was. Where `infinity` means "no end date", read the table through a view that turns it into `NULL`.
 
 ## :material-import: A Delta Import ran as a Full Import
 

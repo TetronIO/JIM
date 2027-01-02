@@ -4,9 +4,9 @@
 >
 > **Repository**: https://github.com/TetronIO/JIM
 >
-> **Document Version**: 2.8
+> **Document Version**: 2.9
 >
-> **Last Updated**: 2026-12-27
+> **Last Updated**: 2027-01-02
 >
 > **Note**: This is a snapshot. For current implementation details, check the repository or ask the user to provide updated code/docs.
 
@@ -198,13 +198,13 @@ Grace periods allow time before actual deletion (e.g., 30 days).
 | **File (CSV/Text)** | ✓ | ✓ | Configurable delimiters, multi-valued columns split by the Multi-Value Delimiter, auto-confirm export |
 | **SCIM 2.0 Client** | ✓ | ✓ | Any RFC 7643/7644 service provider; last-modified delta import, optional bulk operations, rate-limit aware |
 | **SCIM 2.0 Service Provider** (Preview) | ✓ | | Identity providers push Users and Groups to JIM's own SCIM endpoint with a key scoped to one Connected System; JIM keeps what arrives in a SCIM store and imports it on a Schedule (full and delta import), journalling every request |
-| **SQL** | ✓ | ✓ | Microsoft SQL Server and Oracle Database through managed ADO.NET drivers; one Connected System per database with an Object Types document naming tables/views, anchors, references and related tables; keyset-paged full import; delta import from a change-log table or a watermark column; transactional export with generated-key capture; auto-confirm export |
+| **SQL** | ✓ | ✓ | Microsoft SQL Server, Oracle Database and PostgreSQL through managed ADO.NET drivers; one Connected System per database with an Object Types document naming tables/views, anchors, references and related tables; keyset-paged full import; delta import from a change-log table or a watermark column; transactional export with generated-key capture; auto-confirm export |
 
 ### Planned Connectors
 
 | Connector | Notes |
 |-----------|-------|
-| **SQL: PostgreSQL and MySQL** | Further dialects of the same SQL Connector |
+| **SQL: MySQL and MariaDB** | Further dialects of the same SQL Connector |
 | **PowerShell** | Custom scripts |
 | **Web Services/REST** | OAuth2/API key auth |
 
@@ -387,7 +387,7 @@ New-JIMConnectedSystem -Name "AD" -ConnectorDefinitionId 1
 
 ### Core Platform (Complete)
 
-- ✅ Connector framework with LDAP (Active Directory, OpenLDAP, 389 Directory Server), Microsoft Entra ID, File, SQL (SQL Server, Oracle) and SCIM 2.0 Client connectors (import and export), and the SCIM 2.0 Service Provider Connector (import, Preview)
+- ✅ Connector framework with LDAP (Active Directory, OpenLDAP, 389 Directory Server), Microsoft Entra ID, File, SQL (SQL Server, Oracle, PostgreSQL) and SCIM 2.0 Client connectors (import and export), and the SCIM 2.0 Service Provider Connector (import, Preview)
 - ✅ Full inbound sync (join, project, Attribute Flow)
 - ✅ Full outbound sync (provisioning, export)
 - ✅ LDAP/AD export (create, update, delete, container creation)
@@ -476,7 +476,7 @@ New-JIMConnectedSystem -Name "AD" -ConnectorDefinitionId 1
 ### Recent Enhancements (v0.15.0)
 
 - ✅ **SCIM 2.0 Client Connector** (#545) - Any RFC 7643/7644 service provider; delta import, partial-update exports, optional bulk operations, rate-limit aware
-- ✅ **JIM SQL Connector** (#170) - Built-in Connector for SQL Server and Oracle: schema discovery, full and delta import, export
+- ✅ **JIM SQL Connector** (#170) - Built-in Connector for SQL Server, Oracle and PostgreSQL: schema discovery, full and delta import, export
 - ✅ **Initial Password Provisioning** (#1121) - Provisioned Connected System Objects receive a generated or static first password; retry, park and expiry states
 - ✅ **Password Synchronisation** (#1119, #1635) - A person's password change fans out to every Connected System they have an account in, through an encrypted queue with retry and cancel, delivered by the Password Delivery Service; one Set Password operation across portal, REST API and PowerShell; Require Secure Transport per Connected System
 - ✅ **Sync Preview** (#288, #1519) - Answers "what would synchronising this object do?" end to end, including the destructive cascade, without writing anything
@@ -575,7 +575,7 @@ Development follows sequenced milestones (see [GitHub Milestones](https://github
 |-----------|-------|
 | **v0.9-STABILISATION** | Configuration controls, identity fusing, lifecycle state management (JML triggers), sync engine refinement, architectural foundation for extensibility |
 | **v1.0-ILM-COMPLETE** | First production-ready release: robust Synchronisation Rules, lifecycle automation, scheduling, error handling, operational monitoring |
-| **v1.x-CONNECTORS** | Expanding connector coverage: Microsoft Entra ID Connector shipped (v1.1.0), SQL Connector shipped for SQL Server and Oracle (PostgreSQL and MySQL dialects next), SCIM 2.0 Client shipped, SCIM 2.0 Service Provider in Preview, HR systems, connector framework improvements |
+| **v1.x-CONNECTORS** | Expanding connector coverage: Microsoft Entra ID Connector shipped (v1.1.0), SQL Connector shipped for SQL Server, Oracle and PostgreSQL (MySQL and MariaDB dialects next), SCIM 2.0 Client shipped, SCIM 2.0 Service Provider in Preview, HR systems, connector framework improvements |
 | **v2.0-IGA-FOUNDATION** | Direct in-JIM management of MVOs (no longer dependent on Source-of-Record systems): Entitlement Management (group management + governance: reviews/attestation, delegated admin, dynamic & time-based memberships, self-service, approvals, etc.), Identity Lifecycle Management (user management, self-service for locally-managed attributes, lifecycle workflows), and fine-grained RBAC for custom permission models |
 
 ---

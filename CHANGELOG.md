@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- ✨ The JIM SQL Connector now synchronises with **PostgreSQL** databases, as a source, a target or both, with the same Full Import, Delta Import, Export and certificate trust as Microsoft SQL Server and Oracle Database. (#1452)
+
 ### Changed
 
 - 🔄 **Workloads** in the navigation menu now opens to **All Workloads**, matching **Users** and **Groups**.

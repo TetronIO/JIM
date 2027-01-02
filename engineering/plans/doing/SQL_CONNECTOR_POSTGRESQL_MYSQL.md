@@ -86,14 +86,14 @@ Connector seeding writes a drop-down's options when it first adds the setting an
 
 Test-driven throughout. Phases 1 to 3 are one pull request; 4 and 5 a second.
 
-### Phase 1: Groundwork
+### Phase 1: Groundwork ✅
 
 - Keep drop-down options in step with the Connector on upgrade.
 - `RequiredWhenValues` across the model, migration, validator, seeding, snapshots, REST, PowerShell and docs.
 - Tie the PostgreSQL classifier rows to PostgreSQL.
-- Pass the column's type to import's date handling, and the CLR type to statement discovery. No behaviour change for SQL Server or Oracle.
+- Moved to Phase 4, where MySQL first needs them: pass the column's type to import's date handling, and the CLR type to statement discovery. PostgreSQL reads each value in its own provider instead.
 
-### Phase 2: PostgreSQL provider
+### Phase 2: PostgreSQL provider ✅
 
 - `PostgresProvider`, type map, `pg_catalog` queries, `RETURNING` keys, UTC session, `Unknown` text binding, `DateOnly`, `infinity` and `NaN`.
 - Validation callback and handshake framing; a `RequiresPostgresTls` test tier like `RequiresSqlTls`.
@@ -102,12 +102,13 @@ Test-driven throughout. Phases 1 to 3 are one pull request; 4 and 5 a second.
 ### Phase 3: PostgreSQL proof and docs
 
 - Scenario 016 gains `-Provider Postgres`: seeding, setup, helpers, runner, lanes, `Wait-SystemsReady.ps1`, preserved volumes. `Both` keeps its meaning; add `All`.
-- New rows: a server default time zone other than UTC, a read-only account, an `enum` column, a `char(n)` key.
+- The seeded account defaults to a time zone other than UTC, so every row runs against one. A read-only account, an `enum` column and a `char(n)` key are covered by `PostgresProviderDatabaseTests` instead of new matrix rows: that tier runs on every pull request, and no scenario does.
 - Full matrix and the 500,000-row import.
 - Docs: connector page, security (grants), both delta import guides, values in use, examples, troubleshooting, cryptography, case sensitivity, roadmap, connector index, AI assistant context, changelog.
 
 ### Phase 4: MySQL and MariaDB providers
 
+- Pass the column's type to import's date handling, and the CLR type to statement discovery. No behaviour change for the databases already supported.
 - `MySqlProvider`, and `MariaDbProvider` deriving from it: strict mode, engine check, unsigned types, `+00:00` session, generated keys, error-number classification, `tinyint(1)` as Boolean.
 - Validation callback, handshake framing and a TLS test tier.
 

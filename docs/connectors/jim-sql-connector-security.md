@@ -12,9 +12,9 @@ What the [SQL Connector](jim-sql-connector.md)'s database account needs, how its
 ```jim-diagram
 archetype: comparison
 title: How each database's connection is protected
-desc: "A Microsoft SQL Server connection is encrypted with TLS by default, and fails rather than fall back to plain text. Its certificate is always validated, and a certificate from an authority JIM does not yet trust can be trusted from the card the failed connection test shows. It runs unencrypted only if Encrypt Connection is turned off. An Oracle Database connection uses Native Network Encryption by default (AES, with SHA-2 integrity checking), which needs no certificate. Over TCPS (TLS) instead, a certificate from an authority JIM does not yet trust can be trusted from the same card, by trusting the root of its chain. Its None setting sends data unencrypted, for a lab only. For both, the password is stored encrypted and never logged, and the account needs no db_owner, DBA or SELECT ANY TABLE."
+desc: "A Microsoft SQL Server or PostgreSQL connection is encrypted with TLS by default, and fails rather than fall back to plain text. Its certificate is always validated, and a certificate from an authority JIM does not yet trust can be trusted from the card the failed connection test shows. It runs unencrypted only if Encrypt Connection is turned off. An Oracle Database connection uses Native Network Encryption by default (AES, with SHA-2 integrity checking), which needs no certificate. Over TCPS (TLS) instead, a certificate from an authority JIM does not yet trust can be trusted from the same card, by trusting the root of its chain. Its None setting sends data unencrypted, for a lab only. For each, the password is stored encrypted and never logged, and the account needs no db_owner, DBA or SELECT ANY TABLE."
 columns:
-  - { label: Microsoft SQL Server }
+  - { label: "Microsoft SQL Server, PostgreSQL" }
   - { label: Oracle Database }
 rows:
   - label: By default
@@ -63,13 +63,26 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON HR.EMPLOYEES TO jim_sync;
 GRANT SELECT, INSERT, UPDATE, DELETE ON HR.EMPLOYEE_PHONES TO jim_sync;
 ```
 
+```sql title="PostgreSQL: an import-only account"
+CREATE ROLE jim_sync LOGIN PASSWORD '<a strong password>';
+GRANT USAGE ON SCHEMA hr TO jim_sync;
+GRANT SELECT ON ALL TABLES IN SCHEMA hr TO jim_sync;
+```
+
+```sql title="PostgreSQL: an account that also exports"
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA hr TO jim_sync;
+GRANT USAGE ON ALL SEQUENCES IN SCHEMA hr TO jim_sync;
+```
+
+On PostgreSQL, `ALL TABLES` covers the tables that exist when the grant runs; grant again after adding one. Inserting into a table with a `serial` key needs `USAGE` on its sequence, which an identity column does not.
+
 On Oracle, grant per object rather than `SELECT ANY TABLE`. The account then sees exactly what JIM should, and a schema import that reports a table "cannot be seen" means a grant is missing, not that something is wrong with JIM.
 
 ## :material-lock-outline: Encryption in transit
 
-- **SQL Server** connections are encrypted by default and fail rather than fall back to plain text. The server's certificate is always validated; JIM never accepts an unvalidated certificate.
+- **SQL Server** and **PostgreSQL** connections are encrypted by default and fail rather than fall back to plain text. The server's certificate is always validated; JIM never accepts an unvalidated certificate.
 - **Oracle** connections use Native Network Encryption by default (AES, with SHA-2 integrity checking), or TLS over a TCPS listener if you choose it. Choose **None** only in a lab.
-- Nothing needs installing on the JIM host for either database, and JIM connects only to the host you name, so the connector works unchanged in an air-gapped deployment.
+- Nothing needs installing on the JIM host for any database, and JIM connects only to the host you name, so the connector works unchanged in an air-gapped deployment.
 
 ### What an Oracle server needs for Native Network Encryption
 
@@ -84,9 +97,9 @@ To make the server refuse any client that does not encrypt, set `SQLNET.ENCRYPTI
 
 ### When the connection test fails on the certificate
 
-For SQL Server, if the server presents a certificate JIM does not yet trust (one issued by an internal authority, or self-signed), the connection test fails and shows you the certificate: who issued it, what name it was issued for, its validity dates and its SHA-256 fingerprint and SHA-1 thumbprint, which check it failed, and the certificate chain JIM could find above it. Choose what to trust from the card: the root (recommended, since it survives the renewal of every certificate beneath it), an intermediate authority, or the server's own certificate, which needs trusting again when it is renewed. Any of them makes the connection work.
+For SQL Server and PostgreSQL, if the server presents a certificate JIM does not yet trust (one issued by an internal authority, or self-signed), the connection test fails and shows you the certificate: who issued it, what name it was issued for, its validity dates and its SHA-256 fingerprint and SHA-1 thumbprint, which check it failed, and the certificate chain JIM could find above it. Choose what to trust from the card: the root (recommended, since it survives the renewal of every certificate beneath it), an intermediate authority, or the server's own certificate, which needs trusting again when it is renewed. Any of them makes the connection work.
 
-SQL Server sends only its own certificate, not the authorities above it. JIM fetches them from the download address the certificate names, where it names one, and stores any it had to fetch alongside the certificate you trust, so the connection does not depend on that address afterwards. Where the certificate names no address, the card offers the server's own certificate alone; to trust its authority instead, get the authority's certificate from whoever runs your PKI, add it under **Admin > Certificates**, and test again.
+SQL Server sends only its own certificate, not the authorities above it, and a PostgreSQL server sends only what its certificate file holds. JIM fetches them from the download address the certificate names, where it names one, and stores any it had to fetch alongside the certificate you trust, so the connection does not depend on that address afterwards. Where the certificate names no address, the card offers the server's own certificate alone; to trust its authority instead, get the authority's certificate from whoever runs your PKI, add it under **Admin > Certificates**, and test again.
 
 An expired certificate, or one issued for a different name from the host you connect to, is still refused; renew it, or connect by a name the certificate carries. So is a chain through a certificate authority that has expired or is not marked as one; that has to be fixed on the server.
 
