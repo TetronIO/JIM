@@ -48,6 +48,13 @@ function Invoke-Scenario16Query {
         return ($output | Out-String).Trim()
     }
 
+    if ($Config.Provider -eq "Postgres") {
+        $arguments = @("exec", $Config.ContainerName) + $Config.SqlCommand + @("-c", $Query)
+        $output = & docker @arguments 2>&1
+        if ($LASTEXITCODE -ne 0) { throw "Source query failed on $($Config.DisplayName): $($output | Out-String)" }
+        return ($output | Out-String).Trim()
+    }
+
     # SQL*Plus takes a script rather than an inline query, so the probe is written into the container.
     $probeName = "jim-s16-probe-$([Guid]::NewGuid().ToString('N')).sql"
     $localPath = Join-Path ([System.IO.Path]::GetTempPath()) $probeName
@@ -90,6 +97,11 @@ function Invoke-Scenario16NonQuery {
                      @("-d", $Config.DatabaseName, "-Q", "SET NOCOUNT ON; $Statement")
         $output = & docker @arguments 2>&1
         if ($LASTEXITCODE -ne 0) { throw "Source statement failed on $($Config.DisplayName): $($output | Out-String)" }
+        return
+    }
+
+    if ($Config.Provider -eq "Postgres") {
+        $null = Invoke-Scenario16Query -Config $Config -Query $Statement
         return
     }
 
@@ -436,6 +448,12 @@ function Get-S16NewEmployeeInsert {
                "SELECT $EmployeeId, '$number', 'Ivy', 'Delta', 'user$EmployeeId@panoply.local', DEPARTMENT, NULL, HEADCOUNT, FTE, 1, START_DATE, HIRED_AT, CAST('$guid' AS uniqueidentifier), NULL " +
                "FROM $($Config.Schema).EMPLOYEES WHERE EMPLOYEE_ID = 40;"
     }
+    if ($Config.Provider -eq 'Postgres') {
+        $guid = ('{0:D8}' -f $EmployeeId) + '-0000-4000-8000-000000000000'
+        return "INSERT INTO $($Config.Schema).EMPLOYEES (EMPLOYEE_ID, EMPLOYEE_NUMBER, FIRST_NAME, LAST_NAME, EMAIL, DEPARTMENT, MANAGER_EMPLOYEE_ID, HEADCOUNT, FTE, IS_ACTIVE, START_DATE, HIRED_AT, EMPLOYEE_GUID, PHOTO) " +
+               "SELECT $EmployeeId, '$number', 'Ivy', 'Delta', 'user$EmployeeId@panoply.local', DEPARTMENT, NULL, HEADCOUNT, FTE, true, START_DATE, HIRED_AT, '$guid', NULL " +
+               "FROM $($Config.Schema).EMPLOYEES WHERE EMPLOYEE_ID = 40;"
+    }
     return "INSERT INTO $($Config.Schema).EMPLOYEES (EMPLOYEE_ID, EMPLOYEE_NUMBER, FIRST_NAME, LAST_NAME, EMAIL, DEPARTMENT, MANAGER_EMPLOYEE_ID, HEADCOUNT, FTE, IS_ACTIVE, START_DATE, HIRED_AT, HIRED_AT_LOCAL, EMPLOYEE_GUID, PHOTO) " +
            "SELECT $EmployeeId, '$number', 'Ivy', 'Delta', 'user$EmployeeId@panoply.local', DEPARTMENT, NULL, HEADCOUNT, FTE, 1, START_DATE, HIRED_AT, HIRED_AT_LOCAL, HEXTORAW('$guidHex'), NULL " +
            "FROM $($Config.Schema).EMPLOYEES WHERE EMPLOYEE_ID = 40;"
@@ -522,6 +540,16 @@ function Undo-S16DeltaMutations {
             Invoke-Scenario16NonQuery -Config $Config -Statement "INSERT INTO $schema.EMPLOYEE_PHONES (EMPLOYEE_ID, PHONE_NUMBER) VALUES ($n, CONCAT('+44 20 7000 ', RIGHT(CONCAT('0000', CAST($n AS varchar(20))), 4)));"
             if (($n % 3) -eq 0) {
                 Invoke-Scenario16NonQuery -Config $Config -Statement "INSERT INTO $schema.EMPLOYEE_PHONES (EMPLOYEE_ID, PHONE_NUMBER) VALUES ($n, CONCAT('+44 161 496 ', RIGHT(CONCAT('0000', CAST($n AS varchar(20))), 4)));"
+            }
+        }
+        elseif ($Config.Provider -eq 'Postgres') {
+            $guid = ('{0:D8}' -f $n) + '-0000-4000-8000-000000000000'
+            $activeLiteral = if ($active) { $Config.TrueLiteral } else { $Config.FalseLiteral }
+            Invoke-Scenario16NonQuery -Config $Config -Statement ("INSERT INTO $schema.EMPLOYEES (EMPLOYEE_ID, EMPLOYEE_NUMBER, FIRST_NAME, LAST_NAME, EMAIL, DEPARTMENT, MANAGER_EMPLOYEE_ID, HEADCOUNT, FTE, IS_ACTIVE, START_DATE, HIRED_AT, EMPLOYEE_GUID, PHOTO) VALUES " +
+                "($n, '$number', '$first', '$last', 'user$n@panoply.local', '$department', $manager, $n::bigint * 1000000000, $fte, $activeLiteral, TIMESTAMP '2020-01-06' + make_interval(days => $n), (TIMESTAMP '2020-01-06' + make_interval(mins => $n)) AT TIME ZONE INTERVAL '-05:00', '$guid', decode(lpad(to_hex($n), 8, '0'), 'hex'));")
+            Invoke-Scenario16NonQuery -Config $Config -Statement "INSERT INTO $schema.EMPLOYEE_PHONES (EMPLOYEE_ID, PHONE_NUMBER) VALUES ($n, '+44 20 7000 ' || right('0000' || $n, 4));"
+            if (($n % 3) -eq 0) {
+                Invoke-Scenario16NonQuery -Config $Config -Statement "INSERT INTO $schema.EMPLOYEE_PHONES (EMPLOYEE_ID, PHONE_NUMBER) VALUES ($n, '+44 161 496 ' || right('0000' || $n, 4));"
             }
         }
         else {
@@ -957,7 +985,7 @@ function Get-S16EmployeeNumber {
     .SYNOPSIS
         The employee number the seeder gave one employee, composed with the provider's own prefix.
     .DESCRIPTION
-        Each provider seeds a distinct prefix (S for SQL Server, O for Oracle) so the two providers
+        Each provider seeds a distinct prefix (S for SQL Server, O for Oracle, P for PostgreSQL) so the providers
         describe different people; a hardcoded prefix here once made every by-number lookup query for
         rows that did not exist, failing rows with messages like "has no APP_USERS row" while the row
         sat in the table under the other prefix.
@@ -1127,8 +1155,7 @@ function Test-S16ExportDelete {
         return @{ Status = 'fail'; Detail = "Employee $employeeId should have been provisioned by the baseline export before this row runs; APP_USERS holds $before row(s) for $userName." }
     }
 
-    $disabledValue = if ($Config.Provider -eq "SqlServer") { "0" } else { "0" }
-    Invoke-Scenario16NonQuery -Config $Config -Statement "UPDATE $($Config.Schema).EMPLOYEES SET IS_ACTIVE = $disabledValue WHERE EMPLOYEE_ID = $employeeId;"
+    Invoke-Scenario16NonQuery -Config $Config -Statement "UPDATE $($Config.Schema).EMPLOYEES SET IS_ACTIVE = $($Config.FalseLiteral) WHERE EMPLOYEE_ID = $employeeId;"
 
     Invoke-S16Pipeline -Context $Context
 
@@ -1227,7 +1254,7 @@ function Test-S16TypeMappingRoundTrip {
 
     # Provider-specific from the start: TO_CHAR does not exist on SQL Server, and running the Oracle
     # form first "to be overwritten" fails the whole row there with Msg 195 before the override runs.
-    $sourceFte = if ($Config.Provider -eq "SqlServer") {
+    $sourceFte = if ($Config.Provider -in @("SqlServer", "Postgres")) {
         [decimal]((Invoke-Scenario16Query -Config $Config -Query "SELECT CAST(FTE AS varchar(32)) FROM $($Config.Schema).EMPLOYEES WHERE EMPLOYEE_ID = $employeeId;").Trim())
     }
     else {
@@ -1235,7 +1262,7 @@ function Test-S16TypeMappingRoundTrip {
     }
 
     $exportedFteText = (Invoke-Scenario16Query -Config $Config -Query $(
-        if ($Config.Provider -eq "SqlServer") { "SELECT CAST(FTE AS varchar(32)) FROM $($Config.Schema).APP_USERS WHERE USER_NAME = '$userName';" }
+        if ($Config.Provider -in @("SqlServer", "Postgres")) { "SELECT CAST(FTE AS varchar(32)) FROM $($Config.Schema).APP_USERS WHERE USER_NAME = '$userName';" }
         else { "SELECT TO_CHAR(FTE) FROM $($Config.Schema).APP_USERS WHERE USER_NAME = '$userName';" })).Trim()
 
     if ([string]::IsNullOrWhiteSpace($exportedFteText)) {
@@ -1259,7 +1286,7 @@ function Test-S16TypeMappingRoundTrip {
         $failures += "The zoneless date and time round-tripped as '$exportedStart' but the source wall clock is '$sourceStart'. Import and export are not inverting the Database Time Zone the same way."
     }
 
-    $exportedEnabled = (Invoke-Scenario16Query -Config $Config -Query "SELECT COUNT(*) FROM $($Config.Schema).APP_USERS WHERE USER_NAME = '$userName' AND IS_ENABLED = 1;").Trim()
+    $exportedEnabled = (Invoke-Scenario16Query -Config $Config -Query "SELECT COUNT(*) FROM $($Config.Schema).APP_USERS WHERE USER_NAME = '$userName' AND IS_ENABLED = $($Config.TrueLiteral);").Trim()
     if ($exportedEnabled -ne '1') {
         $failures += "The Boolean did not round-trip: IS_ENABLED is not set for an employee whose IS_ACTIVE is set."
     }
@@ -1326,6 +1353,9 @@ function Get-S16SourceUtc {
 
     $query = if ($Config.Provider -eq "SqlServer") {
         "SELECT CONVERT(varchar(19), SWITCHOFFSET($Column, 0), 120) FROM $($Config.Schema).EMPLOYEES WHERE EMPLOYEE_ID = $EmployeeId;"
+    }
+    elseif ($Config.Provider -eq "Postgres") {
+        "SELECT TO_CHAR($Column AT TIME ZONE 'UTC','YYYY-MM-DD HH24:MI:SS') FROM $($Config.Schema).EMPLOYEES WHERE EMPLOYEE_ID = $EmployeeId;"
     }
     else {
         "SELECT TO_CHAR(SYS_EXTRACT_UTC($Column),'YYYY-MM-DD HH24:MI:SS') FROM $($Config.Schema).EMPLOYEES WHERE EMPLOYEE_ID = $EmployeeId;"

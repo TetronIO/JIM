@@ -130,10 +130,10 @@ pwsh test/integration/Invoke-IntegrationTests.ps1 -ScenariosOnly
 - **Scenario 027: Your First Synchronisation** - the tested tutorial ([#1454](https://github.com/TetronIO/JIM/issues/1454)): executes `docs/getting-started/first-synchronisation.md` from the page itself. `utils/Tutorial-Helpers.ps1` reads each PowerShell tab's code in page order, and each `<!-- checkpoint: ... -->` and `<!-- checkpoint-file: ... -->` marker, which the scenario asserts; it keeps no copy of the steps, so a change to the page is a change to the test. The sample files are the ones the docs publish (`docs/assets/tutorial/`). File Connector only, so directory-agnostic (once per pass); `-Template` is ignored. It needs an environment that has not run it before, and stops with a clear message otherwise
 
 ### Phase 2 Scenarios
-- **Scenario 016: JIM SQL Connector Matrix** - the connector's provider x capability matrix driven against Microsoft SQL Server and Oracle Database ([#170](https://github.com/TetronIO/JIM/issues/170)). Accepts `-Provider SqlServer|Oracle|Both` (default `Both`), `-Quick` for the representative subset, and `-FullMatrix` for the full matrix including the 500,000-row scale import. `-Template` is ignored; the scenario seeds its own rows. Directory-agnostic; a `-DirectoryType All` run executes it once, in the first directory pass, rather than once per directory type.
+- **Scenario 016: JIM SQL Connector Matrix** - the connector's provider x capability matrix driven against Microsoft SQL Server, Oracle Database and PostgreSQL ([#170](https://github.com/TetronIO/JIM/issues/170)). Accepts `-Provider SqlServer|Oracle|Postgres|Both|All` (default `Both`, which is SQL Server and Oracle; `All` adds PostgreSQL), `-Quick` for the representative subset, and `-FullMatrix` for the full matrix including the 500,000-row scale import. `-Template` is ignored; the scenario seeds its own rows. Directory-agnostic; a `-DirectoryType All` run executes it once, in the first directory pass, rather than once per directory type.
   - Green on both providers at every tier: 17 of 17 default-tier cells on SQL Server and 19 of 19 on Oracle, plus the 500,000-row scale import on each (`-FullMatrix`: 18 of 18 and 20 of 20), none not exercised. See the Scenario 016 section of `engineering/INTEGRATION_TESTING.md` for the detail, the seeder and scale-import timings, and the `jim-network` and Windows-host gotchas.
   - Rows that cannot be exercised report **`skip` with a reason, never `pass`**. Preserve that: a matrix whose green cells include things nobody ran is worse than no matrix. Every row is exercised today; the delta rows change the identity system's Delta Import Mode mid-run to reach both modes and the fallback, and put it back.
-- Still road-mapped: multi-source aggregation across two database sources, and performance baselines. PostgreSQL and MySQL support are the connector's priority 2 providers and are not covered yet.
+- Still road-mapped: multi-source aggregation across two database sources, and performance baselines. MySQL and MariaDB are not covered yet.
 
 ## Available Scripts
 
@@ -329,10 +329,10 @@ Live for Scenario 016, started by the runner on demand (only the containers the 
 
 - **`sqlserver-hris-a`** - Microsoft SQL Server 2022, port 1433. SA password from `SQL_SA_PASSWORD` (passed to the container as `MSSQL_SA_PASSWORD`).
 - **`oracle-hris-b`** - Oracle Database Free 23ai, port 1521. CDB service `FREE`; the pluggable database JIM connects to is **`FREEPDB1`**. Pulls anonymously from Oracle's own registry (no `docker login`, no licence click-through); the image is 13.6GB, which dominates a cold first run.
+- **`postgres-target`** - PostgreSQL 16, port 5432. Not kept between runs: it starts in seconds.
 
-Staged for the JIM SQL Connector's priority 2 providers, not used by Scenario 016:
+Staged for a later JIM SQL Connector provider, not used by Scenario 016:
 
-- **`postgres-target`** - PostgreSQL 16, port 5432
 - **`mysql-test`** - MySQL 8, port 3306
 
 These images deliberately use mutable tags: `engineering/DEPENDENCY_PINNING.md` row 9 records integration test images as an accepted exception to digest pinning, updated manually as needed.
@@ -345,6 +345,8 @@ docker exec sqlserver-hris-a /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa
 # The password must be double-quoted inside the connect string: it contains '@', which EZConnect
 # would otherwise read as the host separator.
 docker exec oracle-hris-b sqlplus -s 'system/"Test@123!"@//localhost:1521/FREEPDB1'
+
+docker exec -it postgres-target psql -U jimtest -d jimtest
 ```
 
 See `engineering/INTEGRATION_TESTING.md` for the Oracle start-up troubleshooting (healthcheck exit codes, ORA-00845, what "DATABASE IS READY TO USE!" means).

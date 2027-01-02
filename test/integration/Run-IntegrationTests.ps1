@@ -350,10 +350,10 @@ param(
     # ─── Scenario 016 (JIM SQL Connector matrix) — provider and coverage options ───
     # Ignored by every scenario except Scenario-016-SqlConnectorMatrix.
 
-    # Which database provider to exercise. "Both" runs the whole matrix against each in turn, and is
-    # what the pre-release gate uses; naming one provider is the quicker loop while working on it.
+    # Which database provider to exercise. "Both" runs the whole matrix against SQL Server and Oracle in
+    # turn, and "All" adds PostgreSQL; naming one provider is the quicker loop while working on it.
     [Parameter(Mandatory=$false)]
-    [ValidateSet("SqlServer", "Oracle", "Both")]
+    [ValidateSet("SqlServer", "Oracle", "Postgres", "Both", "All")]
     [string]$Provider = "Both",
 
     # The full matrix including the 500,000-row scale import. Off by default because the scale row
@@ -658,7 +658,7 @@ function Show-ScenarioMenu {
                 13 { "Relative-date outbound scoping (staged provisioning)" }
                 14 { "Attribute priority (multi-source winner resolution)" }
                 15 { "SCIM 2.0 Client Connector (import, join, bulk export, confirm)" }
-                16 { "JIM SQL Connector provider x capability matrix (SQL Server, Oracle)" }
+                16 { "JIM SQL Connector provider x capability matrix (SQL Server, Oracle, PostgreSQL)" }
                 17 { "Initial Password provisioning (account holder signs in and changes it)" }
                 18 { "Writeback into the source Connected System (derived values flow; contributed values are not echoed)" }
                 19 { "Auxiliary classes (merge, import, export class convergence, discovery)" }
@@ -3300,8 +3300,7 @@ if ($scenarioNumber -eq 8 -and $usesSambaContainers) {
 # Start the phase2 database containers for Scenario 016 (JIM SQL Connector matrix). The profile carries
 # four services, but only the ones the requested provider needs are named here: Oracle alone is a 13.6GB
 # image and several minutes of start-up, so bringing it up for a SQL-Server-only run would be pure cost.
-# PostgreSQL and MySQL stay dormant; they are staged for the priority 2 providers, which Scenario 016
-# does not yet cover.
+# MySQL stays dormant; it is staged for a provider Scenario 016 does not yet cover.
 if ($scenarioNumber -eq 16) {
     # @(...) around the switch is load-bearing: PowerShell unwraps a single-element array returned from
     # a switch to a bare string, and splatting a string passes it one character at a time, so a
@@ -3309,6 +3308,8 @@ if ($scenarioNumber -eq 16) {
     $phase2Services = @(switch ($Provider) {
         "SqlServer" { @("sqlserver-hris-a") }
         "Oracle"    { @("oracle-hris-b") }
+        "Postgres"  { @("postgres-target") }
+        "All"       { @("sqlserver-hris-a", "oracle-hris-b", "postgres-target") }
         default     { @("sqlserver-hris-a", "oracle-hris-b") }
     })
 

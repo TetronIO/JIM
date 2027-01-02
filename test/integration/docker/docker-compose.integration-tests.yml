@@ -282,9 +282,8 @@ services:
     # small; the instance fails to start with ORA-00845 without this.
     shm_size: 2gb
 
-  # Phase 2 - PostgreSQL, staged for the JIM SQL Connector's priority 2 providers. Not used by
-  # Scenario 016, which covers the priority 1 providers (Microsoft SQL Server and Oracle Database).
-  postgres-test:
+  # Phase 2 - Scenario 016: JIM SQL Connector matrix (PostgreSQL provider)
+  postgres-target:
     image: postgres:16
     container_name: postgres-target
     environment:
@@ -563,7 +562,7 @@ services:
       - ad-lab
 
   # Phase 2 - MySQL, staged for the JIM SQL Connector's priority 2 providers. Not used by Scenario 016,
-  # which covers the priority 1 providers (Microsoft SQL Server and Oracle Database).
+  # which covers Microsoft SQL Server, Oracle Database and PostgreSQL.
   mysql-test:
     image: mysql:8
     container_name: mysql-test

@@ -23,7 +23,7 @@
     settings reinterpret are exactly the ones the matrix exists to pin down.
 
 .PARAMETER Provider
-    Which database server to configure against (SqlServer or Oracle).
+    Which database server to configure against (SqlServer, Oracle or Postgres).
 
 .PARAMETER RowCount
     How many employee rows the database was seeded with; the scenario asserts against this.
@@ -37,7 +37,7 @@ param(
     [string]$ApiKey,
 
     [Parameter(Mandatory=$true)]
-    [ValidateSet("SqlServer", "Oracle")]
+    [ValidateSet("SqlServer", "Oracle", "Postgres")]
     [string]$Provider,
 
     [Parameter(Mandatory=$false)]
@@ -300,6 +300,13 @@ $objectTypesJson = @"
 }
 "@
 
+# PostgreSQL folds the seed's unquoted names to lower case, and JIM quotes what the document says, so the
+# document has to name them as PostgreSQL holds them. Table and column names are the only upper-case words
+# of two letters or more in it; the change types (I, U, D) are values, and stay as they are.
+if ($Provider -eq "Postgres") {
+    $objectTypesJson = [regex]::Replace($objectTypesJson, '"[A-Z][A-Z0-9_]+"', { param($match) $match.Value.ToLowerInvariant() })
+}
+
 # ─── Step 6: Create and configure the Connected Systems ────────────────────────
 
 # Two Connected Systems over the same database, and this is not an arbitrary split. A Metaverse Object
@@ -341,13 +348,13 @@ if ($DeltaImportMode) {
     $settings[(Get-SettingId "Delta Import Mode")] = @{ stringValue = $DeltaImportMode }
 }
 
-if ($Provider -eq "SqlServer") {
+if ($Provider -in @("SqlServer", "Postgres")) {
     $settings[(Get-SettingId "Database Name")] = @{ stringValue = $config.DatabaseName }
 
-    # Deliberately unencrypted. The container presents a self-signed certificate that nothing trusts, and the
-    # connector offers no blanket trust-server-certificate toggle by design. This matrix is about what flows
+    # Deliberately unencrypted. SQL Server's container presents a self-signed certificate that nothing trusts
+    # (PostgreSQL's presents none), and the connector offers no blanket trust-server-certificate toggle by design. This matrix is about what flows
     # through the connection, not how it is secured: encrypted connections with certificate validation applied
-    # are the RequiresSqlTls tier's job (SqlServerTlsCertificateValidationTests, the sql-tls-tests CI job).
+    # are the job of the RequiresSqlTls and RequiresPostgresTls tiers (the sql-tls-tests and postgres-tls-tests CI jobs).
     $settings[(Get-SettingId "Encrypt Connection")] = @{ checkboxValue = $false }
 }
 else {
