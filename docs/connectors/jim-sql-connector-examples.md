@@ -1,6 +1,6 @@
 ---
 title: SQL Connector Worked Examples
-description: "Three complete SQL Connector configurations: an HR application on Microsoft SQL Server, an HR schema with groups on Oracle Database and a staff directory on PostgreSQL."
+description: "Three complete SQL Connector configurations: an HR application on SQL Server, an HR schema on Oracle Database and a staff directory on PostgreSQL."
 type: reference
 audience: administrator
 ---
