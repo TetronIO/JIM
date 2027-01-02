@@ -169,6 +169,13 @@ internal interface ISqlProvider
     /// </summary>
     bool TrustAnchorMustBeRoot { get; }
 
+    /// <summary>
+    /// Whether the driver lets JIM validate the server's certificate itself, as the connection opens. Such a provider is
+    /// given the certificate store up front (<see cref="SqlConnectionSettings.TrustedCertificates"/>), so there is no
+    /// second attempt with a pinned certificate: a refusal is JIM's own, and final.
+    /// </summary>
+    bool ValidatesCertificatesThroughJim { get; }
+
     #endregion
 
     #region Identifiers
@@ -200,6 +207,12 @@ internal interface ISqlProvider
     /// Activity how much this run is about to read, so the two can never disagree about what a change is.
     /// </summary>
     string BuildChangedRowsPredicate(SqlChangeFilter filter);
+
+    /// <summary>
+    /// Renders an expression lower-cased, for a comparison that ignores case whatever the column's collation.
+    /// </summary>
+    /// <param name="expression">A quoted column or a parameter placeholder.</param>
+    string BuildLowerCaseExpression(string expression);
 
     #endregion
 
@@ -272,6 +285,13 @@ internal interface ISqlProvider
     object? ConvertFromDriverValue(object? value);
 
     /// <summary>
+    /// Reads a non-NULL column of the row a reader is positioned on, where this dialect has to read values its own way.
+    /// A value JIM has no equivalent of comes back as a <see cref="SqlUnreadableValue"/>.
+    /// </summary>
+    /// <returns>False where the dialect has no need to, and the ordinary ADO.NET accessors are right.</returns>
+    bool TryReadValue(DbDataReader reader, int ordinal, out object? value);
+
+    /// <summary>
     /// Materialises a GUID from whatever the reader returned for a GUID-typed column. The byte order
     /// is dialect-specific and getting it wrong transposes the first three components silently, so it
     /// belongs behind the seam rather than at the call site.
@@ -330,6 +350,11 @@ internal interface ISqlProvider
     /// </para>
     /// </summary>
     string? ColumnIgnoresCaseCommandText { get; }
+
+    /// <summary>
+    /// Describes a column of an administrator-supplied SELECT statement in the terms the catalogue uses for a table's.
+    /// </summary>
+    SqlColumnType DescribeStatementColumn(DbColumn column);
 
     /// <summary>
     /// Whether this dialect compares text exactly where a column states no collation of its own, as an

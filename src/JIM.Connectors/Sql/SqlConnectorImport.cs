@@ -718,16 +718,17 @@ internal sealed class SqlConnectorImport
     /// both, built from the same quoting the seam already provides.
     /// </summary>
     /// <remarks>
-    /// The value is read straight rather than through
-    /// <see cref="Providers.ISqlProvider.ConvertFromDriverValue"/>, and deliberately so. That seam exists
-    /// because ODP.NET answers a <i>bound parameter</i> with a wrapper struct of its own; a query result
-    /// is a different matter, and measured against Oracle Database Free 23ai this call answers with
-    /// ordinary CLR types. Routing it through the seam anyway would suggest the two cases were the same.
+    /// Read as an import reads a value rather than as a scalar, so that one the dialect holds and JIM cannot (an
+    /// infinite date, say) is recognised here rather than becoming a watermark nothing ever exceeds.
     /// </remarks>
     private async Task<object?> ReadHighestValueAsync(string source, string column)
     {
         using var command = _provider.CreateCommand(_connection, $"SELECT MAX({_provider.QuoteIdentifier(column)}) FROM {source}");
-        return await command.ExecuteScalarAsync(_cancellationToken);
+        using var reader = await command.ExecuteReaderAsync(_cancellationToken);
+
+        return await reader.ReadAsync(_cancellationToken) && !await reader.IsDBNullAsync(0, _cancellationToken)
+            ? new SqlValueReader(_provider, reader, source).Read(0, column, null)
+            : null;
     }
 
     /// <summary>
@@ -1185,7 +1186,7 @@ internal sealed class SqlConnectorImport
 
         using var reader = await command.ExecuteReaderAsync(_cancellationToken);
         var ordinals = columns.Select(column => reader.GetOrdinal(column.Name)).ToArray();
-        var values = new SqlValueReader(reader, objectTypeName);
+        var values = new SqlValueReader(_provider, reader, objectTypeName);
 
         while (await reader.ReadAsync(_cancellationToken))
         {
@@ -1326,6 +1327,9 @@ internal sealed class SqlConnectorImport
 
     private void ApplyTypedValue(ConnectedSystemImportObjectAttribute attribute, AttributeDataType type, object value)
     {
+        if (value is SqlUnreadableValue unreadable)
+            throw unreadable.ToException();
+
         switch (type)
         {
             case AttributeDataType.Text:
@@ -1604,7 +1608,7 @@ internal sealed class SqlConnectorImport
         }
 
         using var reader = await command.ExecuteReaderAsync(_cancellationToken);
-        var values = new SqlValueReader(reader, plan.Name);
+        var values = new SqlValueReader(_provider, reader, plan.Name);
 
         var joinOrdinals = configuration.JoinColumns.Select(reader.GetOrdinal).ToArray();
         var valueOrdinal = reader.GetOrdinal(configuration.ValueColumn);

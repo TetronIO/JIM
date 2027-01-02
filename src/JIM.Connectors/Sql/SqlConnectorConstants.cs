@@ -119,6 +119,8 @@ public static class SqlConnectorConstants
 
     public const string DatabaseTypeOracle = "Oracle Database";
 
+    public const string DatabaseTypePostgreSql = "PostgreSQL";
+
     #endregion
 
     #region Oracle Database Identified By drop-down values

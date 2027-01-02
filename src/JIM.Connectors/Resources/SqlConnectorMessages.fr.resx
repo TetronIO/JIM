@@ -15,7 +15,7 @@
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
   <data name="Connector_Description" xml:space="preserve">
-    <value>Permet la synchronisation bidirectionnelle avec des bases de données relationnelles, y compris Microsoft SQL Server et Oracle Database.</value>
+    <value>Permet la synchronisation bidirectionnelle avec des bases de données relationnelles, y compris Microsoft SQL Server, Oracle Database et PostgreSQL.</value>
   </data>
   <data name="Setting_Database_Server_Label" xml:space="preserve">
     <value>Serveur de base de données</value>
@@ -38,6 +38,9 @@
   <data name="Setting_Database_Type_Option_Oracle_Database" xml:space="preserve">
     <value>Oracle Database</value>
   </data>
+  <data name="Setting_Database_Type_Option_PostgreSQL" xml:space="preserve">
+    <value>PostgreSQL</value>
+  </data>
   <data name="Setting_Host_Label" xml:space="preserve">
     <value>Hôte</value>
   </data>
@@ -48,7 +51,7 @@
     <value>Port</value>
   </data>
   <data name="Setting_Port_Description" xml:space="preserve">
-    <value>Le port sur lequel le serveur de base de données écoute. Laissez vide pour utiliser la valeur par défaut du type de base de données : 1433 pour Microsoft SQL Server, 1521 pour Oracle Database, ou 2484 pour Oracle Database avec chiffrement activé.</value>
+    <value>Le port sur lequel le serveur de base de données écoute. Laissez vide pour utiliser la valeur par défaut du type de base de données : 1433 pour Microsoft SQL Server, 1521 pour Oracle Database, 2484 pour Oracle Database avec le chiffrement TCPS, ou 5432 pour PostgreSQL.</value>
   </data>
   <data name="Setting_Database_Name_Label" xml:space="preserve">
     <value>Nom de la base de données</value>
@@ -102,7 +105,7 @@
     <value>Chiffrer la connexion</value>
   </data>
   <data name="Setting_Encrypt_Connection_Description" xml:space="preserve">
-    <value>Chiffre la connexion au serveur de base de données. Activé par défaut, ce que fait déjà un parc SQL Server actuel. Le certificat du serveur est toujours validé : par rapport au lot de certificats du système d’exploitation, et à tout certificat ajouté dans Admin &gt; Certificats. Lorsqu’un test de connexion échoue sur la confiance, JIM vous montre le certificat présenté par le serveur afin que vous puissiez l’ajouter à cet endroit.</value>
+    <value>Chiffre la connexion au serveur de base de données. Activé par défaut. Le certificat du serveur est toujours validé : par rapport au lot de certificats du système d’exploitation, et à tout certificat ajouté dans Admin &gt; Certificats. Lorsqu’un test de connexion échoue sur la confiance, JIM vous montre le certificat présenté par le serveur afin que vous puissiez l’ajouter à cet endroit.</value>
   </data>
   <data name="Setting_Oracle_Encryption_Label" xml:space="preserve">
     <value>Chiffrement Oracle</value>

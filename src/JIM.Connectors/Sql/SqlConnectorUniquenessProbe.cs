@@ -173,9 +173,9 @@ internal sealed class SqlConnectorUniquenessProbe
     {
         var placeholders = Enumerable.Range(0, valueCount)
             .Select(index => _provider.GetParameterPlaceholder(ParameterPrefix + index.ToString(CultureInfo.InvariantCulture)))
-            .Select(placeholder => columnIgnoresCase ? placeholder : $"LOWER({placeholder})");
+            .Select(placeholder => columnIgnoresCase ? placeholder : _provider.BuildLowerCaseExpression(placeholder));
 
-        var compared = columnIgnoresCase ? source.QuotedColumn : $"LOWER({source.QuotedColumn})";
+        var compared = columnIgnoresCase ? source.QuotedColumn : _provider.BuildLowerCaseExpression(source.QuotedColumn);
 
         return $"SELECT DISTINCT {source.QuotedColumn} FROM {source.From} WHERE {compared} IN ({string.Join(", ", placeholders)})";
     }

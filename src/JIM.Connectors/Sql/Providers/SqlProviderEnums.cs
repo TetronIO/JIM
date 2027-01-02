@@ -4,14 +4,15 @@
 namespace JIM.Connectors.Sql.Providers;
 
 /// <summary>
-/// The database servers the JIM SQL Connector can address. Priority 1 members ship first; Priority 2
-/// members (PostgreSQL, MySQL/MariaDB) are additive behind <see cref="ISqlProvider"/>.
+/// The database servers the JIM SQL Connector can address. Each is served by its own
+/// <see cref="ISqlProvider"/>.
 /// </summary>
 internal enum SqlDatabaseType
 {
     NotSet = 0,
     SqlServer = 1,
-    Oracle = 2
+    Oracle = 2,
+    PostgreSql = 3
 }
 
 /// <summary>

@@ -262,6 +262,15 @@ public static class ServerCertificateProbe
     /// <exception cref="IOException">The server does not speak the framing asked for.</exception>
     private static Stream? OpenHandshakeTransport(NetworkStream network, SecureHandshakeFraming handshakeFraming, string host, int port, ILogger logger)
     {
+        if (handshakeFraming == SecureHandshakeFraming.PostgreSqlSslRequest)
+        {
+            if (PostgreSqlSslRequest.Negotiate(network))
+                return network;
+
+            logger.Debug("ServerCertificateProbe: {Host}:{Port} answered SSLRequest saying it does not support encryption, so it has no certificate to present", LogSanitiser.Sanitise(host), port);
+            return null;
+        }
+
         if (handshakeFraming != SecureHandshakeFraming.TdsPreLogin)
             return network;
 

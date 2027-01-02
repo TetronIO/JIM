@@ -1,6 +1,8 @@
 // Copyright (c) Tetron Limited. All rights reserved.
 // Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
+using System.Security.Cryptography.X509Certificates;
+
 namespace JIM.Connectors.Sql.Providers;
 
 /// <summary>
@@ -26,7 +28,7 @@ internal sealed record SqlConnectionSettings
     internal int? Port { get; init; }
 
     /// <summary>
-    /// The database (initial catalog) to connect to. Used by SQL Server.
+    /// The database (initial catalog) to connect to. Used by SQL Server and PostgreSQL.
     /// </summary>
     internal string? DatabaseName { get; init; }
 
@@ -83,6 +85,13 @@ internal sealed record SqlConnectionSettings
     /// </para>
     /// </summary>
     internal string? PinnedTrustPath { get; init; }
+
+    /// <summary>
+    /// The JIM certificate store's enabled certificates, for a provider that validates the server's certificate through
+    /// JIM as the connection opens (<see cref="ISqlProvider.ValidatesCertificatesThroughJim"/>). Empty for every other.
+    /// They have to outlive the connection: cancelling a statement opens another, which validates again.
+    /// </summary>
+    internal IReadOnlyList<X509Certificate2> TrustedCertificates { get; init; } = [];
 
     public override string ToString()
     {

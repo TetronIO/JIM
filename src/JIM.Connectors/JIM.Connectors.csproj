@@ -19,6 +19,9 @@
          Microsoft.Data.SqlClient.Extensions.Azure must never be added: cloud authentication is a
          non-goal for this Connector (see engineering/prd/doing/PRD_SQL_DATABASE_CONNECTOR.md). -->
     <PackageReference Include="Microsoft.Data.SqlClient" Version="7.1.2" />
+    <!-- Approved on 2027-01-02. JIM.PostgresData brings in the same driver through the EF Core provider: keep the two
+         on the same version. -->
+    <PackageReference Include="Npgsql" Version="10.0.4" />
     <PackageReference Include="Oracle.ManagedDataAccess.Core" Version="23.26.401" />
     <PackageReference Include="System.DirectoryServices.Protocols" Version="10.0.16" />
     <!-- Transitive override: Microsoft.Data.SqlClient 7.1.1 requires System.Security.Cryptography.Pkcs 9.0.18

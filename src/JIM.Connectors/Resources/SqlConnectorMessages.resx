@@ -15,7 +15,7 @@
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
   <data name="Connector_Description" xml:space="preserve">
-    <value>Enables bi-directional synchronisation with relational databases, including Microsoft SQL Server and Oracle Database.</value>
+    <value>Enables bi-directional synchronisation with relational databases, including Microsoft SQL Server, Oracle Database and PostgreSQL.</value>
     <comment>The description of the JIM SQL Connector, shown in the Connector pickers.</comment>
   </data>
   <data name="Setting_Database_Server_Label" xml:space="preserve">
@@ -46,6 +46,10 @@
     <value>Oracle Database</value>
     <comment>A choice of the "Database Type" setting of the JIM SQL Connector. The English text is what is stored; this is only how it reads.</comment>
   </data>
+  <data name="Setting_Database_Type_Option_PostgreSQL" xml:space="preserve">
+    <value>PostgreSQL</value>
+    <comment>A choice of the "Database Type" setting of the JIM SQL Connector. The English text is what is stored; this is only how it reads.</comment>
+  </data>
   <data name="Setting_Host_Label" xml:space="preserve">
     <value>Host</value>
     <comment>The label of the "Host" setting of the JIM SQL Connector.</comment>
@@ -59,7 +63,7 @@
     <comment>The label of the "Port" setting of the JIM SQL Connector.</comment>
   </data>
   <data name="Setting_Port_Description" xml:space="preserve">
-    <value>The port the database server listens on. Leave blank to use the default for the database type: 1433 for Microsoft SQL Server, 1521 for Oracle Database, or 2484 for Oracle Database with encryption enabled.</value>
+    <value>The port the database server listens on. Leave blank to use the default for the database type: 1433 for Microsoft SQL Server, 1521 for Oracle Database, 2484 for Oracle Database with TCPS encryption, or 5432 for PostgreSQL.</value>
     <comment>The description of the "Port" setting of the JIM SQL Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
   </data>
   <data name="Setting_Database_Name_Label" xml:space="preserve">
@@ -131,7 +135,7 @@
     <comment>The label of the "Encrypt Connection" setting of the JIM SQL Connector.</comment>
   </data>
   <data name="Setting_Encrypt_Connection_Description" xml:space="preserve">
-    <value>Encrypt the connection to the database server. On by default, which is what a current SQL Server estate already does. The server's certificate is always validated: against the operating system's certificate bundle, and against any certificates added in Admin &gt; Certificates. When a connection test fails on trust, JIM shows you the certificate the server presented so you can add it there.</value>
+    <value>Encrypt the connection to the database server. On by default. The server's certificate is always validated: against the operating system's certificate bundle, and against any certificates added in Admin &gt; Certificates. When a connection test fails on trust, JIM shows you the certificate the server presented so you can add it there.</value>
     <comment>The description of the "Encrypt Connection" setting of the JIM SQL Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
   </data>
   <data name="Setting_Oracle_Encryption_Label" xml:space="preserve">

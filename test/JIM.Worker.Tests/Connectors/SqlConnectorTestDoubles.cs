@@ -7,6 +7,7 @@ using JIM.Models.Core;
 using JIM.Models.Staging;
 using JIM.Utilities;
 using Microsoft.Data.SqlClient;
+using Npgsql;
 using NUnit.Framework;
 using Serilog.Core;
 using Serilog.Events;
@@ -119,7 +120,8 @@ internal sealed class FakeSqlProvider : SqlProviderBase
 
     /// <summary>
     /// The message and SQLSTATE the failure <see cref="FailWhenCommandTextContains"/> raises, when set, so a
-    /// test can stand in for a particular database refusal (a duplicate key, say) rather than a generic one.
+    /// test can stand in for a particular database refusal (a duplicate key, say) rather than a generic one. Raised as
+    /// PostgreSQL's driver raises it, the one exception of the supported drivers a test can construct.
     /// </summary>
     internal (string Message, string SqlState)? FailureDetail { get; set; }
 
@@ -384,7 +386,8 @@ internal static class SqlConnectorSettingValues
                 RequiredGroup = setting.RequiredGroup,
                 RequiredGroupCardinality = setting.RequiredGroupCardinality,
                 RequiredWhenSetting = setting.RequiredWhenSetting,
-                RequiredWhenValue = setting.RequiredWhenValue
+                RequiredWhenValue = setting.RequiredWhenValue,
+                RequiredWhenValues = setting.RequiredWhenValues
             };
 
             var settingValue = new ConnectedSystemSettingValue { Setting = definitionSetting };
@@ -897,20 +900,6 @@ internal sealed class FakeDbCommand : DbCommand
                 ? throw new FakeDbException($"This stand-in database has nothing to count for: {CommandText}")
                 : FilterByChangeColumn(dataTable, dataTable.Rows).Count;
 
-        // The highest value a column holds, which is where a Delta Import's watermark comes from.
-        var maxColumn = MaxColumnPattern.Match(CommandText);
-        if (maxColumn.Success)
-        {
-            if (dataTable == null)
-                throw new FakeDbException($"This stand-in database has nothing to read a maximum from for: {CommandText}");
-
-            var ordinal = dataTable.IndexOf(maxColumn.Groups["column"].Value);
-            var highest = dataTable.Rows.Count == 0 ? null : dataTable.Rows.Max(row => row[ordinal]);
-
-            // Answered the way the driver renders the column, as a real aggregate is.
-            return highest is FakeSqlServerDateTime stored ? stored.ReadValue() : highest;
-        }
-
         return _provider.ConnectivityTestResult;
     }
 
@@ -934,7 +923,7 @@ internal sealed class FakeDbCommand : DbCommand
 
         if (_provider.FailWhenCommandTextContains is { } failureMarker && CommandText.Contains(failureMarker, StringComparison.Ordinal))
             throw _provider.FailureDetail is { } detail
-                ? new FakeDbException(detail.Message, detail.SqlState)
+                ? new PostgresException(detail.Message, "ERROR", "ERROR", detail.SqlState)
                 : new FakeDbException($"The stand-in database refused: {CommandText}");
 
         if (_provider.FailAfterCommandCount is { } limit && _provider.ExecutedCommandTexts.Count > limit)
@@ -995,6 +984,20 @@ internal sealed class FakeDbCommand : DbCommand
         }
 
         var dataTable = ResolveDataTable();
+
+        // The highest value a column holds, which is where a Delta Import's watermark comes from.
+        var maxColumn = MaxColumnPattern.Match(CommandText);
+        if (maxColumn.Success)
+        {
+            if (dataTable == null)
+                throw new FakeDbException($"This stand-in database has nothing to read a maximum from for: {CommandText}");
+
+            var ordinal = dataTable.IndexOf(maxColumn.Groups["column"].Value);
+            var highest = dataTable.Rows.Count == 0 ? null : dataTable.Rows.Max(row => row[ordinal]);
+
+            return FakeDbDataReader.ForRows([maxColumn.Groups["column"].Value], [[highest]]);
+        }
+
         if (dataTable != null)
         {
             var membership = MembershipPredicatePattern.Match(CommandText);

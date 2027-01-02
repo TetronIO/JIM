@@ -63,6 +63,11 @@ internal abstract class SqlProviderBase : ISqlProvider
     /// </summary>
     public virtual bool TrustAnchorMustBeRoot => false;
 
+    /// <summary>
+    /// False by default: neither SqlClient nor ODP.NET offers a validation callback.
+    /// </summary>
+    public virtual bool ValidatesCertificatesThroughJim => false;
+
     public abstract SqlGeneratedKeyRetrieval GeneratedKeyRetrieval { get; }
 
     public abstract string TablesCommandText { get; }
@@ -83,6 +88,13 @@ internal abstract class SqlProviderBase : ISqlProvider
 
     /// <inheritdoc />
     public virtual bool TextComparesExactlyByDefault => false;
+
+    /// <inheritdoc />
+    public virtual SqlColumnType DescribeStatementColumn(DbColumn column)
+    {
+        ArgumentNullException.ThrowIfNull(column);
+        return new SqlColumnType(column.DataTypeName ?? string.Empty, column.NumericPrecision, column.NumericScale, column.ColumnSize);
+    }
 
     /// <summary>
     /// The dialect's opening identifier quote character.
@@ -262,6 +274,9 @@ internal abstract class SqlProviderBase : ISqlProvider
         return predicates.Count == 0 ? string.Empty : $" WHERE {string.Join(" AND ", predicates)}";
     }
 
+    /// <inheritdoc />
+    public virtual string BuildLowerCaseExpression(string expression) => $"LOWER({expression})";
+
     public string BuildChangedRowsPredicate(SqlChangeFilter filter)
     {
         ArgumentNullException.ThrowIfNull(filter);
@@ -354,7 +369,7 @@ internal abstract class SqlProviderBase : ISqlProvider
     /// <c>a &gt; :a OR (a = :a AND b &gt; :b)</c>.
     /// </para>
     /// </summary>
-    protected string BuildKeysetPredicate(IReadOnlyList<string> anchorColumns, IReadOnlyList<string> lastAnchorParameterNames)
+    protected virtual string BuildKeysetPredicate(IReadOnlyList<string> anchorColumns, IReadOnlyList<string> lastAnchorParameterNames)
     {
         var quotedColumns = anchorColumns.Select(QuoteIdentifier).ToArray();
         var placeholders = lastAnchorParameterNames.Select(GetParameterPlaceholder).ToArray();
@@ -503,6 +518,13 @@ internal abstract class SqlProviderBase : ISqlProvider
     public virtual object? ConvertFromDriverValue(object? value)
     {
         return value == null || value == DBNull.Value ? null : value;
+    }
+
+    /// <inheritdoc />
+    public virtual bool TryReadValue(DbDataReader reader, int ordinal, out object? value)
+    {
+        value = null;
+        return false;
     }
 
     public abstract Guid ConvertToGuid(object value);

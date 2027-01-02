@@ -165,6 +165,10 @@ internal sealed record SqlConnectorWatermark
         if (value == null || value == DBNull.Value)
             return null;
 
+        // A watermark nothing can ever exceed would have every later Delta Import find no changes and report success.
+        if (value is SqlUnreadableValue unreadable)
+            throw new InvalidDataException($"The highest value of a Delta Import's watermark column cannot be used: {unreadable.Reason}");
+
         var type = value switch
         {
             // A value carrying its own offset is normalised to UTC as it is rendered, exactly as an

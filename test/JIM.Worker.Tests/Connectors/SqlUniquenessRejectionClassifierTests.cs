@@ -35,15 +35,15 @@ public class SqlUniquenessRejectionClassifierTests
                 "Cannot insert duplicate key row in object 'dbo.#u' with unique index 'IX_Users_Upn'. The duplicate key value is (a@x.com).\nThe statement has been terminated.",
                 null)
             .SetName("SqlServer_2601UniqueIndex_Captured_IsClassifiedButUnattributed");
-        yield return new TestCaseData((int)SqlDatabaseType.NotSet, null, "23505",
+        yield return new TestCaseData((int)SqlDatabaseType.PostgreSql, null, "23505",
                 "23505: duplicate key value violates unique constraint \"t_email_key\"\n\nDETAIL: Key (email)=(x@y.z) already exists.",
                 "email")
             .SetName("PostgreSql_23505WithDetail_Captured_IsTheColumn");
-        yield return new TestCaseData((int)SqlDatabaseType.NotSet, null, "23505",
+        yield return new TestCaseData((int)SqlDatabaseType.PostgreSql, null, "23505",
                 "23505: duplicate key value violates unique constraint \"t_a_b_key\"\n\nDETAIL: Key (a, b)=(p, q) already exists.",
                 null)
             .SetName("PostgreSql_23505OnTwoColumns_Captured_IsClassifiedButUnattributed");
-        yield return new TestCaseData((int)SqlDatabaseType.NotSet, null, "23505",
+        yield return new TestCaseData((int)SqlDatabaseType.PostgreSql, null, "23505",
                 "23505: duplicate key value violates unique constraint \"t_email_key\"\n\nDETAIL: Detail redacted as it may contain sensitive data. Specify 'Include Error Detail' in the connection string to include this information.",
                 null)
             .SetName("PostgreSql_23505WithDetailRedacted_Captured_IsClassifiedButUnattributed");
@@ -66,7 +66,7 @@ public class SqlUniquenessRejectionClassifierTests
         yield return new TestCaseData((int)SqlDatabaseType.SqlServer, 547, null,
                 "The INSERT statement conflicted with the FOREIGN KEY constraint \"FK_Users_Department\".")
             .SetName("SqlServer_ForeignKey_IsNotClassified");
-        yield return new TestCaseData((int)SqlDatabaseType.NotSet, null, "23503",
+        yield return new TestCaseData((int)SqlDatabaseType.PostgreSql, null, "23503",
                 "23503: insert or update on table \"t\" violates foreign key constraint \"t_dept_fkey\"")
             .SetName("PostgreSql_ForeignKey_IsNotClassified");
         yield return new TestCaseData((int)SqlDatabaseType.Oracle, 1400, null,

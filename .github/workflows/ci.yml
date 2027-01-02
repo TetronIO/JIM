@@ -287,6 +287,48 @@ jobs:
       if: always()
       run: pwsh -File ./test/scripts/Start-SqlServerTlsTestServer.ps1 -Stop
 
+  postgres-tls-tests:
+    # Runs the RequiresPostgresTls NUnit tier against a real PostgreSQL presenting
+    # a certificate issued by a CA nobody trusts (#1452). These fixtures self-skip
+    # in build-and-test (JIM_TEST_PGTLS_HOST unset); here the fixture script stands
+    # the server up and exports the environment variables that flip them from
+    # Assert.Ignore to run. JIM validates a PostgreSQL certificate in its own
+    # callback, and the handshake starts only after an SSLRequest, neither of which a
+    # unit test reaches. Needs no root.
+    # Depends only on the commit, so the nightly run (image drift only) skips it; see the schedule trigger.
+    if: github.event_name != 'schedule'
+    runs-on: ${{ github.event_name == 'push' && 'self-hosted' || 'ubuntu-latest' }}
+
+    steps:
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+    - name: Setup .NET
+      uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9  # v4.3.1
+      with:
+        dotnet-version: 10.0.x
+    - name: Restore dependencies
+      run: dotnet restore JIM.sln --locked-mode
+    - name: Build
+      run: dotnet build test/JIM.Worker.Tests/ --no-restore
+    # Pulled up front with a retry, as ldaps-tests does, so a transient registry
+    # refusal fails here with a clear message rather than inside docker run.
+    - name: Pull PostgreSQL image
+      run: |
+        for attempt in 1 2 3; do
+          docker pull postgres:18 && exit 0
+          sleep 30
+        done
+        echo "Failed to pull postgres:18 after 3 attempts."
+        exit 1
+    - name: Start PostgreSQL TLS test server
+      run: pwsh -File ./test/scripts/Start-PostgresTlsTestServer.ps1
+    - name: Run PostgreSQL TLS certificate validation tests (RequiresPostgresTls)
+      run: dotnet test test/JIM.Worker.Tests/ --no-build --filter "Category=RequiresPostgresTls" --verbosity normal
+    # The self-hosted runner used on push events is not ephemeral; without this the
+    # container and generated certificates outlive the job.
+    - name: Tear down PostgreSQL TLS test server
+      if: always()
+      run: pwsh -File ./test/scripts/Start-PostgresTlsTestServer.ps1 -Stop
+
   oracle-tls-tests:
     # Runs the RequiresOracleTls NUnit tier against a real Oracle Database TCPS listener presenting a
     # certificate under a root and an intermediate nobody trusts (#2581). These fixtures self-skip in
