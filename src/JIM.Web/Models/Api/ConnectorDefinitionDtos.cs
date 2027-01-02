@@ -315,6 +315,12 @@ public class ConnectorDefinitionSettingDto
     public string? RequiredWhenValue { get; set; }
 
     /// <summary>
+    /// Every value of <see cref="RequiredWhenSetting"/> that makes this setting required, where more than one does;
+    /// otherwise null, and <see cref="RequiredWhenValue"/> is the only one.
+    /// </summary>
+    public List<string>? RequiredWhenValues { get; set; }
+
+    /// <summary>
     /// Creates a DTO from an entity.
     /// </summary>
     public static ConnectorDefinitionSettingDto FromEntity(ConnectorDefinitionSetting entity)
@@ -335,7 +341,8 @@ public class ConnectorDefinitionSettingDto
             RequiredGroup = entity.RequiredGroup,
             RequiredGroupCardinality = entity.RequiredGroupCardinality.ToString(),
             RequiredWhenSetting = entity.RequiredWhenSetting,
-            RequiredWhenValue = entity.RequiredWhenValue
+            RequiredWhenValue = entity.RequiredWhenValue,
+            RequiredWhenValues = entity.RequiredWhenValues
         };
     }
 }

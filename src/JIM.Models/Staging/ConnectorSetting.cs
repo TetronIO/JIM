@@ -57,10 +57,11 @@ public class ConnectorSetting
 
     /// <summary>
     /// The Name of another setting that controls whether this setting is relevant. When set, this setting is only
-    /// relevant (shown and required) while the controlling setting's current value equals <see cref="RequiredWhenValue"/>;
+    /// relevant (shown and required) while the controlling setting's current value is <see cref="RequiredWhenValue"/> or one
+    /// of <see cref="RequiredWhenValues"/>;
     /// otherwise it is hidden in the UI and ignored by validation. Use for conditionally-relevant settings, e.g. a
     /// setting that only applies when a "use secure connection" checkbox is enabled. Must be paired with
-    /// <see cref="RequiredWhenValue"/>. Conditions may be chained: a setting whose controlling setting is itself
+    /// one or both of them. Conditions may be chained: a setting whose controlling setting is itself
     /// hidden is hidden too, so a value left behind by an earlier configuration never brings it back.
     /// Enforced generically; see ConnectorSettingValidator.
     /// </summary>
@@ -72,6 +73,14 @@ public class ConnectorSetting
     /// for an integer use its decimal string. Ignored when <see cref="RequiredWhenSetting"/> is not set.
     /// </summary>
     public string? RequiredWhenValue { get; set; }
+
+    /// <summary>
+    /// The values that make this setting relevant, where more than one does: the setting is relevant while the
+    /// <see cref="RequiredWhenSetting"/> holds any of them. Compared as <see cref="RequiredWhenValue"/> is. A setting
+    /// that declares this also declares <see cref="RequiredWhenValue"/>, as one of the values, so that an API client
+    /// written before this existed still sees a condition it understands. Null for a setting with a single value.
+    /// </summary>
+    public List<string>? RequiredWhenValues { get; set; }
 
     /// <summary>
     /// The key of the feature flag this setting belongs to, for a setting whose feature is still behind one. While that

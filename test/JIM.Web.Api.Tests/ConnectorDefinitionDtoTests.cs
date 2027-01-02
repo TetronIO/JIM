@@ -209,6 +209,24 @@ public class ConnectorDefinitionDtoTests
     }
 
     [Test]
+    public void FromEntity_SettingWithSeveralRequiredWhenValues_MapsThemBesideTheSingleValue()
+    {
+        var definition = BuildDefinition();
+        var setting = definition.Settings.Single();
+        setting.RequiredWhenSetting = "Database Type";
+        setting.RequiredWhenValue = "Microsoft SQL Server";
+        setting.RequiredWhenValues = ["Microsoft SQL Server", "PostgreSQL"];
+
+        var dto = ConnectorDefinitionDto.FromEntity(definition).Settings.Single();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(dto.RequiredWhenValue, Is.EqualTo("Microsoft SQL Server"));
+            Assert.That(dto.RequiredWhenValues, Is.EqualTo(new[] { "Microsoft SQL Server", "PostgreSQL" }));
+        }
+    }
+
+    [Test]
     public void FromEntity_SettingWithExample_MapsTheExample()
     {
         var definition = BuildDefinition();

@@ -14,8 +14,8 @@ namespace JIM.Models.Staging;
 /// <item>Required: a setting marked <see cref="ConnectorSetting.Required"/> (or made required by a satisfied
 /// <see cref="ConnectorSetting.RequiredWhenSetting"/>) must have a value.</item>
 /// <item>RequiredGroup: at least one (or, for ExactlyOne cardinality, exactly one) member of a named group must have a value.</item>
-/// <item>RequiredWhen: a setting is only relevant (shown and required) while its controlling setting holds a given value;
-/// otherwise it is hidden and ignored.</item>
+/// <item>RequiredWhen: a setting is only relevant (shown and required) while its controlling setting holds a given value,
+/// or one of several; otherwise it is hidden and ignored.</item>
 /// </list>
 /// The three compose: a group only constrains the members that currently apply, so a group whose members are all
 /// hidden asks for nothing, and a group's members are never required individually because the group's cardinality
@@ -104,7 +104,12 @@ public static class ConnectorSettingValidator
         if (!IsConditionMet(settingValues, controller.Setting, settingsBeingEvaluated))
             return false;
 
-        return string.Equals(GetCurrentValueAsString(controller), setting.RequiredWhenValue, StringComparison.OrdinalIgnoreCase);
+        var currentValue = GetCurrentValueAsString(controller);
+        if (currentValue == null)
+            return false;
+
+        return string.Equals(currentValue, setting.RequiredWhenValue, StringComparison.OrdinalIgnoreCase) ||
+               setting.RequiredWhenValues?.Contains(currentValue, StringComparer.OrdinalIgnoreCase) == true;
     }
 
     /// <summary>

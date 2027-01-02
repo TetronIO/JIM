@@ -504,6 +504,42 @@ public class ConnectorSettingValidatorTests
         Assert.That(results, Is.Empty);
     }
 
+    [TestCase("Engine A", true)]
+    [TestCase("Engine B", true)]
+    [TestCase("engine b", true)]
+    [TestCase("Engine C", false)]
+    [TestCase(null, false)]
+    public void Validate_SeveralRequiredWhenValues_RequiresTheSettingForAnyOfThem(string? engine, bool expectRequired)
+    {
+        var settingValues = new List<ConnectedSystemSettingValue>
+        {
+            CreateSettingValue("Engine", requiredGroup: null, type: ConnectedSystemSettingType.DropDown, stringValue: engine),
+            CreateSettingValue("Database", requiredGroup: null,
+                requiredWhenSetting: "Engine", requiredWhenValue: "Engine A", requiredWhenValues: ["Engine A", "Engine B"])
+        };
+
+        var results = ConnectorSettingValidator.Validate(settingValues);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(results, Has.Count.EqualTo(expectRequired ? 1 : 0));
+            Assert.That(ConnectorSettingValidator.IsConditionMet(settingValues, settingValues[1].Setting), Is.EqualTo(expectRequired));
+        }
+    }
+
+    [Test]
+    public void IsConditionMet_OnlyRequiredWhenValuesDeclared_IgnoresTheAbsentSingleValue()
+    {
+        // A controlling setting nobody has answered holds null, as does the single value: that is not a match.
+        var settingValues = new List<ConnectedSystemSettingValue>
+        {
+            CreateSettingValue("Engine", requiredGroup: null, type: ConnectedSystemSettingType.DropDown),
+            CreateSettingValue("Database", requiredGroup: null, requiredWhenSetting: "Engine", requiredWhenValues: ["Engine A"])
+        };
+
+        Assert.That(ConnectorSettingValidator.IsConditionMet(settingValues, settingValues[1].Setting), Is.False);
+    }
+
     [Test]
     public void IsConditionMet_NoRequiredWhen_ReturnsTrue()
     {
@@ -936,7 +972,8 @@ public class ConnectorSettingValidatorTests
         bool required = false,
         bool checkboxValue = false,
         string? requiredWhenSetting = null,
-        string? requiredWhenValue = null)
+        string? requiredWhenValue = null,
+        List<string>? requiredWhenValues = null)
     {
         return new ConnectedSystemSettingValue
         {
@@ -948,7 +985,8 @@ public class ConnectorSettingValidatorTests
                 RequiredGroupCardinality = cardinality,
                 Required = required,
                 RequiredWhenSetting = requiredWhenSetting,
-                RequiredWhenValue = requiredWhenValue
+                RequiredWhenValue = requiredWhenValue,
+                RequiredWhenValues = requiredWhenValues
             },
             StringValue = stringValue,
             IntValue = intValue,
