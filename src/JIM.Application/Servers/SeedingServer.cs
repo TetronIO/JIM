@@ -1986,6 +1986,7 @@ internal class SeedingServer
                     RequiredGroupCardinality = latestSetting.RequiredGroupCardinality,
                     RequiredWhenSetting = latestSetting.RequiredWhenSetting,
                     RequiredWhenValue = latestSetting.RequiredWhenValue,
+                    RequiredWhenValues = latestSetting.RequiredWhenValues,
                     FeatureFlagKey = latestSetting.FeatureFlagKey
                 });
                 hasChanges = true;
@@ -2004,6 +2005,8 @@ internal class SeedingServer
                     existingSetting.RequiredGroupCardinality != latestSetting.RequiredGroupCardinality ||
                     existingSetting.RequiredWhenSetting != latestSetting.RequiredWhenSetting ||
                     existingSetting.RequiredWhenValue != latestSetting.RequiredWhenValue ||
+                    !(existingSetting.RequiredWhenValues ?? []).SequenceEqual(latestSetting.RequiredWhenValues ?? []) ||
+                    !(existingSetting.DropDownValues ?? []).SequenceEqual(latestSetting.DropDownValues ?? []) ||
                     existingSetting.FeatureFlagKey != latestSetting.FeatureFlagKey ||
                     existingSetting.DefaultCheckboxValue != latestSetting.DefaultCheckboxValue ||
                     existingSetting.DefaultStringValue != latestSetting.DefaultStringValue ||
@@ -2019,6 +2022,8 @@ internal class SeedingServer
                     existingSetting.RequiredGroupCardinality = latestSetting.RequiredGroupCardinality;
                     existingSetting.RequiredWhenSetting = latestSetting.RequiredWhenSetting;
                     existingSetting.RequiredWhenValue = latestSetting.RequiredWhenValue;
+                    existingSetting.RequiredWhenValues = latestSetting.RequiredWhenValues;
+                    existingSetting.DropDownValues = latestSetting.DropDownValues;
                     existingSetting.FeatureFlagKey = latestSetting.FeatureFlagKey;
                     existingSetting.DefaultCheckboxValue = latestSetting.DefaultCheckboxValue;
                     existingSetting.DefaultStringValue = latestSetting.DefaultStringValue;

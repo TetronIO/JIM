@@ -1,10 +1,10 @@
 // Copyright (c) Tetron Limited. All rights reserved.
 // Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
-using System.Data.Common;
 using System.Text.RegularExpressions;
 using JIM.Connectors.Sql.Providers;
 using Microsoft.Data.SqlClient;
+using Npgsql;
 using Oracle.ManagedDataAccess.Client;
 
 namespace JIM.Connectors.Sql;
@@ -15,7 +15,7 @@ namespace JIM.Connectors.Sql;
 /// <para>
 /// Classification is a table of (server family, error code, message pattern), read in order. Error numbers are
 /// provider-specific (Oracle's 1 is not SQL Server's 1), so each row applies to one database type; PostgreSQL's row
-/// keys on the SQLSTATE every driver for it reports, so it applies to whichever provider surfaces it. The column is
+/// keys on the SQLSTATE, which databases share without meaning quite the same by it. The column is
 /// taken only from the database's own text and only when it names exactly one: SQL Server names the constraint or
 /// index but never the column, so its refusals are classified without one, and a composite key names no single
 /// column to revise.
@@ -42,7 +42,7 @@ internal static class SqlUniquenessRejectionClassifier
             "Duplicate key row in a unique index; names the index, not the column"),
         new("Oracle", SqlDatabaseType.Oracle, ErrorNumber: 1, SqlState: null, message => SingleColumn(OracleColumns, message),
             "ORA-00001 unique constraint violated; the column where Oracle 23ai names exactly one"),
-        new("PostgreSQL", DatabaseType: null, ErrorNumber: null, SqlState: "23505", message => SingleColumn(PostgreSqlKeyColumns, message),
+        new("PostgreSQL", SqlDatabaseType.PostgreSql, ErrorNumber: null, SqlState: "23505", message => SingleColumn(PostgreSqlKeyColumns, message),
             "SQLSTATE 23505 unique_violation; the column where the detail names exactly one (it is redacted unless the connection includes error detail)")
     ];
 
@@ -69,7 +69,7 @@ internal static class SqlUniquenessRejectionClassifier
 
     /// <summary>
     /// Classifies the exception an export failed with, reading the error number from the provider's own exception
-    /// type and the SQLSTATE from any other database exception.
+    /// type, or PostgreSQL's SQLSTATE.
     /// </summary>
     internal static bool TryClassify(Exception exception, out string? rejectedAttributeName)
     {
@@ -79,8 +79,8 @@ internal static class SqlUniquenessRejectionClassifier
                 return TryClassify(SqlDatabaseType.SqlServer, sqlServer.Number, null, sqlServer.Message, out rejectedAttributeName);
             case OracleException oracle:
                 return TryClassify(SqlDatabaseType.Oracle, oracle.Number, null, oracle.Message, out rejectedAttributeName);
-            case DbException database:
-                return TryClassify(SqlDatabaseType.NotSet, null, database.SqlState, database.Message, out rejectedAttributeName);
+            case PostgresException postgres:
+                return TryClassify(SqlDatabaseType.PostgreSql, null, postgres.SqlState, postgres.Message, out rejectedAttributeName);
             default:
                 rejectedAttributeName = null;
                 return false;
@@ -89,10 +89,12 @@ internal static class SqlUniquenessRejectionClassifier
 
     private static bool Applies(SqlUniquenessRejectionRule rule, SqlDatabaseType databaseType, int? errorNumber, string? sqlState)
     {
-        if (rule.SqlState != null)
-            return string.Equals(rule.SqlState, sqlState, StringComparison.Ordinal);
+        if (rule.DatabaseType != databaseType)
+            return false;
 
-        return rule.DatabaseType == databaseType && rule.ErrorNumber == errorNumber;
+        return rule.SqlState != null
+            ? string.Equals(rule.SqlState, sqlState, StringComparison.Ordinal)
+            : rule.ErrorNumber == errorNumber;
     }
 
     private static string? SingleColumn(Regex pattern, string message)

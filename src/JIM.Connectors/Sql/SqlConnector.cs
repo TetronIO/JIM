@@ -79,6 +79,11 @@ public class SqlConnector : IConnector, IConnectorCapabilities, IConnectorImport
     private SqlTrustedServerCertificates? _trustedServerCertificates;
 
     /// <summary>
+    /// The JIM certificate store's certificates handed to connections that validate through JIM.
+    /// </summary>
+    private readonly List<X509Certificate2> _storeCertificates = [];
+
+    /// <summary>
     /// How a provider is obtained for a database type. Tests substitute the dialect seam here so that
     /// connection handling can be exercised without a database server; production always resolves the
     /// real provider.
@@ -96,7 +101,7 @@ public class SqlConnector : IConnector, IConnectorCapabilities, IConnectorImport
 
     public string Name => ConnectorConstants.SqlConnectorName;
 
-    public string? Description => "Enables bi-directional synchronisation with relational databases, including Microsoft SQL Server and Oracle Database.";
+    public string? Description => "Enables bi-directional synchronisation with relational databases, including Microsoft SQL Server, Oracle Database and PostgreSQL.";
 
     public string? Url => "https://github.com/TetronIO/JIM";
     #endregion
@@ -211,15 +216,15 @@ public class SqlConnector : IConnector, IConnectorCapabilities, IConnectorImport
                 Description = "Which database server this Connected System runs on. It decides which details are asked for below, and which dialect JIM speaks.",
                 Category = ConnectedSystemSettingCategory.Connectivity,
                 Type = ConnectedSystemSettingType.DropDown,
-                DropDownValues = new List<string> { SqlConnectorConstants.DatabaseTypeSqlServer, SqlConnectorConstants.DatabaseTypeOracle }
+                DropDownValues = [SqlConnectorConstants.DatabaseTypeSqlServer, SqlConnectorConstants.DatabaseTypeOracle, SqlConnectorConstants.DatabaseTypePostgreSql]
             },
             new() { Name = SqlConnectorConstants.SettingHost, Required = true, Description = "The database server's hostname or IP address. For a named Microsoft SQL Server instance, use the SERVER\\INSTANCE form.", Category = ConnectedSystemSettingCategory.Connectivity, Type = ConnectedSystemSettingType.String },
 
             // Deliberately optional, and deliberately without a default: the two servers listen on
             // different ports, and Oracle uses a different one again for TCPS, so a single default
             // integer would be wrong for most administrators. Left blank, the dialect's own default applies.
-            new() { Name = SqlConnectorConstants.SettingPort, Required = false, Description = "The port the database server listens on. Leave blank to use the default for the database type: 1433 for Microsoft SQL Server, 1521 for Oracle Database, or 2484 for Oracle Database with encryption enabled.", Category = ConnectedSystemSettingCategory.Connectivity, Type = ConnectedSystemSettingType.Integer },
-            new() { Name = SqlConnectorConstants.SettingDatabaseName, RequiredWhenSetting = SqlConnectorConstants.SettingDatabaseType, RequiredWhenValue = SqlConnectorConstants.DatabaseTypeSqlServer, Description = "The database to connect to on this server.", Category = ConnectedSystemSettingCategory.Connectivity, Type = ConnectedSystemSettingType.String },
+            new() { Name = SqlConnectorConstants.SettingPort, Required = false, Description = "The port the database server listens on. Leave blank to use the default for the database type: 1433 for Microsoft SQL Server, 1521 for Oracle Database, 2484 for Oracle Database with TCPS encryption, or 5432 for PostgreSQL.", Category = ConnectedSystemSettingCategory.Connectivity, Type = ConnectedSystemSettingType.Integer },
+            new() { Name = SqlConnectorConstants.SettingDatabaseName, RequiredWhenSetting = SqlConnectorConstants.SettingDatabaseType, RequiredWhenValue = SqlConnectorConstants.DatabaseTypeSqlServer, RequiredWhenValues = [SqlConnectorConstants.DatabaseTypeSqlServer, SqlConnectorConstants.DatabaseTypePostgreSql], Description = "The database to connect to on this server.", Category = ConnectedSystemSettingCategory.Connectivity, Type = ConnectedSystemSettingType.String },
 
             // Oracle addresses a database by service name or by SID, never both. The choice is asked
             // first and each field then depends on it, so exactly one of them is ever required. A
@@ -248,11 +253,12 @@ public class SqlConnector : IConnector, IConnectorCapabilities, IConnectorImport
             {
                 Name = SqlConnectorConstants.SettingSqlServerEncryptConnection,
                 DefaultCheckboxValue = true,
-                Description = "Encrypt the connection to the database server. On by default, which is what a current SQL Server estate already does. The server's certificate is always validated: against the operating system's certificate bundle, and against any certificates added in Admin > Certificates. When a connection test fails on trust, JIM shows you the certificate the server presented so you can add it there.",
+                Description = "Encrypt the connection to the database server. On by default. The server's certificate is always validated: against the operating system's certificate bundle, and against any certificates added in Admin > Certificates. When a connection test fails on trust, JIM shows you the certificate the server presented so you can add it there.",
                 Category = ConnectedSystemSettingCategory.Connectivity,
                 Type = ConnectedSystemSettingType.CheckBox,
                 RequiredWhenSetting = SqlConnectorConstants.SettingDatabaseType,
-                RequiredWhenValue = SqlConnectorConstants.DatabaseTypeSqlServer
+                RequiredWhenValue = SqlConnectorConstants.DatabaseTypeSqlServer,
+                RequiredWhenValues = [SqlConnectorConstants.DatabaseTypeSqlServer, SqlConnectorConstants.DatabaseTypePostgreSql]
             },
             new()
             {
@@ -1011,6 +1017,9 @@ public class SqlConnector : IConnector, IConnectorCapabilities, IConnectorImport
     /// <exception cref="ServerCertificateRejectedException">The server's certificate was refused, and this says which certificate and why.</exception>
     private DbConnection OpenTrustingJimCertificateStore(ISqlProvider provider, SqlConnectionSettings connectionSettings, List<ConnectedSystemSettingValue> settingValues, ILogger logger)
     {
+        if (provider.ValidatesCertificatesThroughJim && connectionSettings.Encryption == SqlConnectionEncryption.Tls)
+            connectionSettings = connectionSettings with { TrustedCertificates = LoadStoreCertificates() };
+
         try
         {
             return Open(provider, connectionSettings);
@@ -1041,8 +1050,8 @@ public class SqlConnector : IConnector, IConnectorCapabilities, IConnectorImport
                 throw rejection;
 
             // Nothing to add to what the driver already decided: nothing JIM can vouch for in a form this
-            // driver accepts, or this attempt was already the retry.
-            if (toHandOver == null || connectionSettings.PinnedTrustPath != null)
+            // driver accepts, this attempt was already the retry, or JIM made the decision itself the first time.
+            if (toHandOver == null || connectionSettings.PinnedTrustPath != null || provider.ValidatesCertificatesThroughJim)
                 throw;
 
             // A failure to prepare the file is reported as the connection failure it accompanies, rather
@@ -1055,6 +1064,17 @@ public class SqlConnector : IConnector, IConnectorCapabilities, IConnectorImport
 
             return Open(provider, connectionSettings with { PinnedTrustPath = _trustedServerCertificates!.Path });
         }
+    }
+
+    /// <summary>
+    /// The JIM certificate store, read afresh for each connection so that one added since the last is honoured, and
+    /// held until the Connector is disposed because a connection may validate against it for as long as it is open.
+    /// </summary>
+    private List<X509Certificate2> LoadStoreCertificates()
+    {
+        var certificates = ServerCertificateDiagnosis.LoadTrustedCertificates(_certificateProvider);
+        _storeCertificates.AddRange(certificates);
+        return certificates;
     }
 
     /// <summary>
@@ -1191,6 +1211,7 @@ public class SqlConnector : IConnector, IConnectorCapabilities, IConnectorImport
         {
             SqlConnectorConstants.DatabaseTypeSqlServer => SqlDatabaseType.SqlServer,
             SqlConnectorConstants.DatabaseTypeOracle => SqlDatabaseType.Oracle,
+            SqlConnectorConstants.DatabaseTypePostgreSql => SqlDatabaseType.PostgreSql,
             _ => SqlDatabaseType.NotSet
         };
 
@@ -1296,7 +1317,7 @@ public class SqlConnector : IConnector, IConnectorCapabilities, IConnectorImport
             };
         }
 
-        // Microsoft SQL Server, and the fallback while a database type has not been chosen yet: encrypted
+        // Microsoft SQL Server and PostgreSQL, and the fallback while a database type has not been chosen yet: encrypted
         // unless an administrator has deliberately cleared the checkbox.
         return GetCheckbox(settingValues, SqlConnectorConstants.SettingSqlServerEncryptConnection) == false
             ? SqlConnectionEncryption.None
@@ -1500,6 +1521,10 @@ public class SqlConnector : IConnector, IConnectorCapabilities, IConnectorImport
 
             _trustedServerCertificates?.Dispose();
             _trustedServerCertificates = null;
+
+            foreach (var certificate in _storeCertificates)
+                certificate.Dispose();
+            _storeCertificates.Clear();
         }
 
         _disposed = true;

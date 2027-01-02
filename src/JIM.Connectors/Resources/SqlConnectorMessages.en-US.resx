@@ -15,7 +15,7 @@
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
   <data name="Connector_Description" xml:space="preserve">
-    <value>Enables bi-directional synchronization with relational databases, including Microsoft SQL Server and Oracle Database.</value>
+    <value>Enables bi-directional synchronization with relational databases, including Microsoft SQL Server, Oracle Database and PostgreSQL.</value>
   </data>
   <data name="Setting_Treat_RAW_16_Columns_as_Guid_Description" xml:space="preserve">
     <value>Oracle Database holds GUIDs in RAW(16) columns, but so it does digests and other binary values, and the catalog cannot tell them apart. Turn this on if RAW(16) columns in this database hold GUIDs; leave it off and they import as binary values.</value>

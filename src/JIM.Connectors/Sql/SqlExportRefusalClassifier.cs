@@ -7,6 +7,7 @@ using JIM.Connectors.Resources;
 using JIM.Connectors.Sql.Providers;
 using JIM.Models.Staging;
 using Microsoft.Data.SqlClient;
+using Npgsql;
 using Oracle.ManagedDataAccess.Client;
 
 namespace JIM.Connectors.Sql;
@@ -25,9 +26,8 @@ namespace JIM.Connectors.Sql;
 /// <para>
 /// Classification is a table of (server family, error code), read in order, in the same shape as
 /// <see cref="SqlUniquenessRejectionClassifier"/>, which is consulted first. Error numbers are provider-specific, so
-/// each SQL Server and Oracle row applies to one database type; PostgreSQL's rows key on the SQLSTATE, so they apply
-/// to whichever provider surfaces it. Anything the table does not name stays unclassified, which is deliberate for a
-/// database that never considered the change: a lost connection, a timeout, a deadlock, a cancelled statement or a
+/// each row applies to one database type; PostgreSQL's key on the SQLSTATE. Anything the table does not name stays
+/// unclassified, which is deliberate for a database that never considered the change: a lost connection, a timeout, a deadlock, a cancelled statement or a
 /// server out of resources.
 /// </para>
 /// </summary>
@@ -108,7 +108,7 @@ internal static class SqlExportRefusalClassifier
 
     /// <summary>
     /// The result for an export the database refused, or null when the failure is not a refusal. The error number is
-    /// read from the provider's own exception type and the SQLSTATE from any other database exception.
+    /// read from the provider's own exception type, or PostgreSQL's SQLSTATE.
     /// </summary>
     internal static ConnectedSystemExportResult? FailureFor(Exception exception)
     {
@@ -121,6 +121,7 @@ internal static class SqlExportRefusalClassifier
                 SqlText.Of(nameof(SqlConnectorMessages.Code_SqlServer), sqlServer.Number.ToString(CultureInfo.InvariantCulture))),
             OracleException oracle => (SqlDatabaseType.Oracle, oracle.Number, null,
                 SqlText.Of(nameof(SqlConnectorMessages.Code_Oracle), oracle.Number.ToString("00000", CultureInfo.InvariantCulture))),
+            PostgresException postgres => (SqlDatabaseType.PostgreSql, null, postgres.SqlState, SqlText.Of(nameof(SqlConnectorMessages.Code_SqlState), postgres.SqlState)),
             _ => (SqlDatabaseType.NotSet, null, database.SqlState, SqlText.Of(nameof(SqlConnectorMessages.Code_SqlState), database.SqlState ?? string.Empty))
         };
 
@@ -135,16 +136,19 @@ internal static class SqlExportRefusalClassifier
 
     private static bool Applies(SqlExportRefusalRule rule, SqlDatabaseType databaseType, int? errorNumber, string? sqlState)
     {
+        if (rule.DatabaseType != databaseType)
+            return false;
+
         if (rule.SqlState != null)
             return sqlState is { Length: 5 } && (rule.SqlState.Length == 2
                 ? sqlState.StartsWith(rule.SqlState, StringComparison.Ordinal)
                 : string.Equals(rule.SqlState, sqlState, StringComparison.Ordinal));
 
-        return rule.DatabaseType == databaseType && errorNumber >= rule.FirstErrorNumber && errorNumber <= rule.LastErrorNumber;
+        return errorNumber >= rule.FirstErrorNumber && errorNumber <= rule.LastErrorNumber;
     }
 
     private static SqlExportRefusalRule PostgreSql(string sqlState, ConnectedSystemExportErrorType errorType, string description) =>
-        new("PostgreSQL", DatabaseType: null, FirstErrorNumber: null, LastErrorNumber: null, sqlState, errorType, $"SQLSTATE {sqlState}: {description}");
+        new("PostgreSQL", SqlDatabaseType.PostgreSql, FirstErrorNumber: null, LastErrorNumber: null, sqlState, errorType, $"SQLSTATE {sqlState}: {description}");
 
     private static SqlExportRefusalRule SqlServer(int errorNumber, ConnectedSystemExportErrorType errorType, string description) =>
         new("SQL Server", SqlDatabaseType.SqlServer, errorNumber, errorNumber, SqlState: null, errorType, $"{errorNumber}: {description}");

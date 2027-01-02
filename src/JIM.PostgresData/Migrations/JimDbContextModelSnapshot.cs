@@ -4851,6 +4851,9 @@ namespace JIM.PostgresData.Migrations
                     b.Property<string>("RequiredWhenValue")
                         .HasColumnType("text");
 
+                    b.PrimitiveCollection<List<string>>("RequiredWhenValues")
+                        .HasColumnType("text[]");
+
                     b.Property<int>("Type")
                         .HasColumnType("integer");
 

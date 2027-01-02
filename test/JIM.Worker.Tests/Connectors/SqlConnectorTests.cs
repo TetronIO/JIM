@@ -108,7 +108,7 @@ public class SqlConnectorTests
     }
 
     [Test]
-    public void GetSettings_DatabaseType_IsRequiredDropDownOfThePriorityOneProviders()
+    public void GetSettings_DatabaseType_IsRequiredDropDownOfTheSupportedDatabases()
     {
         var setting = GetSetting(SqlConnectorConstants.SettingDatabaseType);
 
@@ -120,7 +120,8 @@ public class SqlConnectorTests
             Assert.That(setting.DropDownValues, Is.EquivalentTo(new[]
             {
                 SqlConnectorConstants.DatabaseTypeSqlServer,
-                SqlConnectorConstants.DatabaseTypeOracle
+                SqlConnectorConstants.DatabaseTypeOracle,
+                SqlConnectorConstants.DatabaseTypePostgreSql
             }));
         }
     }

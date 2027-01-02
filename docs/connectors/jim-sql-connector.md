@@ -1,6 +1,6 @@
 ---
 title: JIM SQL Connector
-description: Synchronise identities with tables in Microsoft SQL Server and Oracle Database, as a source, a target or both, and the settings it takes.
+description: Synchronise identities with tables in Microsoft SQL Server, Oracle Database and PostgreSQL, as a source, a target or both, and the settings it takes.
 type: object
 audience: administrator
 ---
@@ -33,7 +33,7 @@ properties:
 ```
 
 !!! note "This page is about databases JIM synchronises with"
-    JIM's own data store is PostgreSQL and is configured when JIM is deployed; see [Deployment](../administration/deployment.md). Nothing on this page affects it.
+    JIM's own data store is also PostgreSQL, and is configured when JIM is deployed; see [Deployment](../administration/deployment.md). Nothing on this page affects it, and it is not a database to synchronise with.
 
 ## :material-database-outline: Supported databases
 
@@ -41,8 +41,9 @@ properties:
 |----------|------------|-------|
 | **Microsoft SQL Server** | Host, optional port, database name; named instances supported (`SERVER\INSTANCE`) | Encrypted by default. Identity columns and defaults are read back when JIM creates a row. |
 | **Oracle Database** | Host, optional port, service name or SID | Encrypted by default with Native Network Encryption. Sequence-backed and identity keys are read back when JIM creates a row. Oracle Database Free 23ai works without changes. |
+| **PostgreSQL** | Host, optional port, database name | Encrypted by default. Identity and `serial` keys and defaults are read back when JIM creates a row. Tested against PostgreSQL 16 and 18. |
 
-Both databases use the same settings and the same Object Types document, and behave the same way; only the connection details differ. For other database engines, see [Wider database support](#wider-database-support).
+Every database uses the same Object Types document and behaves the same way; only the connection details differ. For other database engines, see [Wider database support](#wider-database-support).
 
 ## :material-format-list-checks: What the connector can do
 
@@ -63,8 +64,8 @@ Both databases use the same settings and the same Object Types document, and beh
 
 You will need:
 
-- **A database account for JIM**, with only the permissions the Run Profiles you plan to run need: read access for import, read and write access for export. Concrete grants for both databases are in [Database account permissions](jim-sql-connector-security.md#database-account-permissions). Create a dedicated account rather than sharing one.
-- **Network access** from the JIM host to the database server on its listening port (1433 for SQL Server, 1521 for Oracle, or whatever your DBA has set).
+- **A database account for JIM**, with only the permissions the Run Profiles you plan to run need: read access for import, read and write access for export. Concrete grants for each database are in [Database account permissions](jim-sql-connector-security.md#database-account-permissions). Create a dedicated account rather than sharing one.
+- **Network access** from the JIM host to the database server on its listening port (1433 for SQL Server, 1521 for Oracle, 5432 for PostgreSQL, or whatever your DBA has set).
 - **The server's certificate authority**, if the database uses a certificate your operating system does not already trust (an internal CA or a self-signed certificate). Add it under **Admin > Certificates** first, or add it when the connection test shows you the certificate; see [When the connection test fails on the certificate](jim-sql-connector-security.md#when-the-connection-test-fails-on-the-certificate).
 - **To know your tables**: which table or view holds each kind of object, which column (or columns) identifies a row, and which columns hold other rows' keys. A DBA can usually answer this in minutes.
 - **The time zone the database records in**, if it stores dates and times without an offset. Most do; see [Dates and times](#dates-and-times).
@@ -79,10 +80,10 @@ Create a Connected System and choose **JIM SQL Connector**. Fill in the settings
 
 | Setting | Required | What to enter |
 |---------|----------|---------------|
-| Database Type | Yes | **Microsoft SQL Server** or **Oracle Database**. The settings that follow change to suit. |
+| Database Type | Yes | **Microsoft SQL Server**, **Oracle Database** or **PostgreSQL**. The settings that follow change to suit. |
 | Host | Yes | The database server's hostname or IP address. For a named SQL Server instance, `SERVER\INSTANCE`. |
-| Port | No | Leave blank for the default (1433 for SQL Server; 1521 for Oracle, or 2484 for Oracle over TLS). |
-| Database Name | SQL Server | The database on that server. |
+| Port | No | Leave blank for the default (1433 for SQL Server; 1521 for Oracle, or 2484 for Oracle over TLS; 5432 for PostgreSQL). |
+| Database Name | SQL Server, PostgreSQL | The database on that server. |
 | Oracle Database Identified By | Oracle | **Service Name** (use this unless your DBA gives you a SID) or **SID**. |
 | Oracle Service Name | Oracle, by service name | For example `HRPROD.example.com`. On Oracle Database Free the pluggable database is `FREEPDB1`. |
 | Oracle SID | Oracle, by SID | For example `HRPROD`. |
@@ -100,9 +101,9 @@ JIM builds the connection string from these values; there is nothing to paste, a
 
 | Setting | Applies to | Default | What it does |
 |---------|------------|---------|--------------|
-| Encrypt Connection | SQL Server | On | Encrypts the connection with TLS. If the server cannot encrypt, the connection fails rather than falling back to plain text. The server's certificate is checked against your operating system's trusted authorities and any certificates you have added under **Admin > Certificates**. |
+| Encrypt Connection | SQL Server, PostgreSQL | On | Encrypts the connection with TLS. If the server cannot encrypt, the connection fails rather than falling back to plain text. The server's certificate is checked against your operating system's trusted authorities and any certificates you have added under **Admin > Certificates**. |
 | Oracle Encryption | Oracle | Native Network Encryption | **Native Network Encryption** encrypts the session on the ordinary listener with no certificates to manage, and is how most Oracle estates encrypt client traffic. **TCPS (TLS)** uses a TLS listener (usually port 2484) and a server certificate; one from your own certificate authority works once the root of its chain is trusted in JIM. **None** sends data unencrypted; use it only in a lab. |
-| Connection Timeout | Both | 30 seconds | How long to wait for the server before giving up. |
+| Connection Timeout | All | 30 seconds | How long to wait for the server before giving up. |
 
 #### Date and Time
 
@@ -228,7 +229,7 @@ What you will see:
 - **Each attribute's data type**, decided from the column's SQL type; the full mapping is in [Type mapping](#type-mapping). The attribute's Description tells you the column type it was decided from (`Source column type: NUMBER(10).`), and where the database cannot be definitive (Oracle's `NUMBER` columns in particular) you can change the type on the Schema tab. See [Attribute data types](../configuration/connected-system-attributes.md#attribute-data-types) for when you would want to.
 - **Writability.** Columns of a table are writable; the key columns are set when JIM creates a row and never changed afterwards; columns of a view or a `select` statement are read-only.
 - **Reference hints.** Where a table has a foreign key to another Object Type's key column, the attribute's Description says so and shows you the `referencesObjectType` line to add to your document. JIM suggests; you decide.
-- **Columns JIM cannot synchronise.** A column of a type JIM has no equivalent for (`xml`, `geography`, and the others listed under [Type mapping](#type-mapping)) is left out, and the schema import's warnings name it. Expose it through a view that casts it to a supported type if you need it.
+- **Columns JIM cannot synchronise.** A column of a type JIM has no equivalent for (`geography`, `interval`, and the others listed under [Type mapping](#type-mapping)) is left out, and the schema import's warnings name it. Expose it through a view that casts it to a supported type if you need it.
 
 ### Step 4: Run Profiles and Synchronisation Rules
 
@@ -251,7 +252,7 @@ A database keeps no record of what changed unless you give it one, so a Delta Im
 | **Change-Log Table** (recommended) | A table your database writes a row to for every change: the object's key, what kind of change it was, and a sequence number or timestamp. Usually filled by a trigger. | Creates, updates and **deletes**. |
 | **Watermark Column** | A last-modified or version column on each table, and on each related table. | Creates and updates. **Deletes are not detected**, because a deleted row has nothing left to compare; schedule a Full Import to pick those up. |
 
-Each mode has a step-by-step guide with the table and trigger definitions for both databases:
+Each mode has a step-by-step guide with the table and trigger definitions for each database:
 
 - [Delta Import with a change-log table](jim-sql-connector-delta-import-change-log.md)
 - [Delta Import with a watermark column](jim-sql-connector-delta-import-watermark.md)
@@ -287,42 +288,43 @@ Before JIM chooses a Generated Value exported to this database, it can ask the d
 
 JIM decides each attribute's type from the column's declared SQL type:
 
-| JIM type | Microsoft SQL Server | Oracle Database |
-|----------|----------------------|-----------------|
-| Text | `char`, `nchar`, `varchar`, `nvarchar`, `text`, `ntext` | `CHAR`, `NCHAR`, `VARCHAR2`, `NVARCHAR2`, `CLOB`, `NCLOB`, `LONG` |
-| Number | `int`, `smallint`, `tinyint` | `NUMBER(p,0)` with p up to 9 |
-| Long Number | `bigint` | `NUMBER(p,0)` with p from 10 to 18 |
-| Decimal | `decimal`, `numeric`, `money`, `smallmoney`, `float`, `real` | `NUMBER(p,0)` with p of 19 or more; `NUMBER(p,s)` with a scale; `NUMBER` with no precision; `BINARY_FLOAT`, `BINARY_DOUBLE` |
-| Boolean | `bit` | `NUMBER(1)`, when **Treat NUMBER(1) Columns as Boolean** is on |
-| Date/Time | `date`, `datetime`, `datetime2`, `smalldatetime`, `datetimeoffset` | `DATE`, `TIMESTAMP`, `TIMESTAMP WITH TIME ZONE`, `TIMESTAMP WITH LOCAL TIME ZONE` |
-| GUID | `uniqueidentifier` | `RAW(16)`, when **Treat RAW(16) Columns as Guid** is on |
-| Binary | `binary`, `varbinary`, `image`, `timestamp` / `rowversion` | `RAW`, `LONG RAW`, `BLOB` |
-| Reference | Any column you list under `columns` with `referencesObjectType` | Any column you list under `columns` with `referencesObjectType` |
+| JIM type | Microsoft SQL Server | Oracle Database | PostgreSQL |
+|----------|----------------------|-----------------|------------|
+| Text | `char`, `nchar`, `varchar`, `nvarchar`, `text`, `ntext` | `CHAR`, `NCHAR`, `VARCHAR2`, `NVARCHAR2`, `CLOB`, `NCLOB`, `LONG` | `varchar`, `char`, `text`, `citext`, `name`, any `enum`, `json`, `jsonb`, `xml` |
+| Number | `int`, `smallint`, `tinyint` | `NUMBER(p,0)` with p up to 9 | `integer`, `smallint` |
+| Long Number | `bigint` | `NUMBER(p,0)` with p from 10 to 18 | `bigint` |
+| Decimal | `decimal`, `numeric`, `money`, `smallmoney`, `float`, `real` | `NUMBER(p,0)` with p of 19 or more; `NUMBER(p,s)` with a scale; `NUMBER` with no precision; `BINARY_FLOAT`, `BINARY_DOUBLE` | `numeric`, `money`, `real`, `double precision` |
+| Boolean | `bit` | `NUMBER(1)`, when **Treat NUMBER(1) Columns as Boolean** is on | `boolean` |
+| Date/Time | `date`, `datetime`, `datetime2`, `smalldatetime`, `datetimeoffset` | `DATE`, `TIMESTAMP`, `TIMESTAMP WITH TIME ZONE`, `TIMESTAMP WITH LOCAL TIME ZONE` | `date`, `timestamp`, `timestamptz` |
+| GUID | `uniqueidentifier` | `RAW(16)`, when **Treat RAW(16) Columns as Guid** is on | `uuid` |
+| Binary | `binary`, `varbinary`, `image`, `timestamp` / `rowversion` | `RAW`, `LONG RAW`, `BLOB` | `bytea` |
+| Reference | Any column you list under `columns` with `referencesObjectType` | The same | The same |
 
-Two things to know:
+Three things to know:
 
 - **An Oracle `NUMBER(10)` key is a Long Number, not a Number.** Oracle's single `NUMBER` type can only be narrowed by its declared precision, and ten digits is more than a 32-bit number holds. If such a column needs to flow to a built-in Metaverse Attribute that is a Number (`Employee Number` is the usual one), change the attribute's type to Number on the Schema tab; the procedure is in [Attribute data types](../configuration/connected-system-attributes.md#attribute-data-types).
-- **Floating-point columns are approximate.** `float`, `real`, `BINARY_FLOAT` and `BINARY_DOUBLE` are read as Decimal so that they can be compared numerically, but a binary floating-point value does not round-trip to decimal exactly. Prefer an exact numeric column where JIM is authoritative for the value.
+- **PostgreSQL rewrites a `jsonb` value as it stores it.** Spacing, key order and duplicate keys are not kept, so the text JIM reads back can differ from the text it exported, and JIM then sees a difference to correct. Use `json` or `text` for a column JIM writes.
+- **Floating-point columns are approximate.** `float`, `real`, `double precision`, `BINARY_FLOAT` and `BINARY_DOUBLE` are read as Decimal so that they can be compared numerically, but a binary floating-point value does not round-trip to decimal exactly. Prefer an exact numeric column where JIM is authoritative for the value.
 
-A Decimal attribute holds 28 significant digits. A value wider than that is reported rather than rounded, naming the column. Column types JIM has no equivalent for (`xml`, `XMLTYPE`, `sql_variant`, `hierarchyid`, `geography`, `geometry`, `INTERVAL`, `time`, `ROWID`, `BFILE`) are left out of the schema with a warning; expose them through a view that casts to a supported type if they need synchronising.
+A Decimal attribute holds 28 significant digits. A value wider than that is reported rather than rounded, naming the column. Column types JIM has no equivalent for (SQL Server `xml`, `XMLTYPE`, `sql_variant`, `hierarchyid`, `geography`, `geometry`, `INTERVAL`, `time`, `ROWID`, `BFILE`, and PostgreSQL arrays, ranges and network addresses) are left out of the schema with a warning; expose them through a view that casts to a supported type if they need synchronising.
 
 ### Dates and times
 
-JIM stores every date and time in UTC. A column that carries its own offset (`datetimeoffset`, `TIMESTAMP WITH TIME ZONE`) is converted exactly. A column that does not (`datetime2`, `DATE`, `TIMESTAMP`) is read as being in the Connected System's **Database Time Zone**, and written back in that zone on export. The default, `UTC`, is right for a database whose server clock is UTC; enter the IANA name of the zone (`Europe/London`, `Australia/Sydney`) for an application that records local time.
+JIM stores every date and time in UTC. A column that carries its own offset (`datetimeoffset`, `TIMESTAMP WITH TIME ZONE`, `timestamptz`) is converted exactly. A column that does not (`datetime2`, `DATE`, `TIMESTAMP`) is read as being in the Connected System's **Database Time Zone**, and written back in that zone on export. The default, `UTC`, is right for a database whose server clock is UTC; enter the IANA name of the zone (`Europe/London`, `Australia/Sydney`) for an application that records local time.
 
 In a zone with daylight saving, the hour the clocks skip in spring and the hour they repeat in autumn are handled for you: a value in the skipped hour is read with the offset in force just before the clocks moved, as PostgreSQL and Java read it, rather than failing the row; a value in the repeated hour is taken as standard time.
 
 On Oracle, JIM also sets the database session's time zone to the same value, which is what makes `TIMESTAMP WITH LOCAL TIME ZONE` columns read correctly. If the Oracle server does not recognise the zone name you entered, the connection is refused with a message saying so.
 
+A PostgreSQL `infinity` date or `NaN` number has no equivalent in JIM and is reported against its object rather than imported; see [Troubleshooting the SQL Connector](jim-sql-connector-troubleshooting.md#a-postgresql-date-or-number-is-reported-as-having-no-equivalent).
+
 A date and time attribute value is held to the microsecond (six fractional digits), so the seventh digit of a `datetime2(7)` value is dropped when it is imported, and the same value imported again is not a change.
 
 Schema discovery gives each date column a [Date resolution](../configuration/connected-system-attributes.md#date-resolution) from its type: a `datetime2(3)` column holds milliseconds, a legacy `datetime` ten milliseconds, a SQL Server `date` whole days. JIM exports each date at that resolution and compares at it, so a fraction the column cannot hold is not exported again on every run. Removing a date from a related table removes the rows that fall within that step of the column's resolution, so a legacy `datetime` row stored as `.003` goes when JIM removes the date it sent as `.000`.
 
-The Connector's own Delta Import watermarks and anchors are held more finely, to a ten-millionth of a second (seven fractional digits). An Oracle `TIMESTAMP(9)` column is fine as a Delta Import watermark, change-log sequence or anchor so long as its values carry no more digits than that, which is always the case for values from `SYSTIMESTAMP` (microseconds). A value with genuine nanoseconds is read back shortened, so the row a page or a run stopped on is read again.
-
 ## :material-file-document-outline: Worked examples
 
-[SQL Connector Worked Examples](jim-sql-connector-examples.md) configures two databases end to end: an HR application on Microsoft SQL Server, and an HR schema with groups on Oracle Database.
+[SQL Connector Worked Examples](jim-sql-connector-examples.md) configures a database on each engine end to end: an HR application on Microsoft SQL Server, an HR schema with groups on Oracle Database, and a staff directory on PostgreSQL.
 
 ## :material-shield-lock-outline: Security
 
@@ -332,11 +334,11 @@ The Connector's own Delta Import watermarks and anchors are held more finely, to
 
 The Oracle dialect uses **Oracle Data Provider for .NET, Managed Driver** (`Oracle.ManagedDataAccess.Core`), which Oracle distributes under the **Oracle Free Distribution, Hosting, and Use Terms and Conditions**. Those terms allow the driver to be redistributed unmodified and used in your business operations at no charge, provided a copy of the terms accompanies any distribution and Oracle's notices are left in place. JIM ships a copy of the terms in every image at `/app/third-party-notices/` and in the repository under [`third-party-notices/`](https://github.com/TetronIO/JIM/tree/main/third-party-notices). If your organisation has its own licence agreement with Oracle covering the driver, that agreement applies instead. Please read the terms; this notice is not legal advice.
 
-The SQL Server dialect uses `Microsoft.Data.SqlClient`, which is MIT licensed.
+The SQL Server driver, `Microsoft.Data.SqlClient`, is MIT licensed, and the PostgreSQL driver, `Npgsql`, is under the PostgreSQL Licence.
 
 ## :material-database-plus-outline: Wider database support
 
-The connector supports Microsoft SQL Server and Oracle Database; for other engines, see the [Roadmap](../reference/roadmap.md). If you need another database engine, or need one of those sooner, tell us in the [Ideas category of GitHub Discussions](https://github.com/TetronIO/JIM/discussions/categories/ideas); what comes next is decided by who asks.
+The connector supports Microsoft SQL Server, Oracle Database and PostgreSQL; for other engines, see the [Roadmap](../reference/roadmap.md). If you need another database engine, or need one of those sooner, tell us in the [Ideas category of GitHub Discussions](https://github.com/TetronIO/JIM/discussions/categories/ideas); what comes next is decided by who asks.
 
 ## :material-wrench-outline: Troubleshooting
 

@@ -20,6 +20,7 @@ internal static class SqlProviderFactory
         {
             SqlDatabaseType.SqlServer => new SqlServerProvider(),
             SqlDatabaseType.Oracle => new OracleProvider(),
+            SqlDatabaseType.PostgreSql => new PostgresProvider(),
             _ => throw new NotSupportedException($"The JIM SQL Connector has no provider for database type '{databaseType}'.")
         };
     }

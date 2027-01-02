@@ -3,7 +3,7 @@
 
 <#
 .SYNOPSIS
-    JIM SQL Connector provider x capability matrix (SQL Server, Oracle)
+    JIM SQL Connector provider x capability matrix (SQL Server, Oracle, PostgreSQL)
 
 .DESCRIPTION
     The JIM SQL Connector's correctness gate. One scenario implementation, executed once per supported
@@ -27,11 +27,11 @@
 
     Coverage tiers, following the Scenario 011 precedent:
       -Quick      the representative subset for the regular gate
-      (default)   every functional row, both providers
+      (default)   every functional row, every requested provider
       -FullMatrix everything plus the 500,000-row scale import
 
 .PARAMETER Provider
-    Which database server(s) to run against: SqlServer, Oracle, or Both.
+    Which database server(s) to run against: SqlServer, Oracle, Postgres, Both (SqlServer and Oracle) or All.
 
 .PARAMETER Quick
     Representative subset only. Mutually exclusive with -FullMatrix.
@@ -45,7 +45,7 @@ param(
     [string]$Step = "All",
 
     [Parameter(Mandatory=$false)]
-    [ValidateSet("SqlServer", "Oracle", "Both")]
+    [ValidateSet("SqlServer", "Oracle", "Postgres", "Both", "All")]
     [string]$Provider = "Both",
 
     [Parameter(Mandatory=$false)]
@@ -90,7 +90,11 @@ if (-not $ApiKey) {
 }
 
 $activeTier = if ($Quick) { 'Quick' } elseif ($FullMatrix) { 'FullMatrix' } else { 'Default' }
-$providers = if ($Provider -eq "Both") { @("SqlServer", "Oracle") } else { @($Provider) }
+$providers = @(switch ($Provider) {
+    "Both"  { @("SqlServer", "Oracle") }
+    "All"   { @("SqlServer", "Oracle", "Postgres") }
+    default { @($Provider) }
+})
 
 # Rows below this row count are the functional matrix; the scale row overrides it.
 $functionalRowCount = 50
@@ -113,49 +117,49 @@ $matrixRows = @(
         name = 'FullImport.Table'
         description = 'Full Import from a table, keyset paging across multiple pages, typed values'
         tiers = @('Quick', 'Default', 'FullMatrix')
-        providers = @('SqlServer', 'Oracle')
+        providers = @('SqlServer', 'Oracle', 'Postgres')
     }
     @{
         name = 'FullImport.View'
         description = 'Full Import from a view; anchor stays read-only because a view is unwritable'
         tiers = @('Default', 'FullMatrix')
-        providers = @('SqlServer', 'Oracle')
+        providers = @('SqlServer', 'Oracle', 'Postgres')
     }
     @{
         name = 'MultiValued.Import'
         description = 'Related-table values gathered onto the parent object as a multi-valued attribute'
         tiers = @('Quick', 'Default', 'FullMatrix')
-        providers = @('SqlServer', 'Oracle')
+        providers = @('SqlServer', 'Oracle', 'Postgres')
     }
     @{
         name = 'Reference.Import'
         description = 'Anchor-carrying column resolved to a Connected System Object reference'
         tiers = @('Default', 'FullMatrix')
-        providers = @('SqlServer', 'Oracle')
+        providers = @('SqlServer', 'Oracle', 'Postgres')
     }
     @{
         name = 'Delta.ChangeLogTable'
         description = 'Creates, updates, a related-table change and a deletion propagated from the change log; watermark persisted and honoured'
         tiers = @('Quick', 'Default', 'FullMatrix')
-        providers = @('SqlServer', 'Oracle')
+        providers = @('SqlServer', 'Oracle', 'Postgres')
     }
     @{
         name = 'Delta.ChangeLogReinsert'
         description = 'A row deleted and re-inserted with more than a page of changes between them is Normal afterwards, not left deleted (#2074)'
         tiers = @('Quick', 'Default', 'FullMatrix')
-        providers = @('SqlServer', 'Oracle')
+        providers = @('SqlServer', 'Oracle', 'Postgres')
     }
     @{
         name = 'Delta.WatermarkColumn'
         description = 'Creates, updates and a related-table change propagated from watermark columns; a deletion is NOT detected, as documented'
         tiers = @('Default', 'FullMatrix')
-        providers = @('SqlServer', 'Oracle')
+        providers = @('SqlServer', 'Oracle', 'Postgres')
     }
     @{
         name = 'Delta.Fallback'
         description = 'An unusable watermark (the mode changed) falls back to Full Import with the standard warning'
         tiers = @('Default', 'FullMatrix')
-        providers = @('SqlServer', 'Oracle')
+        providers = @('SqlServer', 'Oracle', 'Postgres')
     }
     @{
         name = 'Delta.RowversionWatermark'
@@ -167,50 +171,50 @@ $matrixRows = @(
         name = 'Export.Create'
         description = 'Row inserted; database-generated key returned as the external ID; auto-confirmed'
         tiers = @('Quick', 'Default', 'FullMatrix')
-        providers = @('SqlServer', 'Oracle')
+        providers = @('SqlServer', 'Oracle', 'Postgres')
     }
     @{
         name = 'Export.Update'
         description = 'Attribute changes applied; related-table rows added and removed transactionally'
         tiers = @('Default', 'FullMatrix')
-        providers = @('SqlServer', 'Oracle')
+        providers = @('SqlServer', 'Oracle', 'Postgres')
     }
     @{
         name = 'Export.Delete'
         description = 'Row and related rows removed; per-object error isolation on failure'
         tiers = @('Default', 'FullMatrix')
-        providers = @('SqlServer', 'Oracle')
+        providers = @('SqlServer', 'Oracle', 'Postgres')
     }
     @{
         name = 'Export.NaturalKey'
         description = 'Provisioning into a table whose primary key is a natural identifier JIM authors'
         tiers = @('Default', 'FullMatrix')
-        providers = @('SqlServer', 'Oracle')
+        providers = @('SqlServer', 'Oracle', 'Postgres')
     }
     @{
         name = 'Reference.Export'
         description = 'Anchor value written for a reference attribute'
         tiers = @('Default', 'FullMatrix')
-        providers = @('SqlServer', 'Oracle')
+        providers = @('SqlServer', 'Oracle', 'Postgres')
     }
     @{
         name = 'TypeMapping.RoundTrip'
         description = 'Each mapped SQL type imports and exports losslessly, including exact-numeric Decimal'
         tiers = @('Default', 'FullMatrix')
-        providers = @('SqlServer', 'Oracle')
+        providers = @('SqlServer', 'Oracle', 'Postgres')
     }
     # ── The four driver-shape rows ──
     @{
         name = 'DriverShape.DateTimeNonUtc'
         description = 'DRIVER SHAPE: zoneless date and time round trip on a NON-UTC Connected System'
         tiers = @('Quick', 'Default', 'FullMatrix')
-        providers = @('SqlServer', 'Oracle')
+        providers = @('SqlServer', 'Oracle', 'Postgres')
     }
     @{
         name = 'DriverShape.OffsetVersusZoneless'
         description = 'DRIVER SHAPE: offset-carrying and zoneless columns in one table agree end to end'
         tiers = @('Quick', 'Default', 'FullMatrix')
-        providers = @('SqlServer', 'Oracle')
+        providers = @('SqlServer', 'Oracle', 'Postgres')
     }
     @{
         name = 'DriverShape.LocalTimeZone'
@@ -234,7 +238,7 @@ $matrixRows = @(
         name = 'ConfigurationValidation'
         description = 'Save-time connectivity test passes and fails correctly (bad credentials, bad host)'
         tiers = @('Quick', 'Default', 'FullMatrix')
-        providers = @('SqlServer', 'Oracle')
+        providers = @('SqlServer', 'Oracle', 'Postgres')
     }
     @{
         name = 'Connection.OracleEncryption'
@@ -246,7 +250,7 @@ $matrixRows = @(
         name = 'Scale.FullImport500k'
         description = '500,000-row Full Import without unbounded memory growth'
         tiers = @('FullMatrix')
-        providers = @('SqlServer', 'Oracle')
+        providers = @('SqlServer', 'Oracle', 'Postgres')
     }
 )
 

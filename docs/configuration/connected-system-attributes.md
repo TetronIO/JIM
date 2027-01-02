@@ -68,7 +68,7 @@ Two cases leave JIM inferring rather than reading.
 
 A delimited file names no types at all, so the File Connector has always asked you to choose.
 
-A relational database states a type for every column, but not every database distinguishes types the way JIM does. Microsoft SQL Server does: `int` is a whole number, `bigint` a 64-bit whole number, `decimal(9,4)` a fractional figure, and JIM records each accordingly. **Oracle has a single numeric type.** An employee identifier, a large counter and a fractional figure are all `NUMBER`, distinguished only by the precision and scale the column was declared with.
+A relational database states a type for every column, but not every database distinguishes types the way JIM does. Microsoft SQL Server and PostgreSQL do: `int` is a whole number, `bigint` a 64-bit whole number, `decimal(9,4)` a fractional figure, and JIM records each accordingly. **Oracle has a single numeric type.** An employee identifier, a large counter and a fractional figure are all `NUMBER`, distinguished only by the precision and scale the column was declared with.
 
 JIM therefore reads that declaration and picks the narrowest type guaranteed to hold every value the column permits:
 
@@ -166,7 +166,7 @@ So JIM exports each date taken down to the attribute's resolution (never rounded
 |---|---|
 | LDAP, Active Directory and Samba AD | Second |
 | LDAP, other directories | Microsecond for GeneralizedTime, Second for UTC Time |
-| SQL | The column's own: `datetime2(n)`, `datetimeoffset(n)` and `TIMESTAMP(n)` by their digits (microsecond at most), SQL Server `datetime` ten milliseconds, `smalldatetime` minute, SQL Server `date` day, Oracle `DATE` second |
+| SQL | The column's own: `datetime2(n)`, `datetimeoffset(n)`, `TIMESTAMP(n)` and `timestamptz(n)` by their digits (microsecond at most), SQL Server `datetime` ten milliseconds, `smalldatetime` minute, SQL Server and PostgreSQL `date` day, Oracle `DATE` second |
 | SCIM | Second, since a service provider's schema cannot say |
 | File | Microsecond |
 

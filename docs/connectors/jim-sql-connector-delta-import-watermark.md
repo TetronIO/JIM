@@ -50,6 +50,8 @@ The Object Type's table needs one, and so does **every** related table: a phone 
 
 Any column type with a total order works: a timestamp, a whole number, a version counter. It must only ever go up.
 
+JIM holds a watermark and an anchor to a ten-millionth of a second (seven fractional digits). An Oracle `TIMESTAMP(9)` column is fine as a Delta Import watermark, change-log sequence or anchor so long as its values carry no more digits than that, which is always the case for values from `SYSTIMESTAMP` (microseconds). A value with genuine nanoseconds is read back shortened, so the row a page or a run stopped on is read again.
+
 ```sql title="Microsoft SQL Server: add a last-modified column"
 ALTER TABLE HR.EMPLOYEES
     ADD LAST_MODIFIED DATETIME2 NOT NULL CONSTRAINT DF_EMPLOYEES_LAST_MODIFIED DEFAULT SYSUTCDATETIME();
@@ -64,6 +66,13 @@ ALTER TABLE HR.EMPLOYEES ADD LAST_MODIFIED TIMESTAMP DEFAULT SYSTIMESTAMP NOT NU
 ALTER TABLE HR.EMPLOYEE_PHONES ADD LAST_MODIFIED TIMESTAMP DEFAULT SYSTIMESTAMP NOT NULL;
 CREATE INDEX HR.IX_EMPLOYEES_LAST_MODIFIED ON HR.EMPLOYEES (LAST_MODIFIED);
 CREATE INDEX HR.IX_EMPLOYEE_PHONES_LAST_MODIFIED ON HR.EMPLOYEE_PHONES (LAST_MODIFIED);
+```
+
+```sql title="PostgreSQL: add a last-modified column"
+ALTER TABLE hr.employees ADD COLUMN last_modified timestamptz NOT NULL DEFAULT clock_timestamp();
+ALTER TABLE hr.employee_phones ADD COLUMN last_modified timestamptz NOT NULL DEFAULT clock_timestamp();
+CREATE INDEX ix_employees_last_modified ON hr.employees (last_modified);
+CREATE INDEX ix_employee_phones_last_modified ON hr.employee_phones (last_modified);
 ```
 
 Index the column: JIM's query is `WHERE LAST_MODIFIED > :watermark`, and without an index that is a table scan on every Delta Import.
@@ -97,6 +106,19 @@ BEGIN
     :NEW.LAST_MODIFIED := SYSTIMESTAMP;
 END;
 /
+```
+
+```sql title="PostgreSQL"
+CREATE FUNCTION hr.set_last_modified() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    NEW.last_modified := clock_timestamp();
+    RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER employees_last_modified
+BEFORE UPDATE ON hr.employees
+FOR EACH ROW EXECUTE FUNCTION hr.set_last_modified();
 ```
 
 Repeat for each related table. A related table whose rows are only ever inserted and deleted (a membership table, typically) needs no update trigger, but does need the default, so an added row is seen; see [What it cannot see](#what-it-cannot-see) for the removed one.

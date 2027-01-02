@@ -2128,6 +2128,12 @@ Describe 'Scenario 016 database logins' {
         $script.IndexOf('WHENEVER SQLERROR EXIT FAILURE') | Should -BeLessThan $switchAt
     }
 
+    It 'has psql stop, and fail, at the first statement PostgreSQL refuses' {
+        $config = Get-DatabaseConfig -Provider Postgres
+
+        $config.SqlCommand | Should -Contain 'ON_ERROR_STOP=1'
+    }
+
     It 'leaves a SQL Server script as it is' {
         $config = Get-DatabaseConfig -Provider SqlServer
 

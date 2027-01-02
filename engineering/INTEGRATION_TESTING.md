@@ -4,7 +4,7 @@
 |---|---|
 | **Status** | **Phase 1 Complete** |
 | **Phase 1** | Supported (currently shipped capabilities) |
-| **Phase 2** | Started: Scenario 016 (JIM SQL Connector matrix) is implemented against Microsoft SQL Server and Oracle Database; Multi-Source Aggregation and Performance Baselines remain road-mapped |
+| **Phase 2** | Started: Scenario 016 (JIM SQL Connector matrix) is implemented against Microsoft SQL Server, Oracle Database and PostgreSQL; Multi-Source Aggregation and Performance Baselines remain road-mapped |
 | **Related Issue** | [#173](https://github.com/TetronIO/JIM/issues/173) |
 
 ---
@@ -215,7 +215,7 @@ In **Containers Used**, `samba-* / openldap-primary` means the scenario runs aga
 | `Scenario-028-ScimKeycloak` | SCIM 2.0 Client Connector against Keycloak's built-in SCIM API: group create then members, a membership change past Keycloak's 100-operation PATCH cap, Delta Import read in full, disable and delete, and an admin-protected account refused (#2349, #2094) | file (HR CSV source), keycloak-scim |
 | `Scenario-033-InitialAdministratorProvisioning` | The initial administrator (an internal Metaverse Object created at the first portal sign-in, driven here through the bundled Keycloak with no browser) is provisioned the same way whether the unscoped provisioning User export rule or the administrator came first (#2615). Two orders, each after a factory reset that includes administrators: a Delta Synchronisation of a File Connector system that holds no people must stage one Pending Export Create for the administrator (queued by its Export Review item), and the export must write the same row in both. `-Template` is ignored; needs the stack's Keycloak on `localhost:8180` | file (HR CSV source with no rows, CSV export target), the stack's own Keycloak |
 | `Scenario-034-ExchangeRecipientProvisioning` | Exchange recipient provisioning end to end ([#2021](https://github.com/TetronIO/JIM/issues/2021)), against the lab's Exchange SE server: an export Synchronisation Rule declares each account's recipient state through the connector-defined Exchange attributes, and the export, the Exchange queue and delivery lane, and the confirming import make it so. A mailbox placed by Exchange and one in a named database, shared, room and equipment mailboxes on disabled accounts, and a mail user; a further cycle stages nothing; a change naming a missing database parks, is retried from PowerShell and is replaced when corrected; alias and external address changes; with IIS stopped on the Exchange server a joiner's change retries and is delivered once it is back, with no export; a leaver's account is deleted with no Exchange step; a change of type is reported as not made. Active Directory lab only; Medium is the sign-off template | Active Directory lab only (dc-primary, exchange-primary) |
-| `Scenario-016-SqlConnectorMatrix` | JIM SQL Connector provider x capability matrix: the connector's capability rows driven against both priority 1 providers (Microsoft SQL Server and Oracle Database). Accepts `-Provider SqlServer\|Oracle\|Both` (default `Both`), `-Quick` for the representative subset, and `-FullMatrix` for the full matrix including the 500,000-row scale import (#170) | sqlserver-hris-a, oracle-hris-b |
+| `Scenario-016-SqlConnectorMatrix` | JIM SQL Connector provider x capability matrix: the connector's capability rows driven against Microsoft SQL Server, Oracle Database and PostgreSQL. Accepts `-Provider SqlServer\|Oracle\|Postgres\|Both\|All` (default `Both`), `-Quick` for the representative subset, and `-FullMatrix` for the full matrix including the 500,000-row scale import (#170) | sqlserver-hris-a, oracle-hris-b |
 | `Scenario-017-InitialPasswordProvisioning` | Initial Password provisioning end to end: an account is provisioned, then the scenario signs in as the account holder with the password JIM set, proves the directory is forcing a change, changes it as the account holder, and signs in again. Also proves the park-then-release loop: a static Initial Password the target genuinely refuses parks every provisioned account, and correcting the Synchronisation Rule releases them to the Password Delivery Service within seconds, and a password an administrator sets on a parked account is delivered as its first password, enabling it as the rule asks. Samba AD only; `-Template` is ignored | samba-ad-primary |
 | `Scenario-018-WritebackToSource` | Whether a value JIM derives is written back into the Connected System it came from ([#1284](https://github.com/TetronIO/JIM/issues/1284)). Two JIM File Connector systems carry identically shaped outbound rules over the same Metaverse Objects, evaluated in one run, differing only in whether the target is the run's source. `-Template` is ignored | file (no directory container) |
 | `Scenario-019-AuxiliaryClasses` | LDAP auxiliary object class support end to end ([#492](https://github.com/TetronIO/JIM/issues/492)) against the JIM-owned `jimBadgeHolder` auxiliary class: merging the class onto `jimPerson`, importing an entry carrying both classes as exactly one Connected System Object, adding the class on export in the same modify that writes its attributes, refusing an export that cannot satisfy the class's MUST attribute before it is sent, provisioning with a Structural Carrier Class, and auxiliary class discovery. Steps are cumulative (`Merge`, `Import`, `DeltaConvergence`, `MustEnforcement`, `CarrierProvisioning`, `Discovery`). OpenLDAP only; `-Template` is ignored | openldap-primary (two suffixes) |
@@ -427,14 +427,14 @@ flowchart TB
             direction TB
             P2A["sqlserver-hris-a<br/>SQL Server 2022<br/>1433 (Scenario 016)"]
             P2B["oracle-hris-b<br/>Oracle Database Free 23ai<br/>1521, service FREEPDB1 (Scenario 016)"]
-            P2C["postgres-target<br/>PostgreSQL 16<br/>5432 (staged, priority 2)"]
-            P2E["mysql-test<br/>MySQL 8<br/>3306 (staged, priority 2)"]
+            P2C["postgres-target<br/>PostgreSQL 16<br/>5432 (Scenario 016)"]
+            P2E["mysql-test<br/>MySQL 8<br/>3306 (staged)"]
         end
         P1 ~~~ P2
     end
 ```
 
-Ports shown are container-internal: nothing in the integration-test stack publishes a port to the host (see [Container Port Reference](#container-port-reference)). The `phase2` containers only start when the runner needs them, and only the ones the requested provider needs; `postgres-target` and `mysql-test` are staged for the JIM SQL Connector's priority 2 providers and stay dormant.
+Ports shown are container-internal: nothing in the integration-test stack publishes a port to the host (see [Container Port Reference](#container-port-reference)). The `phase2` containers only start when the runner needs them, and only the ones the requested provider needs; `mysql-test` is staged for a provider the JIM SQL Connector does not support yet and stays dormant.
 
 The end-to-end run lifecycle (stand up, populate, configure, execute, validate, tear down) is shown under [Test Lifecycle Quick Reference](#test-lifecycle-quick-reference).
 
@@ -550,7 +550,7 @@ All templates generate realistic enterprise data following normal distribution p
 | Scenario-012 RelativeDateScoping | file-based (no directory) | any | ~2.5m | date-window wait |
 | Scenario-013 RelativeDateOutboundScoping | file-based (no directory) | any | ~3m | date-window wait |
 | Scenario-014 AttributePriority | OpenLDAP only | (ignored) | ~2m | fixed six-user; -Template ignored |
-| Scenario-016 SqlConnectorMatrix | database (SQL Server, Oracle) | (ignored) | ~25m per provider (default tier); `-FullMatrix` adds ~19m on SQL Server and ~17m on Oracle for the 500,000-row import | its own SQL seeder sizes the data; -Template ignored; see the scale-import table in the Scenario 016 section |
+| Scenario-016 SqlConnectorMatrix | database (SQL Server, Oracle, PostgreSQL) | (ignored) | ~25m per provider (default tier); `-FullMatrix` adds ~19m on SQL Server and ~17m on Oracle for the 500,000-row import | its own SQL seeder sizes the data; -Template ignored; see the scale-import table in the Scenario 016 section |
 | Scenario-018 WritebackToSource | file (none) | (ignored) | ~8s | three seeded people; the question is per-object, not per-population |
 | Scenario-020 PasswordSynchronisation | Samba AD or OpenLDAP | (ignored) | not yet measured | three provisioned accounts; the wait is delivery, not population. The parked-change retry test runs on both directories, since OpenLDAP's ppolicy overlay now refuses a too-short password too |
 | Scenario-042 BuiltInUserSearches | file-based (no directory) | (ignored) | ~12s | thirteen seeded people; the question is who each search returns |
@@ -1776,7 +1776,7 @@ The scenario seeds thirteen people of its own and ignores the template. Each is 
 
 #### Scenario 016: JIM SQL Connector Provider x Capability Matrix
 
-**Status**: green on both providers at every tier. The default tier passes every functional row (17 of 17 cells on Microsoft SQL Server, 20 of 20 on Oracle Database) and `-FullMatrix` adds the 500,000-row scale import on each (18 of 18 and 21 of 21), with none reported as not exercised (August 2026, [#170](https://github.com/TetronIO/JIM/issues/170); Oracle's twentieth row, `Connection.OracleEncryption`, added October 2026, [#2582](https://github.com/TetronIO/JIM/issues/2582)). This is the correctness gate for the JIM SQL Connector.
+**Status**: PostgreSQL passes the default tier (17 of 17 cells, January 2027, [#1452](https://github.com/TetronIO/JIM/issues/1452)); its 500,000-row import has not been run. SQL Server and Oracle are green at every tier. The default tier passes every functional row (17 of 17 cells on Microsoft SQL Server, 20 of 20 on Oracle Database) and `-FullMatrix` adds the 500,000-row scale import on each (18 of 18 and 21 of 21), with none reported as not exercised (August 2026, [#170](https://github.com/TetronIO/JIM/issues/170); Oracle's twentieth row, `Connection.OracleEncryption`, added October 2026, [#2582](https://github.com/TetronIO/JIM/issues/2582)). This is the correctness gate for the JIM SQL Connector.
 
 **Purpose**: drive one capability row per line of the PRD's Testing Requirements table against both priority 1 providers, **Microsoft SQL Server** and **Oracle Database**: full import from a table and from a view, multi-valued and reference import, delta import in both modes plus the fallback path, export (create, update, delete, natural-key and reference), the type-mapping round trip, configuration validation, the encryption Oracle negotiates, the provider driver-shape rows the unit suite cannot reach, and the 500,000-row scale import. Databases are deliberately not retrofitted into Scenarios 001-014; this matrix plus the road-mapped Multi-Source Aggregation scenario are the two vehicles for database regression coverage.
 
@@ -1788,7 +1788,7 @@ The scenario seeds thirteen people of its own and ignores the template. Each is 
 
 | Parameter | Default | Effect |
 |-----------|---------|--------|
-| `-Provider SqlServer\|Oracle\|Both` | `Both` | Which provider to exercise. `Both` runs the whole matrix against each in turn and is what the pre-release gate uses; naming one provider is the quicker loop, and is the way to avoid the Oracle image entirely while working on SQL Server. |
+| `-Provider SqlServer\|Oracle\|Postgres\|Both\|All` | `Both` | Which provider to exercise. `All` is every provider. `Both` is SQL Server and Oracle: it runs the whole matrix against each in turn and is what the pre-release gate uses; naming one provider is the quicker loop, and is the way to avoid the Oracle image entirely while working on SQL Server. |
 | `-Quick` | off | The representative subset, for the regular gate (the Scenario 011 tiering precedent). Mutually exclusive with `-FullMatrix`. |
 | `-FullMatrix` | off | Everything, including the 500,000-row scale import, which is the bulk of the runtime. Mutually exclusive with `-Quick`. |
 
@@ -1796,7 +1796,7 @@ With neither switch, the default tier runs every functional row against the chos
 
 `-Template` is ignored: the LDAP data-scale templates do not describe a database source, and Scenario 016 seeds its own rows with a deterministic SQL seeder sized by row count.
 
-**Stack-up**: the runner starts the `phase2` containers itself, and starts **only** the ones the requested `-Provider` needs, then waits for each to report healthy before running the scenario. Health, not a TCP connect, is the readiness signal for both: SQL Server accepts connections well before it will answer a query, and Oracle's pluggable database spends its first stretch MOUNTED rather than open READ WRITE. `postgres-target` and `mysql-test` are in the same profile but stay dormant; they are staged for the connector's priority 2 providers, which Scenario 016 does not cover.
+**Stack-up**: the runner starts the `phase2` containers itself, and starts **only** the ones the requested `-Provider` needs, then waits for each to report healthy before running the scenario. Health, not a TCP connect, is the readiness signal for both: SQL Server accepts connections well before it will answer a query, and Oracle's pluggable database spends its first stretch MOUNTED rather than open READ WRITE. `mysql-test` is in the same profile but stays dormant; it is staged for a provider Scenario 016 does not cover yet.
 
 **Container facts worth knowing** (all from `test/integration/docker/docker-compose.integration-tests.yml`):
 
@@ -2512,7 +2512,7 @@ docker ps | Select-String "postgres"
 docker exec postgres-target pg_isready -U jimtest
 ```
 
-`postgres-target` (and `mysql-test`) are staged for the JIM SQL Connector's priority 2 providers and are **not** started by Scenario 016, so "not running" is the expected state during a Scenario 016 run.
+`postgres-target` is started only by `-Provider Postgres` or `All`, and `mysql-test` by no scenario yet, so "not running" is otherwise the expected state.
 
 ### Data Population Issues
 
@@ -2757,8 +2757,8 @@ All integration-test containers are internal to the `jim-network` Docker network
 | `dirsrv-primary` | 389 Directory Server, two suffixes (every OpenLDAP scenario except 14, 19, 22 and 32; profile `dirsrv`); JIM connects over LDAPS, the harness's own checks over LDAP inside the container | 3389 / 3636 | LDAP / LDAPS |
 | `sqlserver-hris-a` | Phase 2 source: Microsoft SQL Server 2022 (Scenario 016) | 1433 | TCP |
 | `oracle-hris-b` | Phase 2 source: Oracle Database Free 23ai, CDB service `FREE`, pluggable database `FREEPDB1` (Scenario 016) | 1521 | TCP |
-| `postgres-target` | Phase 2, PostgreSQL 16: staged for the JIM SQL Connector's priority 2 providers, not used by Scenario 016 | 5432 | TCP |
-| `mysql-test` | Phase 2, MySQL 8: staged for the JIM SQL Connector's priority 2 providers, not used by Scenario 016 | 3306 | TCP |
+| `postgres-target` | Phase 2 source: PostgreSQL 16 (Scenario 016) | 5432 | TCP |
+| `mysql-test` | Phase 2, MySQL 8: staged for a later JIM SQL Connector provider, not used by Scenario 016 | 3306 | TCP |
 
 The four `phase2` containers publish nothing to the host either: connect to Oracle and SQL Server with `docker exec` (see [Phase 2 Database Containers](#phase-2-database-containers-scenario-16) for the verified commands), and JIM's own containers reach them by container name on `jim-network`.
 
@@ -2801,7 +2801,7 @@ The four `phase2` containers publish nothing to the host either: connect to Orac
 | Scenario 015 | ✅ Implemented | SCIM 2.0 Client Connector driven end to end against the containerised test service provider over HTTPS, with the provider's certificate trusted (#545) |
 | Entitlement (JIM-to-AD) | ⏸️ Deferred | Requires Internal MVO design |
 | Entitlement (Convert Authority) | ⏸️ Deferred | Requires Internal MVO design |
-| Scenario 016 | ✅ Implemented | JIM SQL Connector provider x capability matrix against Microsoft SQL Server and Oracle Database, with `-Provider` / `-Quick` / `-FullMatrix` coverage control; the runner starts the `phase2` containers the chosen provider needs (#170) |
+| Scenario 016 | ✅ Implemented | JIM SQL Connector provider x capability matrix against Microsoft SQL Server, Oracle Database and PostgreSQL, with `-Provider` / `-Quick` / `-FullMatrix` coverage control; the runner starts the `phase2` containers the chosen provider needs (#170) |
 | Scenario 017 | ✅ Complete | Initial Password provisioning: the credential chain (sign in as the account holder, forced change, self-service change) and the park-then-release loop (Samba AD only) (#1121, #1697) |
 | Scenario 018 | ✅ Complete | Writeback into the source Connected System, with a control system proving the rule shape (#1284) |
 | Scenario 019 | ✅ Complete | LDAP auxiliary object classes: merge, import, export class convergence, MUST enforcement, Structural Carrier Class provisioning, discovery (OpenLDAP only) (#492) |

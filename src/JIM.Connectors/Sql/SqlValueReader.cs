@@ -1,6 +1,7 @@
 // Copyright (c) Tetron Limited. All rights reserved.
 // Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
+using JIM.Connectors.Sql.Providers;
 using JIM.Models.Core;
 using System.Data.Common;
 
@@ -66,15 +67,18 @@ internal sealed class SqlValueReader
         "JIM will not round or truncate it, because a number silently shortened to fit is worse than one that is refused. " +
         "Narrow the column, stop selecting the attribute for synchronisation, or expose the source through a view that casts it to 28 significant digits or fewer.";
 
+    private readonly ISqlProvider _provider;
     private readonly DbDataReader _reader;
     private readonly string _objectTypeName;
     private readonly ReadStrategy[] _strategies;
 
-    internal SqlValueReader(DbDataReader reader, string objectTypeName)
+    internal SqlValueReader(ISqlProvider provider, DbDataReader reader, string objectTypeName)
     {
+        ArgumentNullException.ThrowIfNull(provider);
         ArgumentNullException.ThrowIfNull(reader);
         ArgumentException.ThrowIfNullOrEmpty(objectTypeName);
 
+        _provider = provider;
         _reader = reader;
         _objectTypeName = objectTypeName;
         _strategies = new ReadStrategy[reader.FieldCount];
@@ -89,6 +93,9 @@ internal sealed class SqlValueReader
     /// <exception cref="InvalidDataException">The column holds a number wider than a CLR decimal, which JIM will not shorten to fit.</exception>
     internal object Read(int ordinal, string columnName, AttributeDataType? mappedType)
     {
+        if (_provider.TryReadValue(_reader, ordinal, out var dialectValue))
+            return dialectValue!;
+
         if (mappedType != AttributeDataType.Decimal || _strategies[ordinal] == ReadStrategy.DriverValue)
             return _reader.GetValue(ordinal);
 

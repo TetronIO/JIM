@@ -1,17 +1,17 @@
 ---
 title: SQL Connector Worked Examples
-description: Two complete SQL Connector configurations, an HR application on Microsoft SQL Server and an HR schema with groups on Oracle Database.
+description: "Three complete SQL Connector configurations: an HR application on SQL Server, an HR schema on Oracle Database and a staff directory on PostgreSQL."
 type: reference
 audience: administrator
 ---
 
 # SQL Connector Worked Examples
 
-Two complete configurations for the [SQL Connector](jim-sql-connector.md), each with the Object Types document that describes its tables. Start from the one closest to your database.
+Three complete configurations for the [SQL Connector](jim-sql-connector.md), each with the Object Types document that describes its tables. Start from the one closest to your database.
 
 ```jim-diagram
 archetype: comparison
-title: The two worked examples compared
+title: The SQL Server and Oracle examples compared
 desc: "The Microsoft SQL Server example is an HR application with Person and Department Object Types; a Person's ManagerId references another Person and its DepartmentId a Department. Its key, EmployeeId, is an int identity column, which JIM reads back as the External ID when it creates a row. Its multi-valued attribute is PhoneNumbers, Text values from the dbo.EmployeePhones table. The Oracle Database example is an HR schema with Person and Group Object Types; a Person's MANAGER_ID references another Person. Its key, EMPLOYEE_ID, is a sequence-backed NUMBER(10), which imports as a Long Number. Its multi-valued attribute is Members, references to Person from the HR.GROUP_MEMBERS table. Exporting a new Person in the first inserts the row, reads the identity value back, then inserts the phone numbers; exporting a Group in the second inserts its row and one GROUP_MEMBERS row per member. Either way, an object's row and its related-table rows are written in one transaction."
 columns:
   - { label: Microsoft SQL Server, sub: an HR application }
@@ -111,6 +111,37 @@ After the schema import: `EmployeeId` (`int`) is the External ID and is set only
 ```
 
 After the schema import: `EMPLOYEE_ID` is a Long Number (change it to Number on the Schema tab if it is to flow to `Employee Number`); `IS_ACTIVE NUMBER(1)` is a Number unless **Treat NUMBER(1) Columns as Boolean** is on; `HIRE_DATE` (`DATE`) is read in the Database Time Zone; `Members` is a multi-valued reference to `Person`. Exporting a `Group` inserts its row and one `GROUP_MEMBERS` row per member in one transaction.
+
+## :material-elephant: PostgreSQL: a staff directory
+
+`directory.staff` has a `uuid` key with a `gen_random_uuid()` default, a `manager_id` and a `status` column of an `enum` type; phone numbers are in `directory.staff_phones`. The names were created without quotes, so PostgreSQL holds them in lower case and the document writes them that way.
+
+```json title="Object Types for a PostgreSQL staff directory"
+{
+  "objectTypes": [
+    {
+      "name": "Person",
+      "schema": "directory",
+      "table": "staff",
+      "anchorColumns": [ "staff_id" ],
+      "columns": [
+        { "name": "manager_id", "referencesObjectType": "Person" }
+      ],
+      "relatedTables": [
+        {
+          "attributeName": "PhoneNumbers",
+          "schema": "directory",
+          "table": "staff_phones",
+          "valueColumn": "phone_number",
+          "joinColumns": [ "staff_id" ]
+        }
+      ]
+    }
+  ]
+}
+```
+
+After the schema import: `staff_id` (`uuid`) is the External ID, a GUID; `manager_id` is a reference; `PhoneNumbers` is a multi-valued Text attribute; `status` (the `enum`) is Text, and the database refuses an exported value the type does not list; `is_active` (`boolean`) is a Boolean; `updated_at` (`timestamptz`) carries its own offset, so the Database Time Zone does not apply to it. Exporting a new `Person` inserts the row, reads the generated `uuid` back as the External ID, then inserts the phone numbers.
 
 !!! tip "Reading through a view and writing to a table"
     If the application publishes a view for readers but takes writes on the underlying table, either point one Connected System at the table for both directions, or use two Connected Systems: one on the view for import, one on the table for export. A single Object Type reads and writes the same source.

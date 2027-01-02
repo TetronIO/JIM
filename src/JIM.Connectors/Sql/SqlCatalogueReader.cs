@@ -99,7 +99,7 @@ internal static class SqlCatalogueReader
         return [.. reader.GetColumnSchema()
             .Select(column => new SqlDiscoveredColumn(
                 column.ColumnName,
-                new SqlColumnType(column.DataTypeName ?? string.Empty, column.NumericPrecision, column.NumericScale, column.ColumnSize),
+                provider.DescribeStatementColumn(column),
                 column.AllowDBNull ?? true))];
     }
 

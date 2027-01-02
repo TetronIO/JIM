@@ -1376,6 +1376,7 @@ public class ConfigurationSnapshotService
             AddEnum(children, "requiredGroupCardinality", setting.RequiredGroupCardinality, "Required group cardinality");
             Add(children, "requiredWhenSetting", setting.RequiredWhenSetting, "Required when setting");
             Add(children, "requiredWhenValue", setting.RequiredWhenValue, "Required when value");
+            Add(children, "requiredWhenValues", setting.RequiredWhenValues is { Count: > 0 } ? string.Join(", ", setting.RequiredWhenValues) : null, "Required when any of");
             items.Add(ConfigurationSnapshotNode.ObjectNode("setting", children, "Setting", setting.Id));
         }
         return ConfigurationSnapshotNode.CollectionNode("settings", items, "Settings");

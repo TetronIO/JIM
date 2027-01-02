@@ -39,7 +39,7 @@
 
 param(
     [Parameter(Mandatory=$true)]
-    [ValidateSet("SqlServer", "Oracle")]
+    [ValidateSet("SqlServer", "Oracle", "Postgres")]
     [string]$Provider,
 
     [Parameter(Mandatory=$false)]
@@ -734,6 +734,186 @@ EXIT SUCCESS
 "@
 }
 
+function New-PostgresSourceRowInserts {
+    <#
+    .SYNOPSIS
+        The PostgreSQL sibling of New-SqlServerSourceRowInserts; same one-authoring rationale.
+    #>
+    param([int]$Rows)
+
+    return @"
+INSERT INTO EMPLOYEES
+    (EMPLOYEE_ID, EMPLOYEE_NUMBER, FIRST_NAME, LAST_NAME, EMAIL, DEPARTMENT, MANAGER_EMPLOYEE_ID,
+     HEADCOUNT, FTE, IS_ACTIVE, START_DATE, LAST_MODIFIED, HIRED_AT, EMPLOYEE_GUID, PHOTO)
+SELECT
+    n,
+    '$($config.EmployeeNumberPrefix)' || lpad(n::text, 8, '0'),
+    (ARRAY['Ada', 'Bram', 'Cleo', 'Dara', 'Emil', 'Fern', 'Gita', 'Hugo'])[(n % 8) + 1],
+    (ARRAY['Ashcroft', 'Brandt', 'Calder', 'Duquesne', 'Ellery', 'Fairhurst'])[(n % 6) + 1],
+    'user' || n || '@panoply.local',
+    (ARRAY['Engineering', 'Finance', 'Operations', 'Research'])[(n % 4) + 1],
+    CASE WHEN n > 10 THEN (n % 10) + 1 END,
+    n::bigint * 1000000000,
+    0.25 + ((n % 4) * 0.25),
+    (n % 7) <> 0,
+    TIMESTAMP '$baseDate' + make_interval(days => n),
+    TIMESTAMP '$baseDate' + make_interval(mins => n),
+    (TIMESTAMP '$baseDate' + make_interval(mins => n)) AT TIME ZONE INTERVAL '-05:00',
+    (lpad(n::text, 8, '0') || '-0000-4000-8000-000000000000')::uuid,
+    decode(lpad(to_hex(n), 8, '0'), 'hex')
+FROM generate_series(1, $Rows) AS n;
+
+INSERT INTO EMPLOYEE_PHONES (EMPLOYEE_ID, PHONE_NUMBER, LAST_MODIFIED)
+SELECT EMPLOYEE_ID, '+44 20 7000 ' || right('0000' || EMPLOYEE_ID, 4), LAST_MODIFIED FROM EMPLOYEES;
+
+INSERT INTO EMPLOYEE_PHONES (EMPLOYEE_ID, PHONE_NUMBER, LAST_MODIFIED)
+SELECT EMPLOYEE_ID, '+44 161 496 ' || right('0000' || EMPLOYEE_ID, 4), LAST_MODIFIED
+FROM EMPLOYEES WHERE EMPLOYEE_ID % 3 = 0;
+
+-- The change logs are not seeded by hand: the triggers write the creation entries as the rows go in;
+-- see the SQL Server script.
+"@
+}
+
+function New-PostgresSeedScript {
+    param([int]$Rows)
+
+    # Names are left unquoted, which is how most PostgreSQL schemas are written and which folds them to
+    # lower case. Dollar signs in the function bodies are escaped from PowerShell with a backtick.
+    return @"
+-- A default every session inherits unless it asks otherwise, and nothing like the Connected System's
+-- Database Time Zone or UTC: a connection that did not pin its own would compare dates hours out.
+ALTER ROLE jimtest SET timezone = 'America/New_York';
+SET client_min_messages = warning;
+
+DROP SCHEMA IF EXISTS hr CASCADE;
+CREATE SCHEMA hr;
+SET search_path = hr;
+
+CREATE TABLE EMPLOYEES (
+    EMPLOYEE_ID          $($config.Types.Integer)      NOT NULL PRIMARY KEY,
+    EMPLOYEE_NUMBER      $($config.Types.NaturalAnchor) NOT NULL,
+    FIRST_NAME           $($config.Types.Text)         NOT NULL,
+    LAST_NAME            $($config.Types.Text)         NOT NULL,
+    EMAIL                $($config.Types.Text)         NOT NULL,
+    DEPARTMENT           $($config.Types.Text)         NOT NULL,
+    MANAGER_EMPLOYEE_ID  $($config.Types.Integer),
+    HEADCOUNT            $($config.Types.BigInteger)   NOT NULL,
+    FTE                  $($config.Types.Decimal)      NOT NULL,
+    IS_ACTIVE            $($config.Types.Boolean)      NOT NULL,
+    START_DATE           $($config.Types.ZonelessDate) NOT NULL,
+    LAST_MODIFIED        $($config.Types.ZonelessDate) NOT NULL DEFAULT (clock_timestamp() AT TIME ZONE 'UTC'),
+    HIRED_AT             $($config.Types.OffsetDate)   NOT NULL,
+    EMPLOYEE_GUID        $($config.Types.Guid)         NOT NULL,
+    PHOTO                $($config.Types.Binary)
+);
+
+CREATE VIEW V_EMPLOYEES AS
+    SELECT EMPLOYEE_ID, EMPLOYEE_NUMBER, FIRST_NAME, LAST_NAME, EMAIL, DEPARTMENT,
+           MANAGER_EMPLOYEE_ID, FTE, IS_ACTIVE, START_DATE, LAST_MODIFIED, HIRED_AT, EMPLOYEE_GUID
+    FROM EMPLOYEES;
+
+CREATE TABLE EMPLOYEE_PHONES (
+    PHONE_ID       $($config.Types.Anchor)       PRIMARY KEY,
+    EMPLOYEE_ID    $($config.Types.Integer)      NOT NULL REFERENCES EMPLOYEES (EMPLOYEE_ID),
+    PHONE_NUMBER   $($config.Types.Text)         NOT NULL,
+    LAST_MODIFIED  $($config.Types.ZonelessDate) NOT NULL DEFAULT (clock_timestamp() AT TIME ZONE 'UTC')
+);
+
+-- The change logs, in the shape the guide prescribes; see the SQL Server script for the commentary.
+CREATE TABLE IDM_CHANGE_LOG (
+    CHANGE_ID    $($config.Types.Anchor)       PRIMARY KEY,
+    EMPLOYEE_ID  $($config.Types.Integer)      NOT NULL,
+    CHANGE_TYPE  char(1)                       NOT NULL,
+    CHANGED_AT   timestamptz                   NOT NULL DEFAULT clock_timestamp()
+);
+
+CREATE TABLE V_EMPLOYEES_CHANGE_LOG (
+    CHANGE_ID    $($config.Types.Anchor)       PRIMARY KEY,
+    EMPLOYEE_ID  $($config.Types.Integer)      NOT NULL,
+    CHANGE_TYPE  char(1)                       NOT NULL,
+    CHANGED_AT   timestamptz                   NOT NULL DEFAULT clock_timestamp()
+);
+
+-- The triggers the two Delta Import guides prescribe; see the SQL Server script for the commentary.
+CREATE FUNCTION LOG_EMPLOYEE_CHANGE() RETURNS trigger LANGUAGE plpgsql AS `$`$
+DECLARE
+    CHANGED_ID integer := CASE WHEN TG_OP = 'DELETE' THEN OLD.EMPLOYEE_ID ELSE NEW.EMPLOYEE_ID END;
+    CHANGE char(1) := CASE TG_OP WHEN 'INSERT' THEN 'I' WHEN 'UPDATE' THEN 'U' ELSE 'D' END;
+BEGIN
+    INSERT INTO hr.IDM_CHANGE_LOG (EMPLOYEE_ID, CHANGE_TYPE) VALUES (CHANGED_ID, CHANGE);
+    INSERT INTO hr.V_EMPLOYEES_CHANGE_LOG (EMPLOYEE_ID, CHANGE_TYPE) VALUES (CHANGED_ID, CHANGE);
+    RETURN NULL;
+END;
+`$`$;
+
+CREATE TRIGGER TR_EMPLOYEES_IDM_CHANGE_LOG AFTER INSERT OR UPDATE OR DELETE ON EMPLOYEES
+    FOR EACH ROW EXECUTE FUNCTION LOG_EMPLOYEE_CHANGE();
+
+-- A related table's change is a change to its parent.
+CREATE FUNCTION LOG_EMPLOYEE_PHONE_CHANGE() RETURNS trigger LANGUAGE plpgsql AS `$`$
+BEGIN
+    INSERT INTO hr.IDM_CHANGE_LOG (EMPLOYEE_ID, CHANGE_TYPE)
+    VALUES (CASE WHEN TG_OP = 'DELETE' THEN OLD.EMPLOYEE_ID ELSE NEW.EMPLOYEE_ID END, 'U');
+    RETURN NULL;
+END;
+`$`$;
+
+CREATE TRIGGER TR_EMPLOYEE_PHONES_IDM_CHANGE_LOG AFTER INSERT OR UPDATE OR DELETE ON EMPLOYEE_PHONES
+    FOR EACH ROW EXECUTE FUNCTION LOG_EMPLOYEE_PHONE_CHANGE();
+
+CREATE FUNCTION SET_LAST_MODIFIED() RETURNS trigger LANGUAGE plpgsql AS `$`$
+BEGIN
+    NEW.LAST_MODIFIED := clock_timestamp() AT TIME ZONE 'UTC';
+    RETURN NEW;
+END;
+`$`$;
+
+CREATE TRIGGER TR_EMPLOYEES_LAST_MODIFIED BEFORE UPDATE ON EMPLOYEES
+    FOR EACH ROW EXECUTE FUNCTION SET_LAST_MODIFIED();
+CREATE TRIGGER TR_EMPLOYEE_PHONES_LAST_MODIFIED BEFORE UPDATE ON EMPLOYEE_PHONES
+    FOR EACH ROW EXECUTE FUNCTION SET_LAST_MODIFIED();
+
+-- Export targets; see the SQL Server script for why the generated keys overlap the seeded ones.
+CREATE TABLE APP_USERS (
+    ID            $($config.Types.Anchor)       PRIMARY KEY,
+    USER_NAME     $($config.Types.Text)         NOT NULL,
+    DISPLAY_NAME  $($config.Types.Text),
+    EMAIL         $($config.Types.Text),
+    MANAGER_ID    $($config.Types.Integer),
+    FTE           $($config.Types.Decimal),
+    IS_ENABLED    $($config.Types.Boolean)      NOT NULL,
+    STARTS_ON     $($config.Types.ZonelessDate),
+    STARTS_AT     $($config.Types.OffsetDate)
+);
+
+CREATE TABLE APP_USER_ROLES (
+    ROLE_ID        $($config.Types.Anchor)       PRIMARY KEY,
+    USER_ID        $($config.Types.Integer)      NOT NULL REFERENCES APP_USERS (ID) ON DELETE CASCADE,
+    ROLE_NAME      $($config.Types.Text)         NOT NULL
+);
+
+CREATE TABLE APP_ACCOUNTS_NATURAL (
+    ACCOUNT_CODE  $($config.Types.NaturalAnchor) NOT NULL PRIMARY KEY,
+    DISPLAY_NAME  $($config.Types.Text),
+    IS_ENABLED    $($config.Types.Boolean)       NOT NULL
+);
+
+CREATE TABLE JIM_SEED_MANIFEST (
+    SEED_HASH  varchar(64)  NOT NULL PRIMARY KEY,
+    ROW_COUNT  integer      NOT NULL,
+    SEEDED_AT  timestamptz  NOT NULL
+);
+
+$(New-PostgresSourceRowInserts -Rows $Rows)
+
+INSERT INTO JIM_SEED_MANIFEST (SEED_HASH, ROW_COUNT, SEEDED_AT) VALUES ('{0}', $Rows, clock_timestamp());
+
+ANALYZE;
+SELECT 'SEEDED', count(*) FROM EMPLOYEES;
+"@
+}
+
 # The export-target tables are written by JIM, not by the seeder, so the seed hash says nothing about
 # their state: a preserved database volume carries one run's exported rows into the next, where a fresh
 # JIM stages Creates for people who already have rows. Natural-key inserts then die on the primary key,
@@ -825,6 +1005,29 @@ EXIT SUCCESS
 "@
 }
 
+function New-PostgresExportTargetResetScript {
+    param([int]$Rows)
+
+    # See the SQL Server reset for why the source rows are restored too, and why the change logs are
+    # cleared between the source rows going and coming back.
+    return @"
+SET search_path = hr;
+
+DELETE FROM APP_USER_ROLES;
+DELETE FROM APP_USERS;
+DELETE FROM APP_ACCOUNTS_NATURAL;
+
+DELETE FROM EMPLOYEE_PHONES;
+DELETE FROM EMPLOYEES;
+DELETE FROM IDM_CHANGE_LOG;
+DELETE FROM V_EMPLOYEES_CHANGE_LOG;
+
+$(New-PostgresSourceRowInserts -Rows $Rows)
+
+SELECT 'RESET';
+"@
+}
+
 # ─────────────────────────────────────────────────────────────────────────────────────────────────
 # Execution
 # ─────────────────────────────────────────────────────────────────────────────────────────────────
@@ -835,7 +1038,7 @@ function Invoke-ContainerSqlScript {
         Copy a SQL script into the database container and run it there.
     .DESCRIPTION
         Running inside the container rather than from the test host is what keeps the seeder free of any
-        client tooling requirement: sqlcmd and SQL*Plus already ship in the respective images, and no
+        client tooling requirement: sqlcmd, SQL*Plus and psql already ship in the respective images, and no
         port has to be published to reach them.
     #>
     param(
@@ -858,7 +1061,7 @@ function Invoke-ContainerSqlScript {
 
         $arguments = @("exec", $Config.ContainerName) + $Config.SqlCommand
 
-        # SQL*Plus takes the script as '@/path' with no space; sqlcmd takes '-i' then the path.
+        # SQL*Plus takes the script as '@/path' with no space; sqlcmd and psql take an option then the path.
         if ($Config.ScriptArgument -eq "@") {
             $arguments += "@/tmp/$ScriptName"
         }
@@ -896,6 +1099,10 @@ function Get-SeededHash {
     if ($Config.Provider -eq "SqlServer") {
         $query = "SET NOCOUNT ON; IF DB_ID('JIMTEST') IS NOT NULL AND OBJECT_ID('JIMTEST.hr.JIM_SEED_MANIFEST') IS NOT NULL SELECT TOP 1 SEED_HASH FROM JIMTEST.hr.JIM_SEED_MANIFEST;"
         $arguments = @("exec", $Config.ContainerName) + $Config.SqlCommand + @("-h", "-1", "-W", "-Q", $query)
+    }
+    elseif ($Config.Provider -eq "Postgres") {
+        # Fails, and so reads as nothing seeded, until the first seed has created the table.
+        $arguments = @("exec", $Config.ContainerName) + $Config.SqlCommand + @("-c", "SELECT SEED_HASH FROM hr.JIM_SEED_MANIFEST LIMIT 1;")
     }
     else {
         $query = "SET HEADING OFF`nSET FEEDBACK OFF`nSET PAGESIZE 0`nSELECT SEED_HASH FROM JIMTEST.JIM_SEED_MANIFEST WHERE ROWNUM = 1;`nEXIT"
@@ -949,7 +1156,11 @@ Write-TestSection "Scenario 016 Seed: $($config.DisplayName)"
 Write-Host "  Container:  $($config.ContainerName)" -ForegroundColor Gray
 Write-Host "  Row count:  $RowCount" -ForegroundColor Gray
 
-$scriptTemplate = if ($Provider -eq "SqlServer") { New-SqlServerSeedScript -Rows $RowCount } else { New-OracleSeedScript -Rows $RowCount }
+$scriptTemplate = switch ($Provider) {
+    "SqlServer" { New-SqlServerSeedScript -Rows $RowCount }
+    "Postgres"  { New-PostgresSeedScript -Rows $RowCount }
+    default     { New-OracleSeedScript -Rows $RowCount }
+}
 
 # The hash covers the generated script itself, so it changes whenever the schema, the generated values
 # or the row count change, and only then. That is the Generate-TestCSV.ps1 contract: identical inputs
@@ -965,7 +1176,11 @@ if (-not $Force) {
         # The hash covers the source data alone. The export targets hold whatever JIM wrote last run,
         # so they are reset here even when the seed itself is skipped; see the reset scripts above.
         Write-Host "  OK Source data already matches this seed; resetting export targets only (pass -Force to re-seed)" -ForegroundColor Green
-        $resetScript = if ($Provider -eq "SqlServer") { New-SqlServerExportTargetResetScript -Rows $RowCount } else { New-OracleExportTargetResetScript -Rows $RowCount }
+        $resetScript = switch ($Provider) {
+            "SqlServer" { New-SqlServerExportTargetResetScript -Rows $RowCount }
+            "Postgres"  { New-PostgresExportTargetResetScript -Rows $RowCount }
+            default     { New-OracleExportTargetResetScript -Rows $RowCount }
+        }
         $resetResult = Invoke-ContainerSqlScript -Config $config -ScriptText $resetScript -ScriptName "jim-scenario-016-reset-$($Provider.ToLowerInvariant()).sql"
         if ($resetResult -notmatch 'RESET') {
             throw "Resetting $($config.DisplayName)'s export targets produced no completion marker. Output:`n$resetResult"

@@ -23,9 +23,8 @@ namespace JIM.Connectors.Sql.Providers;
 internal static class SqlTypeMapper
 {
     /// <summary>
-    /// The families that mean the same thing on every supported server. Priority 2 spellings
-    /// (PostgreSQL's <c>bytea</c> and <c>uuid</c>, for example) are present so adding those providers
-    /// stays additive.
+    /// The families that mean the same thing on every supported server but PostgreSQL, which has
+    /// <see cref="PostgreSqlTypes"/>.
     /// </summary>
     private static readonly Dictionary<string, AttributeDataType> CommonTypes = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -101,14 +100,45 @@ internal static class SqlTypeMapper
     };
 
     /// <summary>
+    /// PostgreSQL's types, as its catalogue and Npgsql name them. A table of its own rather than additions to the shared
+    /// one, because names they share mean different things: a <c>bit</c> here is a string of bits, not a true or false.
+    /// </summary>
+    private static readonly Dictionary<string, AttributeDataType> PostgreSqlTypes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["CHARACTER VARYING"] = AttributeDataType.Text,
+        ["CHARACTER"] = AttributeDataType.Text,
+        ["BPCHAR"] = AttributeDataType.Text,
+        ["TEXT"] = AttributeDataType.Text,
+        ["CITEXT"] = AttributeDataType.Text,
+        ["NAME"] = AttributeDataType.Text,
+        ["ENUM"] = AttributeDataType.Text,
+        ["JSON"] = AttributeDataType.Text,
+        ["JSONB"] = AttributeDataType.Text,
+        ["XML"] = AttributeDataType.Text,
+
+        ["SMALLINT"] = AttributeDataType.Number,
+        ["INTEGER"] = AttributeDataType.Number,
+        ["BIGINT"] = AttributeDataType.LongNumber,
+        ["NUMERIC"] = AttributeDataType.Decimal,
+        ["MONEY"] = AttributeDataType.Decimal,
+        ["REAL"] = AttributeDataType.Decimal,
+        ["DOUBLE PRECISION"] = AttributeDataType.Decimal,
+
+        ["BOOLEAN"] = AttributeDataType.Boolean,
+        ["DATE"] = AttributeDataType.DateTime,
+        ["TIMESTAMP WITHOUT TIME ZONE"] = AttributeDataType.DateTime,
+        ["TIMESTAMP WITH TIME ZONE"] = AttributeDataType.DateTime,
+        ["UUID"] = AttributeDataType.Guid,
+        ["BYTEA"] = AttributeDataType.Binary
+    };
+
+    /// <summary>
     /// The date and time types that carry their own UTC offset. Every one of them maps to DateTime like
     /// its zoneless siblings, so the distinction is invisible to <see cref="Map"/>; it matters only to
     /// the value conversions either side of it.
     /// <para>
     /// The spellings are the ones each catalogue reports, normalised: SQL Server's
-    /// <c>datetimeoffset</c> and Oracle's <c>TIMESTAMP(n) WITH TIME ZONE</c>. PostgreSQL's
-    /// <c>timestamptz</c> is present on the same reasoning as the priority 2 spellings above: adding
-    /// that provider stays additive.
+    /// <c>datetimeoffset</c>, and Oracle's and PostgreSQL's <c>TIMESTAMP(n) WITH TIME ZONE</c>.
     /// </para>
     /// <para>
     /// <b>Oracle's <c>TIMESTAMP(n) WITH LOCAL TIME ZONE</c> is deliberately absent, and its absence is
@@ -188,6 +218,7 @@ internal static class SqlTypeMapper
             case "TIMESTAMP" when databaseType != SqlDatabaseType.SqlServer:
             case "TIMESTAMP WITH TIME ZONE":
             case "TIMESTAMP WITH LOCAL TIME ZONE":
+            case "TIMESTAMP WITHOUT TIME ZONE":
                 return FractionalDigitsResolution(columnType.Scale ?? DigitsInTypeName(columnType.TypeName));
             default:
                 return null;
@@ -242,7 +273,8 @@ internal static class SqlTypeMapper
         if (dialectSpecific.HasValue)
             return dialectSpecific.Value;
 
-        if (CommonTypes.TryGetValue(normalisedTypeName, out var mapped))
+        var types = databaseType == SqlDatabaseType.PostgreSql ? PostgreSqlTypes : CommonTypes;
+        if (types.TryGetValue(normalisedTypeName, out var mapped))
             return mapped;
 
         throw new SqlTypeMappingException(columnType.TypeName, databaseType);

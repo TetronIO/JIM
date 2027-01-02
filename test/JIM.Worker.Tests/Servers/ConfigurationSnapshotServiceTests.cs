@@ -1378,6 +1378,21 @@ public class ConfigurationSnapshotServiceTests
     }
 
     [Test]
+    public void CreateSnapshot_ConnectorDefinition_CapturesEveryValueThatMakesASettingRequired()
+    {
+        var definition = new ConnectorDefinition { Id = 7, Name = "SQL" };
+        definition.Settings.Add(new ConnectorDefinitionSetting
+        {
+            Id = 1, Name = "Database Name", RequiredWhenSetting = "Database Type", RequiredWhenValue = "A", RequiredWhenValues = ["A", "B"]
+        });
+
+        var snapshot = _service.CreateSnapshot(definition, HashKey);
+
+        var setting = Child(snapshot.Root, "settings")!.Children!.Single();
+        Assert.That(Child(setting, "requiredWhenValues")?.Value, Is.EqualTo("A, B"));
+    }
+
+    [Test]
     public void CreateSnapshot_ConnectorDefinition_WithNoExportSettlingWindow_RecordsNone()
     {
         var definition = new ConnectorDefinition { Id = 7, Name = "LDAP" };

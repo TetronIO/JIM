@@ -25,5 +25,11 @@ public enum SecureHandshakeFraming
     /// no proxy applies. Behind a TLS-inspecting proxy, the certificate that refused a connection is the proxy's, and
     /// only a read through the proxy sees it.
     /// </summary>
-    Https = 2
+    Https = 2,
+
+    /// <summary>
+    /// PostgreSQL's framing: the client asks for TLS with an SSLRequest message in plain text, the server answers with a
+    /// single byte, and the TLS handshake follows on the same connection.
+    /// </summary>
+    PostgreSqlSslRequest = 3
 }

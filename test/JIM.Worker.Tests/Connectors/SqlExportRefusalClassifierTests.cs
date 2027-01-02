@@ -4,6 +4,7 @@
 using JIM.Connectors.Sql;
 using JIM.Connectors.Sql.Providers;
 using JIM.Models.Staging;
+using Npgsql;
 
 namespace JIM.Worker.Tests.Connectors;
 
@@ -20,16 +21,16 @@ public class SqlExportRefusalClassifierTests
     private static IEnumerable<TestCaseData> Refusals()
     {
         // PostgreSQL, by SQLSTATE, whatever the provider.
-        yield return Case(SqlDatabaseType.NotSet, null, "42501", ConnectedSystemExportErrorType.AccessDenied, "PostgreSql_42501InsufficientPrivilege_IsAccessDenied");
-        yield return Case(SqlDatabaseType.NotSet, null, "23503", ConnectedSystemExportErrorType.RejectedByConnectedSystem, "PostgreSql_23503ForeignKey_IsRejected");
-        yield return Case(SqlDatabaseType.NotSet, null, "23502", ConnectedSystemExportErrorType.RejectedByConnectedSystem, "PostgreSql_23502NotNull_IsRejected");
-        yield return Case(SqlDatabaseType.NotSet, null, "23514", ConnectedSystemExportErrorType.RejectedByConnectedSystem, "PostgreSql_23514Check_IsRejected");
-        yield return Case(SqlDatabaseType.NotSet, null, "23P01", ConnectedSystemExportErrorType.RejectedByConnectedSystem, "PostgreSql_23P01Exclusion_IsRejected");
-        yield return Case(SqlDatabaseType.NotSet, null, "22001", ConnectedSystemExportErrorType.RejectedByConnectedSystem, "PostgreSql_22001Truncation_IsRejected");
-        yield return Case(SqlDatabaseType.NotSet, null, "22P02", ConnectedSystemExportErrorType.RejectedByConnectedSystem, "PostgreSql_22P02InvalidText_IsRejected");
-        yield return Case(SqlDatabaseType.NotSet, null, "42703", ConnectedSystemExportErrorType.RejectedByConnectedSystem, "PostgreSql_42703UndefinedColumn_IsRejected");
-        yield return Case(SqlDatabaseType.NotSet, null, "42P01", ConnectedSystemExportErrorType.RejectedByConnectedSystem, "PostgreSql_42P01UndefinedTable_IsRejected");
-        yield return Case(SqlDatabaseType.NotSet, null, "P0001", ConnectedSystemExportErrorType.RejectedByConnectedSystem, "PostgreSql_P0001RaisedByATrigger_IsRejected");
+        yield return Case(SqlDatabaseType.PostgreSql, null, "42501", ConnectedSystemExportErrorType.AccessDenied, "PostgreSql_42501InsufficientPrivilege_IsAccessDenied");
+        yield return Case(SqlDatabaseType.PostgreSql, null, "23503", ConnectedSystemExportErrorType.RejectedByConnectedSystem, "PostgreSql_23503ForeignKey_IsRejected");
+        yield return Case(SqlDatabaseType.PostgreSql, null, "23502", ConnectedSystemExportErrorType.RejectedByConnectedSystem, "PostgreSql_23502NotNull_IsRejected");
+        yield return Case(SqlDatabaseType.PostgreSql, null, "23514", ConnectedSystemExportErrorType.RejectedByConnectedSystem, "PostgreSql_23514Check_IsRejected");
+        yield return Case(SqlDatabaseType.PostgreSql, null, "23P01", ConnectedSystemExportErrorType.RejectedByConnectedSystem, "PostgreSql_23P01Exclusion_IsRejected");
+        yield return Case(SqlDatabaseType.PostgreSql, null, "22001", ConnectedSystemExportErrorType.RejectedByConnectedSystem, "PostgreSql_22001Truncation_IsRejected");
+        yield return Case(SqlDatabaseType.PostgreSql, null, "22P02", ConnectedSystemExportErrorType.RejectedByConnectedSystem, "PostgreSql_22P02InvalidText_IsRejected");
+        yield return Case(SqlDatabaseType.PostgreSql, null, "42703", ConnectedSystemExportErrorType.RejectedByConnectedSystem, "PostgreSql_42703UndefinedColumn_IsRejected");
+        yield return Case(SqlDatabaseType.PostgreSql, null, "42P01", ConnectedSystemExportErrorType.RejectedByConnectedSystem, "PostgreSql_42P01UndefinedTable_IsRejected");
+        yield return Case(SqlDatabaseType.PostgreSql, null, "P0001", ConnectedSystemExportErrorType.RejectedByConnectedSystem, "PostgreSql_P0001RaisedByATrigger_IsRejected");
 
         // SQL Server, by error number.
         yield return Case(SqlDatabaseType.SqlServer, 229, null, ConnectedSystemExportErrorType.AccessDenied, "SqlServer_229ObjectPermission_IsAccessDenied");
@@ -52,12 +53,15 @@ public class SqlExportRefusalClassifierTests
     private static IEnumerable<TestCaseData> NotRefusals()
     {
         // The database never considered the change: it was unreachable, out of time, deadlocked or interrupted.
-        yield return NotACase(SqlDatabaseType.NotSet, null, "08006", "PostgreSql_08006ConnectionFailure_IsNotARefusal");
-        yield return NotACase(SqlDatabaseType.NotSet, null, "57014", "PostgreSql_57014QueryCancelled_IsNotARefusal");
-        yield return NotACase(SqlDatabaseType.NotSet, null, "40P01", "PostgreSql_40P01Deadlock_IsNotARefusal");
-        yield return NotACase(SqlDatabaseType.NotSet, null, "53300", "PostgreSql_53300TooManyConnections_IsNotARefusal");
-        yield return NotACase(SqlDatabaseType.NotSet, null, "XX000", "PostgreSql_XX000InternalError_IsNotARefusal");
-        yield return NotACase(SqlDatabaseType.NotSet, null, null, "NoSqlState_IsNotARefusal");
+        yield return NotACase(SqlDatabaseType.PostgreSql, null, "08006", "PostgreSql_08006ConnectionFailure_IsNotARefusal");
+        yield return NotACase(SqlDatabaseType.PostgreSql, null, "57014", "PostgreSql_57014QueryCancelled_IsNotARefusal");
+        yield return NotACase(SqlDatabaseType.PostgreSql, null, "40P01", "PostgreSql_40P01Deadlock_IsNotARefusal");
+        yield return NotACase(SqlDatabaseType.PostgreSql, null, "53300", "PostgreSql_53300TooManyConnections_IsNotARefusal");
+        yield return NotACase(SqlDatabaseType.PostgreSql, null, "XX000", "PostgreSql_XX000InternalError_IsNotARefusal");
+        yield return NotACase(SqlDatabaseType.PostgreSql, null, null, "NoSqlState_IsNotARefusal");
+
+        // MySQL reports a duplicate as SQLSTATE 23000, inside the class PostgreSQL uses for its own constraint failures.
+        yield return NotACase(SqlDatabaseType.NotSet, null, "23000", "AnotherDatabase_SharingAPostgreSqlSqlState_IsNotReadAsPostgreSql");
         yield return NotACase(SqlDatabaseType.SqlServer, -2, null, "SqlServer_Timeout_IsNotARefusal");
         yield return NotACase(SqlDatabaseType.SqlServer, 1205, null, "SqlServer_1205Deadlock_IsNotARefusal");
         yield return NotACase(SqlDatabaseType.SqlServer, 4060, null, "SqlServer_4060CannotOpenDatabase_IsNotARefusal");
@@ -99,7 +103,7 @@ public class SqlExportRefusalClassifierTests
     [Test]
     public void FailureFor_ADatabaseRefusal_KeepsTheDatabasesOwnMessage()
     {
-        var result = SqlExportRefusalClassifier.FailureFor(new FakeDbException("23514: new row for relation \"person\" violates check constraint \"person_age_check\"", "23514"));
+        var result = SqlExportRefusalClassifier.FailureFor(new PostgresException("new row for relation \"person\" violates check constraint \"person_age_check\"", "ERROR", "ERROR", "23514"));
 
         using (Assert.EnterMultipleScope())
         {

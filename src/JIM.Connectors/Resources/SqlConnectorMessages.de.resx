@@ -15,7 +15,7 @@
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
   <data name="Connector_Description" xml:space="preserve">
-    <value>Ermöglicht die bidirektionale Synchronisierung mit relationalen Datenbanken, darunter Microsoft SQL Server und Oracle Database.</value>
+    <value>Ermöglicht die bidirektionale Synchronisierung mit relationalen Datenbanken, darunter Microsoft SQL Server, Oracle Database und PostgreSQL.</value>
   </data>
   <data name="Setting_Database_Server_Label" xml:space="preserve">
     <value>Datenbankserver</value>
@@ -38,6 +38,9 @@
   <data name="Setting_Database_Type_Option_Oracle_Database" xml:space="preserve">
     <value>Oracle Database</value>
   </data>
+  <data name="Setting_Database_Type_Option_PostgreSQL" xml:space="preserve">
+    <value>PostgreSQL</value>
+  </data>
   <data name="Setting_Host_Label" xml:space="preserve">
     <value>Host</value>
   </data>
@@ -48,7 +51,7 @@
     <value>Port</value>
   </data>
   <data name="Setting_Port_Description" xml:space="preserve">
-    <value>Der Port, auf dem der Datenbankserver lauscht. Lassen Sie das Feld leer, um den Standard für den Datenbanktyp zu verwenden: 1433 für Microsoft SQL Server, 1521 für Oracle Database oder 2484 für Oracle Database mit aktivierter Verschlüsselung.</value>
+    <value>Der Port, auf dem der Datenbankserver lauscht. Lassen Sie das Feld leer, um den Standard für den Datenbanktyp zu verwenden: 1433 für Microsoft SQL Server, 1521 für Oracle Database, 2484 für Oracle Database mit TCPS-Verschlüsselung oder 5432 für PostgreSQL.</value>
   </data>
   <data name="Setting_Database_Name_Label" xml:space="preserve">
     <value>Datenbankname</value>
@@ -102,7 +105,7 @@
     <value>Verbindung verschlüsseln</value>
   </data>
   <data name="Setting_Encrypt_Connection_Description" xml:space="preserve">
-    <value>Verschlüsselt die Verbindung zum Datenbankserver. Standardmäßig aktiviert, was in einer aktuellen SQL-Server-Umgebung ohnehin der Fall ist. Das Zertifikat des Servers wird immer validiert: anhand des Zertifikatpakets des Betriebssystems und anhand aller unter Admin &gt; Zertifikate hinzugefügten Zertifikate. Schlägt ein Verbindungstest wegen fehlenden Vertrauens fehl, zeigt JIM das vom Server vorgelegte Zertifikat an, damit Sie es dort hinzufügen können.</value>
+    <value>Verschlüsselt die Verbindung zum Datenbankserver. Standardmäßig aktiviert. Das Zertifikat des Servers wird immer validiert: anhand des Zertifikatpakets des Betriebssystems und anhand aller unter Admin &gt; Zertifikate hinzugefügten Zertifikate. Schlägt ein Verbindungstest wegen fehlenden Vertrauens fehl, zeigt JIM das vom Server vorgelegte Zertifikat an, damit Sie es dort hinzufügen können.</value>
   </data>
   <data name="Setting_Oracle_Encryption_Label" xml:space="preserve">
     <value>Oracle-Verschlüsselung</value>

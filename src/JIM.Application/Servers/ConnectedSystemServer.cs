@@ -2326,6 +2326,7 @@ public partial class ConnectedSystemServer
                 RequiredGroupCardinality = connectorSetting.RequiredGroupCardinality,
                 RequiredWhenSetting = connectorSetting.RequiredWhenSetting,
                 RequiredWhenValue = connectorSetting.RequiredWhenValue,
+                RequiredWhenValues = connectorSetting.RequiredWhenValues,
                 FeatureFlagKey = connectorSetting.FeatureFlagKey
             });
         }

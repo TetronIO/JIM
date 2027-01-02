@@ -58,6 +58,9 @@ internal static class SqlAnchorValue
         ArgumentNullException.ThrowIfNull(provider);
         ArgumentNullException.ThrowIfNull(value);
 
+        if (value is SqlUnreadableValue unreadable)
+            throw unreadable.ToException();
+
         return type switch
         {
             AttributeDataType.Text => Convert.ToString(value, CultureInfo.InvariantCulture) ?? string.Empty,

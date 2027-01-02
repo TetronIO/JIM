@@ -287,6 +287,69 @@ jobs:
       if: always()
       run: pwsh -File ./test/scripts/Start-SqlServerTlsTestServer.ps1 -Stop
 
+  postgres-tls-tests:
+    # Runs the RequiresPostgresTls NUnit tier against a real PostgreSQL presenting
+    # a certificate issued by a CA nobody trusts (#1452). These fixtures self-skip
+    # in build-and-test (JIM_TEST_PGTLS_HOST unset); here the fixture script stands
+    # the server up and exports the environment variables that flip them from
+    # Assert.Ignore to run. JIM validates a PostgreSQL certificate in its own
+    # callback, and the handshake starts only after an SSLRequest, neither of which a
+    # unit test reaches. Needs no root.
+    # Pull requests that change the SQL Connector or the certificate trust it shares, and nothing else, as
+    # oracle-tls-tests does. Not a required check, so a run with nothing to test blocks nothing.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+
+    steps:
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      with:
+        fetch-depth: 0  # need base..head history to see what the change touches
+    - name: Decide whether this change touches the SQL Connector's certificate trust
+      id: scope
+      run: |
+        changed=$(git diff --name-only "$BASE_SHA" HEAD)
+        if echo "$changed" | grep -qE '^(src/JIM\.Connectors/(Sql/|Http/TrustedCertificateValidator|ServerCertificate|CertificateChainAssembler|JIM\.Connectors\.csproj|packages\.lock\.json)|src/JIM\.Utilities/CertificateStoreTrust|src/JIM\.Models/Connectors/|test/JIM\.Worker\.Tests/Connectors/PostgresTls|test/scripts/Start-PostgresTlsTestServer\.ps1|\.github/workflows/ci\.yml$)'; then
+          echo "run=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "run=false" >> "$GITHUB_OUTPUT"
+          echo "Nothing here touches the SQL Connector's certificate trust; the PostgreSQL TLS tier is not needed."
+        fi
+    - name: Setup .NET
+      if: steps.scope.outputs.run == 'true'
+      uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9  # v4.3.1
+      with:
+        dotnet-version: 10.0.x
+    - name: Restore dependencies
+      if: steps.scope.outputs.run == 'true'
+      run: dotnet restore JIM.sln --locked-mode
+    - name: Build
+      if: steps.scope.outputs.run == 'true'
+      run: dotnet build test/JIM.Worker.Tests/ --no-restore
+    # Pulled up front with a retry, as ldaps-tests does, so a transient registry
+    # refusal fails here with a clear message rather than inside docker run.
+    - name: Pull PostgreSQL image
+      if: steps.scope.outputs.run == 'true'
+      run: |
+        image="$(pwsh -NoProfile -File scripts/Get-PostgresImageReference.ps1)"
+        for attempt in 1 2 3; do
+          docker pull "$image" && exit 0
+          sleep 30
+        done
+        echo "Failed to pull $image after 3 attempts."
+        exit 1
+    - name: Start PostgreSQL TLS test server
+      if: steps.scope.outputs.run == 'true'
+      run: pwsh -File ./test/scripts/Start-PostgresTlsTestServer.ps1
+    - name: Run PostgreSQL TLS certificate validation tests (RequiresPostgresTls)
+      if: steps.scope.outputs.run == 'true'
+      run: dotnet test test/JIM.Worker.Tests/ --no-build --filter "Category=RequiresPostgresTls" --verbosity normal
+    - name: Tear down PostgreSQL TLS test server
+      if: always() && steps.scope.outputs.run == 'true'
+      run: pwsh -File ./test/scripts/Start-PostgresTlsTestServer.ps1 -Stop
+
   oracle-tls-tests:
     # Runs the RequiresOracleTls NUnit tier against a real Oracle Database TCPS listener presenting a
     # certificate under a root and an intermediate nobody trusts (#2581). These fixtures self-skip in
