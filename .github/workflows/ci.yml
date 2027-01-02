@@ -333,11 +333,12 @@ jobs:
     - name: Pull PostgreSQL image
       if: steps.scope.outputs.run == 'true'
       run: |
+        image="$(pwsh -NoProfile -File scripts/Get-PostgresImageReference.ps1)"
         for attempt in 1 2 3; do
-          docker pull postgres:18 && exit 0
+          docker pull "$image" && exit 0
           sleep 30
         done
-        echo "Failed to pull postgres:18 after 3 attempts."
+        echo "Failed to pull $image after 3 attempts."
         exit 1
     - name: Start PostgreSQL TLS test server
       if: steps.scope.outputs.run == 'true'

@@ -40,7 +40,8 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-$image = 'postgres:18'
+# The image customers run, pinned in docker-compose.yml, where Dependabot maintains it.
+$image = & (Join-Path $PSScriptRoot '..' '..' 'scripts' 'Get-PostgresImageReference.ps1')
 $containerName = 'jim-pgtls'
 $hostname = 'localhost'
 $mismatchedHostname = '127.0.0.1'
